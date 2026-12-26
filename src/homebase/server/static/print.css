@@ -32,8 +32,8 @@ thead { display: table-header-group; }
 tr { break-inside: avoid; }
 th, td { border: .5pt solid #999; padding: .25em .4em; text-align: left; vertical-align: top; }
 th { background: #eee; overflow-wrap: normal; }
-/* Long text may break anywhere, but short columns must not be squeezed to letters. */
-th, td { min-width: 4.5em; }
+/* Long text may break anywhere, but a column keeps room for a word like "deprecated". */
+th, td { min-width: 6.5em; }
 
 .cover { break-after: page; padding-top: 65mm; }
 .cover h1 { font-size: 2.4rem; }
