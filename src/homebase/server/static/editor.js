@@ -980,10 +980,10 @@ const blockHandle = ViewPlugin.fromClass(class {
 const highlight = syntaxHighlighting(HighlightStyle.define([
     { tag: t.strong, fontWeight: "650" }, { tag: t.emphasis, fontStyle: "italic" },
     { tag: t.strikethrough, textDecoration: "line-through", color: "var(--text-dim)" },
-    { tag: [t.processingInstruction, t.labelName, t.contentSeparator], color: "var(--gray-9)" },
-    { tag: [t.comment, t.meta], color: "var(--gray-10)" }, { tag: [t.keyword, t.bool, t.null], color: "var(--rainbow-7)" },
-    { tag: [t.string, t.special(t.string)], color: "var(--rainbow-3)" }, { tag: [t.number, t.atom], color: "var(--rainbow-6)" },
-    { tag: [t.propertyName, t.definition(t.propertyName), t.variableName, t.typeName], color: "var(--rainbow-1)" },
+    { tag: [t.processingInstruction, t.labelName, t.contentSeparator], color: "var(--text-dim)" },
+    { tag: [t.comment, t.meta], color: "var(--text-dim)" }, { tag: [t.keyword, t.bool, t.null], color: "color-mix(in srgb, var(--accent) 50%, var(--bad))" },
+    { tag: [t.string, t.special(t.string)], color: "var(--good)" }, { tag: [t.number, t.atom], color: "var(--warn)" },
+    { tag: [t.propertyName, t.definition(t.propertyName), t.variableName, t.typeName], color: "var(--accent)" },
 ]));
 
 const pasteAndType = EditorView.domEventHandlers({

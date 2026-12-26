@@ -33,22 +33,6 @@ from homebase.server.helpers import (
 router = APIRouter()
 
 
-FIELD_DETAIL_WIDTHS = {
-    "string": 40,
-    "number": 30,
-    "boolean": 20,
-    "date": 30,
-    "datetime": 40,
-    "url": 40,
-    "email": 40,
-    "enum": 30,
-    "tags": 40,
-    "markdown": 100,
-    "relation": 100,
-    "json": 100,
-    "list": 100,
-}
-
 MANAGED_ERROR = "filled in automatically; change it where the service is deployed"
 
 templates.env.filters["readable_time"] = lambda ts: datetime.fromtimestamp(ts).strftime(
@@ -464,7 +448,6 @@ def html_detail(request: Request, entity_type: str, doc_id: int):
         {
             **_base_context(entity_type, request),
             "entity": entity,
-            "field_width": FIELD_DETAIL_WIDTHS,
             "item": item,
             "related": related,
             "active_tab": "details",

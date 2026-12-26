@@ -47,7 +47,11 @@ bugs.
 - Documents that mention a record: `documents_about` (`helpers.py`).
 - Any menu, list of choices or record picker: `pick()` (`static/app.js`). DOM
   from data: `h()`, which never treats text as HTML.
-- Showing a record's fields: `record_fields` (`blocks.py`).
+- Links, chips, field values, page head, notice, empty state in a template:
+  the macros in `components.html`.
+- Buttons that do something: `data-action="new|delete|palette"` (`app.js`).
+- Filters and columns: `pickFilter`, `pickColumns` (`app.js`).
+- A record's fields in the handbook and on paper: `record_fields` (`blocks.py`).
 - Markdown: the `| markdown` filter or `markdown_html`. Its output is safe.
 - Text to a field value (CLI, query string, label): `parse_text`
   (`core/schema.py`).
@@ -85,9 +89,12 @@ bugs.
   partial list marks the rest missing. It must not import `core.config` or the
   server, and only `homebase.*` labels may leave the machine.
 - A new field type needs: `FieldType`, a validator, `_VALIDATORS`,
-  `parse_text`, `FIELD_DETAIL_WIDTHS`, `entity_form.html` (input and
-  `submitForm`), `entity_detail.html`, `_cell` and `_value` in `blocks.py`, and
-  `_FIELD_METAVAR` in the CLI.
+  `parse_text`, `value()` in `components.html`, `entity_form.html` (input and
+  `submitForm`), `<hb-field>` in `app.js`, `_cell` and `_value` in `blocks.py`,
+  and `_FIELD_METAVAR` in the CLI.
+- Colours, text sizes and corners come from the tokens in `style.css`; no
+  `style=` in templates. `tests/test_ui.py` checks this.
+- Nothing asks "Are you sure?" if it can be undone: `deleteWithUndo`.
 - `except A, B:` without parentheses is valid in Python 3.14. Leave it.
 
 ## Tests
