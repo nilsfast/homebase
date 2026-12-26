@@ -6,7 +6,7 @@
 {%- endmacro %}
 
 {% macro swatch(slot) -%}
-<svg class="chart-swatch" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect class="c-{{ slot }}" width="10" height="10" rx="2" fill="{{ palette[slot] }}"/></svg>
+<span class="chart-swatch"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect class="c-{{ slot }}" width="10" height="10" rx="2" fill="{{ palette[slot] }}"/></svg></span>
 {%- endmacro %}
 
 {% macro unanswered(who) -%}
@@ -40,7 +40,7 @@
             <li>
                 <span class="chart-label">{{ ref(g.label, g.url) }}</span>
                 <svg class="chart-track" width="100%" height="14" aria-hidden="true">
-                    <line class="chart-axis" x1="{{ g.zero }}%" x2="{{ g.zero }}%" y1="0" y2="14" stroke="#c9c9c4"/>
+                    <rect class="chart-axis" x="{{ g.zero }}%" y="0" width="1" height="14" fill="#c9c9c4"/>
                     {% for s in g.shapes %}
                     <rect class="c-{{ s.slot }}{% if chart.series %} chart-part{% endif %}" x="{{ s.at }}%" y="0" width="{{ s.size }}%" height="14" rx="3" fill="{{ palette[s.slot] }}"/>
                     {% if not chart.series %}<rect class="c-{{ s.slot }}" x="{{ (s.at + s.size - [s.size, 1] | min) if s.negative else s.at }}%" y="0" width="{{ [s.size, 1] | min }}%" height="14" fill="{{ palette[s.slot] }}"/>{% endif %}
@@ -58,7 +58,6 @@
             <li>
                 <span class="chart-value">{{ ref(g.text, g.value_url) }}</span>
                 <svg class="chart-bar" width="100%" height="140" aria-hidden="true">
-                    <line class="chart-axis" x1="0" x2="100%" y1="{{ g.zero }}%" y2="{{ g.zero }}%" stroke="#c9c9c4"/>
                     {% for s in g.shapes %}
                     <rect class="c-{{ s.slot }}{% if chart.series %} chart-part{% endif %}" x="50%" transform="translate(-10)" y="{{ s.at }}%" width="20" height="{{ s.size }}%" rx="3" fill="{{ palette[s.slot] }}"/>
                     {% if not chart.series %}<rect class="c-{{ s.slot }}" x="50%" transform="translate(-10)" y="{{ s.at + s.size - [s.size, 2] | min }}%" width="20" height="{{ [s.size, 2] | min }}%" fill="{{ palette[s.slot] }}"/>{% endif %}

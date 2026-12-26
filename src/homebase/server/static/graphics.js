@@ -1,7 +1,7 @@
 // The charts of the start page, changed where they are: the same settings bar as
 // in documents, plus moving, removing and adding. Without this script they are
 // only shown.
-import { api, button, getSchema, h, icon, loadLinks, navigate, pick, toast } from "./app.js";
+import { api, getSchema, h, icon, keys, loadLinks, navigate, pick, toast } from "./app.js";
 import { blockBar, entityItems, pickValue } from "./blockbar.js";
 
 customElements.define("hb-graphics", class extends HTMLElement {
@@ -17,6 +17,11 @@ customElements.define("hb-graphics", class extends HTMLElement {
             if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
             e.preventDefault();
             navigate(link.getAttribute("href"));
+        });
+        // Its bar stays visible while a menu of it is open.
+        this.addEventListener("focusin", (e) => {
+            const current = e.target.closest(".graphic");
+            this.sections.forEach((s) => s.classList.toggle("current", s === current));
         });
         this.addEventListener("keydown", (e) => {
             const section = e.target.closest(".graphic");
@@ -45,10 +50,10 @@ customElements.define("hb-graphics", class extends HTMLElement {
             },
             record: () => pickValue((line) => this.replace(at(), line)),
             source: () => this.editLine(at()),
-            extra: [
-                button("Move up (Alt+↑)", "arrow-up", () => this.move(at(), -1), { "data-id": "up" }),
-                button("Move down (Alt+↓)", "arrow-down", () => this.move(at(), 1), { "data-id": "down" }),
-                button("Remove graphic", "x", () => this.drop(at()), { "data-id": "remove" }),
+            actions: [
+                { name: "Move up", icon: "arrow-up", hint: keys("Alt+↑"), run: () => this.move(at(), -1) },
+                { name: "Move down", icon: "arrow-down", hint: keys("Alt+↓"), run: () => this.move(at(), 1) },
+                { name: "Remove graphic", icon: "x", run: () => this.drop(at()) },
             ],
         }));
     }
@@ -89,7 +94,7 @@ customElements.define("hb-graphics", class extends HTMLElement {
         const to = index + step;
         if (to < 0 || to >= lines.length) return;
         [lines[index], lines[to]] = [lines[to], lines[index]];
-        const id = document.activeElement?.dataset.id || (step < 0 ? "up" : "down");
+        const id = document.activeElement?.dataset.id || "more";
         if (await this.save(lines)) this.focusButton(to, id);
     }
 

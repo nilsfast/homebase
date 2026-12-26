@@ -43,6 +43,8 @@ PALETTE = {
     "s8": "#ec4647",
     "other": "#8a8a85",
     "na": "#c9c9c4",
+    # One series needs no identity colour: the calmer accent of the app.
+    "accent": "#3a5ccc",
 }
 # How many named groups each form shows unless limit: says otherwise, and at most.
 LIMITS = {"bar": (12, 200), "column": (12, 24), "donut": (6, 8)}
@@ -322,7 +324,7 @@ def _bars(chart: _Chart, form: str, by: FieldDef, period: str) -> dict:
     if unanswered:
         named.append(_rest(chart, NOT_ANSWERED, unanswered) | {"slot": "na"})
 
-    color = f"s{CHART_COLORS.index(item['color']) + 1}" if "color" in item else "s1"
+    color = f"s{CHART_COLORS.index(item['color']) + 1}" if "color" in item else "accent"
     for rank, group in enumerate(named):
         if form == "donut":
             group.setdefault("slot", _slot(by, group["key"], rank))
@@ -562,7 +564,7 @@ def _timeline(chart: _Chart, by: FieldDef) -> dict:
                 "when": when,
                 "at": position(day),
                 "state": state,
-                "slot": f"s{CHART_COLORS.index(color) + 1}" if color else "s1",
+                "slot": f"s{CHART_COLORS.index(color) + 1}" if color else "accent",
             }
         )
     notes = []

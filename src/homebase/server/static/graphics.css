@@ -2,36 +2,31 @@
    export inlines this file, so no light-dark() or color-mix(): the PDF renderer
    knows neither. */
 
-/* Series colours, told apart also with colour vision deficiency, in this order. */
+/* Series colours, told apart also with colour vision deficiency, in this order.
+   Everything else comes from the tokens of the page. */
 .chart {
     --chart-1: #257de0; --chart-2: #f47230; --chart-3: #00b894; --chart-4: #f2a600;
     --chart-5: #ee7fac; --chart-6: #008a17; --chart-7: #6a4ce2; --chart-8: #ec4647;
     --chart-other: #8a8a85; --chart-na: #c9c9c4;
-    --chart-ink: var(--text, #111); --chart-dim: var(--text-dim, var(--muted, #555));
-    --chart-line: var(--line, #c9c9c4); --chart-surface: var(--bg, #fff);
-    --chart-bad: var(--bad, #b3261e);
 }
 @media screen and (prefers-color-scheme: dark) {
     .chart {
         --chart-1: #338ced; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05;
         --chart-5: #e24d8b; --chart-6: #0aac23; --chart-7: #9887ef; --chart-8: #eb6263;
         --chart-other: #8a8a85; --chart-na: #4a4a47;
-        --chart-ink: var(--text, #eee); --chart-dim: var(--text-dim, var(--muted, #bbb));
-        --chart-line: var(--line, #55565c); --chart-surface: var(--bg, #111);
-        --chart-bad: var(--bad, #ff8a80);
     }
 }
 
-.chart { display: block; margin: 0; padding: var(--space-8, 8px) 0; max-width: 36rem; font-size: var(--chart-font, var(--size-13, 13px)); line-height: 1.45; color: var(--chart-ink); text-align: left; overflow-wrap: anywhere; }
+.chart { display: block; margin: 0; padding: var(--space-8) 0; max-width: 36rem; font-size: var(--size-13); line-height: 1.45; color: var(--text); text-align: left; overflow-wrap: anywhere; }
 .chart.size-small { max-width: 22rem; }
 .chart.size-large { max-width: none; }
-.chart figcaption { font-weight: 600; margin-bottom: var(--space-12, 12px); }
+.chart figcaption { font-weight: 600; margin-bottom: var(--space-12); }
 .chart ul, .chart ol { list-style: none; margin: 0; padding: 0; }
 .chart li { margin: 0; }
 .chart p { margin: 0; }
-.chart a.chart-ref { color: inherit; text-decoration: underline; text-decoration-color: var(--chart-line); text-underline-offset: 3px; }
+.chart a.chart-ref { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .chart a.chart-ref:hover { text-decoration-color: currentColor; }
-.chart-note { color: var(--chart-dim); font-size: .93em; margin-top: var(--space-8, 8px) !important; }
+.chart-note { color: var(--text-dim); font-size: var(--size-12); margin-top: var(--space-8) !important; }
 .chart-value { font-variant-numeric: tabular-nums; font-weight: 600; }
 .chart svg { display: block; flex: none; overflow: visible; }
 
@@ -39,44 +34,47 @@
 .chart .c-s3 { fill: var(--chart-3); } .chart .c-s4 { fill: var(--chart-4); }
 .chart .c-s5 { fill: var(--chart-5); } .chart .c-s6 { fill: var(--chart-6); }
 .chart .c-s7 { fill: var(--chart-7); } .chart .c-s8 { fill: var(--chart-8); }
+.chart .c-accent { fill: var(--accent); }
 .chart .c-other { fill: var(--chart-other); } .chart .c-na { fill: var(--chart-na); }
-.chart .chart-part { stroke: var(--chart-surface); stroke-width: 1.5px; }
-.chart .chart-axis { stroke: var(--chart-line); stroke-width: 1px; }
-.chart-swatch { display: inline-block !important; vertical-align: -1px; }
+.chart .chart-part { stroke: var(--bg); stroke-width: 1.5px; }
+.chart .chart-axis { fill: var(--line); stroke: var(--line); }
+.chart rect.chart-axis { stroke: none; }
+.chart-swatch { display: inline-block; flex: none; width: 10px; height: 10px; }
 
 /* bar: name, bar, figure */
-.chart-rows li { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-12, 12px); padding: var(--space-4, 4px) 0; }
+.chart-rows li { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-12); padding: var(--space-4) 0; }
 .chart-rows .chart-label { flex: 0 0 30%; max-width: 30%; }
 .chart-rows svg.chart-track { flex: 1 1 0; width: 0; min-width: 0; }
 .chart-rows .chart-value { flex: 0 0 auto; min-width: 3.5em; text-align: right; white-space: nowrap; }
 .chart .chart-value a.chart-ref { text-decoration-color: transparent; }
 .chart .chart-value a.chart-ref:hover { text-decoration-color: currentColor; }
 .chart-rows .chart-parts { flex: 0 0 100%; padding-left: 30%; }
-.chart-parts, .chart-series { color: var(--chart-dim); font-size: .93em; }
-.chart-parts > span { display: inline-block; margin: 0 var(--space-8, 8px) 0 var(--space-4, 4px); }
-.chart-series { display: flex; flex-wrap: wrap; column-gap: var(--space-16, 16px); margin-top: var(--space-12, 12px) !important; }
-.chart-series li { display: flex; align-items: center; gap: var(--space-4, 4px); }
+.chart-parts, .chart-series { color: var(--text-dim); font-size: var(--size-12); }
+.chart-parts > span { display: inline-block; margin: 0 var(--space-8) 0 var(--space-4); }
+.chart-series { display: flex; flex-wrap: wrap; column-gap: var(--space-16); margin-top: var(--space-12) !important; }
+.chart-series li { display: flex; align-items: center; gap: var(--space-4); }
 
 /* column */
 /* Many columns scroll sideways; they must not widen the page around them. */
 .chart-columns { display: flex; align-items: flex-start; overflow-x: auto; contain: inline-size; }
-.chart-columns li { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; min-width: 2.8rem; padding: 0 2px; text-align: center; }
-.chart-columns svg.chart-bar { width: 100%; margin: var(--space-4, 4px) 0; }
-.chart-columns .chart-label { color: var(--chart-dim); font-size: .93em; }
-.chart-columns .chart-parts { display: flex; flex-direction: column; margin-top: var(--space-4, 4px); }
+.chart-columns li { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; min-width: 2.8rem; padding: 0 var(--space-4); text-align: center; }
+/* Columns are never negative: the baseline is the lower edge. */
+.chart-columns svg.chart-bar { width: 100%; margin-top: var(--space-4); }
+.chart-columns .chart-label { align-self: stretch; padding-top: var(--space-4); border-top: 1px solid var(--line); color: var(--text-dim); font-size: var(--size-12); }
+.chart-columns .chart-parts { display: flex; flex-direction: column; margin-top: var(--space-4); }
 .chart-columns .chart-parts > span { margin: 0; white-space: nowrap; }
 /* The legend names the parts; the name stays for screen readers. */
 .chart-part-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* donut */
-.chart-ring { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-16, 16px) var(--space-24, 24px); }
+.chart-ring { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-16) var(--space-24); }
 .chart-ring .chart-legend { flex: 1 1 12rem; min-width: 0; }
-.chart-legend li { display: flex; align-items: baseline; gap: var(--space-8, 8px); padding: var(--space-4, 4px) 0; border-bottom: 1px solid var(--chart-line); }
+.chart-legend li { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-4) 0; border-bottom: 1px solid var(--line); }
 .chart-legend li:last-child { border-bottom: 0; }
 .chart-legend .chart-label { flex: 1; min-width: 0; }
-.chart-share { flex: 0 0 3em; text-align: right; color: var(--chart-dim); font-variant-numeric: tabular-nums; }
-.chart .chart-total { fill: var(--chart-ink); }
-.chart .chart-unit { fill: var(--chart-dim); }
+.chart-share { flex: 0 0 3em; text-align: right; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.chart .chart-total { fill: var(--text); }
+.chart .chart-unit { fill: var(--text-dim); }
 /* Numbers that tie a slice to its name where colour is lost: on paper. */
 .chart .chart-key { display: none; }
 @media print {
@@ -84,32 +82,32 @@
 }
 
 /* number */
-.chart-figure { font-size: var(--size-34, 34px); font-weight: 600; line-height: 1.15; }
-.chart-figure-label { color: var(--chart-dim); }
+.chart-figure { font-size: var(--size-34); font-weight: 600; line-height: 1.15; }
+.chart-figure-label { color: var(--text-dim); }
 .chart-figure a.chart-ref { text-decoration: none; }
 
 /* timeline */
-.chart-times li { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-12, 12px); }
+.chart-times li { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-12); }
 .chart-times .chart-label { flex: 0 0 26%; max-width: 26%; }
 .chart-times svg.chart-track { flex: 1 1 0; width: 0; min-width: 0; height: 2.9em; margin: 0 9px; }
 /* Exactly as high as the two lines of the date, so the line for today is unbroken. */
 .chart-when { line-height: 1.45em; }
 .chart-times .chart-when { flex: 0 0 11em; }
-.chart-when span { display: block; color: var(--chart-dim); }
-.chart-times .is-overdue .chart-when span { color: var(--chart-bad); font-weight: 600; }
-.chart .chart-today { stroke: var(--chart-dim); stroke-width: 1px; }
-.chart .chart-late { fill: var(--chart-bad); }
-.chart .chart-late-ring { stroke: var(--chart-bad); }
-.chart .chart-past { fill: var(--chart-surface); }
+.chart-when span { display: block; color: var(--text-dim); }
+.chart-times .is-overdue .chart-when span { color: var(--bad); font-weight: 600; }
+.chart .chart-today { stroke: var(--text-dim); stroke-width: 1px; }
+.chart .chart-late { fill: var(--bad); }
+.chart .chart-late-ring { stroke: var(--bad); }
+.chart .chart-past { fill: var(--bg); }
 
 /* map: a target, and below it what points at it */
 .chart-map { max-width: none; }
-.chart-tree { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-12, 12px); }
-.chart .chart-tree > li { flex: 1 1 11rem; max-width: 18rem; padding: var(--space-8, 8px) var(--space-12, 12px); border: 1px solid var(--chart-line); border-radius: var(--radius-6, 6px); break-inside: avoid; }
+.chart-tree { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-12); }
+.chart .chart-tree > li { flex: 1 1 11rem; max-width: 18rem; padding: var(--space-8) var(--space-12); border: 1px solid var(--line); border-radius: var(--radius-6); break-inside: avoid; }
 .chart-tree > li > .chart-node { display: block; font-weight: 600; }
-.chart .chart-tree ul { margin: var(--space-4, 4px) 0 0 2px; padding-left: var(--space-12, 12px); border-left: 1px solid var(--chart-line); }
+.chart .chart-tree ul { margin: var(--space-4) 0 0 2px; padding-left: var(--space-12); border-left: 1px solid var(--line); }
 .chart .chart-tree ul li { padding: 1px 0; }
-.chart-tree small { color: var(--chart-dim); font-weight: normal; }
+.chart-tree small { color: var(--text-dim); font-weight: normal; }
 
 @media screen and (max-width: 36rem) {
     .chart-columns li { min-width: 4.5rem; }
@@ -117,7 +115,7 @@
     .chart-rows .chart-label { flex: 1 1 0; max-width: none; }
     .chart-rows svg.chart-track { order: 3; flex: 0 0 100%; width: 100%; }
     .chart-rows .chart-parts { order: 4; padding-left: 0; }
-    .chart-times li { padding: var(--space-4, 4px) 0; }
+    .chart-times li { padding: var(--space-4) 0; }
     .chart-times .chart-label { flex: 1 1 0; max-width: none; }
     .chart-times .chart-when { flex: 0 0 auto; text-align: right; }
     .chart-times svg.chart-track { order: 3; flex: 0 0 calc(100% - 18px); width: calc(100% - 18px); }
@@ -125,19 +123,37 @@
 /* Browsers leave backgrounds and pale fills out on paper unless asked. */
 .chart svg { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 
-/* ── Start page ── */
+/* ── Start page: at rest only the title and the picture ── */
 .graphics { display: block; }
-.graphics-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-24, 24px) var(--space-24, 24px); align-items: start; }
-.graphic { grid-column: span 3; min-width: 0; padding-top: var(--space-8, 8px); border-top: 1px solid var(--line, var(--border, #c9c9c4)); }
+.graphics-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-24); align-items: start; }
+.graphic { grid-column: span 3; min-width: 0; padding-top: var(--space-8); border-top: 1px solid var(--line); container-type: inline-size; }
 .graphic.size-small { grid-column: span 2; }
 .graphic.size-large { grid-column: 1 / -1; }
 .graphic .chart { max-width: none; padding-top: 0; }
 .graphic .cm-block-body .block-field { padding: 0; }
 .graphic .table-wrap { max-height: 24rem; overflow: auto; }
-.graphic > .cm-block-bar { gap: 0; }
-.graphic > .cm-block-bar .bar-chip { padding: 2px var(--space-4, 4px); }
-.graphics-add { margin-top: var(--space-12, 12px); }
 .graphics-grid:empty { display: none; }
+
+/* The settings lie over the line above the graphic, so nothing moves or hides.
+   Still reachable by keyboard while invisible. */
+.graphic > .cm-block-bar { position: absolute; z-index: 2; right: 0; top: 0; translate: 0 calc(6px - 100%); flex-wrap: nowrap; gap: 0; max-width: 100%; margin: 0; padding: 1px; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-6); background: var(--bg); white-space: nowrap; opacity: 0; pointer-events: none; }
+.graphic > .cm-block-bar .bar-chip { flex: none; padding: 2px var(--space-4); }
+.graphic > .cm-block-bar .bar-filter { flex: none; }
+.graphic:is(:hover, :focus-within) > .cm-block-bar,
+body:has(dialog[open]) .graphic.current > .cm-block-bar { opacity: 1; pointer-events: auto; }
+.graphics-add { margin-top: var(--space-12); opacity: 0; }
+.graphics:is(:hover, :focus-within) .graphics-add, .graphics-grid:empty + .graphics-add { opacity: 1; }
+
+/* Too narrow for the chips, or no mouse to hover with: one "…" reaches all. */
+@container (max-width: 22rem) {
+    .graphic > .cm-block-bar > :not(.bar-more) { display: none; }
+}
+@media (hover: none) {
+    .graphic > .cm-block-bar { opacity: 1; pointer-events: auto; border-color: transparent; background: none; translate: none; top: var(--space-4); }
+    .graphic > .cm-block-bar > :not(.bar-more) { display: none; }
+    .graphic figcaption { padding-right: 48px; min-height: 36px; }
+    .graphics-add { opacity: 1; }
+}
 @media (max-width: 768px) {
     .graphic, .graphic.size-small { grid-column: 1 / -1; }
 }

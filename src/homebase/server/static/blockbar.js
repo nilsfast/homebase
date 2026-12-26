@@ -55,6 +55,7 @@ function groupItems(entity, form) {
     });
 }
 
+/** The chips of a chart, and the rarer settings that live behind "…". */
 function chartChips(schema, entity, item, change, as) {
     const form = item.form || as.form || "bar";
     const byName = item.by || as.by || "";
@@ -86,16 +87,16 @@ function chartChips(schema, entity, item, change, as) {
         ["Size…", "maximize-2", choose("How large?", rows(SIZES, item.size || "medium"), "size")],
     ].filter(Boolean);
 
-    return [
+    const chips = [
         chipButton("entity", entity.plural, () => pick({
             placeholder: "What should the chart show?", items: entityItems(schema),
             onPick: (i) => change({ type: "chart", entity: i.entity, where: {}, ...(item.size && { size: item.size }) }),
-        }), entity.icon),
+        }), entity.icon, { "data-name": `Show: ${entity.plural}` }),
         chipButton("form", FORMS[form]?.[0] || form, () => pick({
             placeholder: "Draw it as…",
             items: Object.entries(FORMS).map(([value, [name, symbol]]) => ({ name, icon: symbol, value })),
             onPick: (i) => set({ form: i.value }),
-        }), FORMS[form]?.[1]),
+        }), FORMS[form]?.[1], { "data-name": `Draw as: ${FORMS[form]?.[0] || form}` }),
         form !== "number" && chipButton("by", by ? `By ${by.label}${byName.endsWith("/year") ? " (year)" : ""}` : "By…",
             choose("Group by…", groupItems(entity, form), "by")),
         !["timeline", "map"].includes(form) && (numbers.length > 0 || item.sum || item.avg) && chipButton("measure", measure, () => pick({
@@ -107,35 +108,54 @@ function chartChips(schema, entity, item, change, as) {
             ],
         }), "sigma"),
         ...filterChips(entity, item, change),
-        chipButton("more", "", () => pick({
-            placeholder: "More settings", items: more.map(([name, symbol, run]) => ({ name, icon: symbol, run })),
-        }), "ellipsis", { title: "More settings", "aria-label": "More settings" }),
     ];
+    return [chips, more.map(([name, symbol, run]) => ({ name, icon: symbol, run }))];
+}
+
+/** "…": the rarer settings, and whatever of the bar is hidden for lack of room. */
+function moreButton(bar, items) {
+    return chipButton("more", "", () => {
+        const hidden = [...bar.querySelectorAll("button:not(.bar-more)")].filter((b) => !b.checkVisibility());
+        pick({
+            placeholder: "Settings",
+            items: [
+                ...hidden.map((b) => ({
+                    name: b.dataset.name || b.textContent || b.getAttribute("aria-label"),
+                    icon: b.textContent ? "settings-2" : "x", run: () => b.click(),
+                })),
+                ...items,
+            ],
+        });
+    }, "ellipsis", { class: "bar-chip bar-more", title: "More settings", "aria-label": "More settings" });
 }
 
 /**
  * The bar for one item. `change(item)` saves a changed item, `record()` chooses
  * another record value, `source()` edits the line as text. `as` is what the
- * drawn chart says it shows, for options the line leaves open.
+ * drawn chart says it shows, for options the line leaves open. With `actions`
+ * (picker items, such as moving) those and the text form sit behind "…".
  */
-export function blockBar(item, { change, record, source, as = {}, extra = [] }) {
+export function blockBar(item, { change, record, source, as = {}, actions }) {
     const bar = h("div", { class: "cm-block-bar", role: "group", "aria-label": "Settings" });
-    const text = chipButton("source", "", source, "code-xml", { title: "Edit as text", "aria-label": "Edit as text" });
+    const finish = (chips, more) => {
+        if (actions) more = [...more, { name: "Edit as text", icon: "code-xml", run: source }, ...actions];
+        else chips = [...chips, chipButton("source", "", source, "code-xml", { title: "Edit as text", "aria-label": "Edit as text" })];
+        bar.append(...chips.filter(Boolean), ...(more.length ? [moreButton(bar, more)] : []));
+    };
     getSchema().then((schema) => {
         const entity = schema.entities[item?.entity];
-        const chips = item?.type === "field" ? [chipButton("record", "Change", record, "arrow-left-right")]
-            : !entity ? []
-            : item.type === "chart" ? chartChips(schema, entity, item, change, as)
-            : [
-                chipButton("entity", entity.plural, () => pick({
-                    placeholder: "What should the table list?", items: entityItems(schema),
-                    onPick: (i) => change({ type: "query", entity: i.entity, where: {}, columns: [] }),
-                }), entity.icon),
-                ...filterChips(entity, item, change),
-                chipButton("columns", "Columns", () => pickColumns(entity, item.columns, (c) => change({ ...item, columns: c })), "columns-3"),
-                chipButton("filled", "Hide empty", () => change({ ...item, filled_only: !item.filled_only }), item.filled_only ? "eye-off" : "eye", { "aria-pressed": String(!!item.filled_only), title: "Leave out records with nothing in these columns" }),
-            ];
-        bar.append(...[...chips, text, ...extra].filter(Boolean));
-    }, () => bar.append(text, ...extra));
+        if (item?.type === "field") return finish([chipButton("record", "Change", record, "arrow-left-right")], []);
+        if (!entity) return finish([], []);
+        if (item.type === "chart") return finish(...chartChips(schema, entity, item, change, as));
+        finish([
+            chipButton("entity", entity.plural, () => pick({
+                placeholder: "What should the table list?", items: entityItems(schema),
+                onPick: (i) => change({ type: "query", entity: i.entity, where: {}, columns: [] }),
+            }), entity.icon, { "data-name": `Show: ${entity.plural}` }),
+            ...filterChips(entity, item, change),
+            chipButton("columns", "Columns", () => pickColumns(entity, item.columns, (c) => change({ ...item, columns: c })), "columns-3"),
+            chipButton("filled", "Hide empty", () => change({ ...item, filled_only: !item.filled_only }), item.filled_only ? "eye-off" : "eye", { "aria-pressed": String(!!item.filled_only), title: "Leave out records with nothing in these columns" }),
+        ], []);
+    }, () => finish([], []));
     return bar;
 }

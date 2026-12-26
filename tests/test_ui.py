@@ -6,7 +6,7 @@ from pathlib import Path
 SERVER = Path(__file__).parent.parent / "src" / "homebase" / "server"
 CSS = {
     name: re.sub(r"/\*.*?\*/", "", (SERVER / "static" / name).read_text(), flags=re.S)
-    for name in ("style.css", "editor.css")
+    for name in ("style.css", "editor.css", "graphics.css")
 }
 TOKENS = re.search(r":root \{(.*?)\n\}", CSS["style.css"], re.S)
 assert TOKENS
@@ -22,7 +22,9 @@ def test_no_inline_styles() -> None:
 
 def _outside_tokens() -> str:
     assert TOKENS
-    return CSS["style.css"].replace(TOKENS[1], "") + CSS["editor.css"]
+    # The series colours of charts are tokens too, all named --chart-…
+    charts = re.sub(r"--chart-[\w-]+:\s*#\w{6};", "", CSS["graphics.css"])
+    return CSS["style.css"].replace(TOKENS[1], "") + CSS["editor.css"] + charts
 
 
 def test_colours_come_from_tokens() -> None:
