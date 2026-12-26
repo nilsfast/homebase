@@ -1,0 +1,144 @@
+# Architecture
+
+homebase is one Python process. It reads `schema.yaml` at startup, keeps all data in one JSON file, and renders HTML on the server. htmx swaps page fragments in the browser; there is no front-end build, and scripts and fonts are served from `server/static/`. The one exception is FastAPI's `/docs` page (see [HTTP API](#http-api)).
+
+```
+browser ── HTML / htmx ──┐
+homebase CLI ── JSON ────┼── FastAPI (server/) ── Schema (core/schema.py)
+collector ── JSON ───────┘                     └─ Database (core/db.py) ── data/db.json
+```
+
+| Module | Purpose |
+| --- | --- |
+| `core/` | Schema and validation, storage, safe Markdown, configuration |
+| `server/inventory.py` | Record pages, search and JSON API |
+| `server/docs.py` | Document pages and the API the editor saves through |
+| `server/doctext.py` | Content items to Markdown with commands, and back |
+| `server/static/app.js` | Command palette, pickers, editing a record in place |
+| `server/static/editor.js` | The document editor, on CodeMirror 6 |
+| `server/blocks.py` | Renders document content, live tables and record fields |
+| `server/handbook.py`, `server/export.py` | Reader view; print page and PDF |
+| `server/home.py` | Start page and its "needs attention" list |
+| `server/sync.py` | Merges what a collector reports |
+| `server/helpers.py` | Filtering, references, page context |
+| `collector.py` | Reads Docker on a host; used by the CLI only |
+| `cli/cli.py` | `serve`, and an HTTP client for everything else |
+
+## Startup
+
+`homebase serve` puts its options into `HOMEBASE_*` environment variables, then starts uvicorn. Importing `core/config.py` reads them and creates `schema`, `db` and `templates`. Anything that imports the server, including tests, must set the variables first.
+
+The CLI downloads `/api/schema` and builds its entity commands and flags from it.
+
+## Storage
+
+[TinyDB](https://tinydb.readthedocs.io) stores one table per entity type, plus `_documents` (`db.docs`), `_syncs` (`db.syncs`: the last report per source and host) and `_meta` (`db.meta`: the last export). Ids are integers, unique within a table.
+
+Every write rewrites the file: to a temporary file, `fsync`, then `os.replace`. A crash leaves the old or the new data. One lock serialises all operations, and code holds `db.lock` around a read followed by a dependent write. The lock covers one process, so the server is the only writer.
+
+An update merges into the stored record. A key set to `None` removes it.
+
+Record keys starting with `_` are set by the server only; the API drops them from requests. `_created` and `_updated` are timestamps. Collected records also have:
+
+```json
+"_source": {"source": "docker", "host": "nas", "key": "media/jellyfin",
+            "fields": ["image"], "label_fields": ["description"],
+            "last_seen": 0, "missing_since": null}
+```
+
+A document:
+
+```json
+{
+  "title": "Restart guide",
+  "description": "What to do after a power cut",
+  "content": [
+    {"type": "markdown", "content": "Check <homebase://host/1> first."},
+    {"type": "query", "entity": "service", "where": {"status": "active"}, "columns": ["name", "host"]},
+    {"type": "field", "ref": "homebase://host/1", "field": "ip"}
+  ],
+  "related_entities": ["homebase://host/1"],
+  "handbook": true
+}
+```
+
+`text` items (`{"type": "text", "text": "..."}`) are plain text. At most one document has `handbook`.
+
+## Editor
+
+The document page is the editor. The server sends a readable version of the page, and `<hb-document>` replaces it with CodeMirror. Marks such as `**` are hidden unless the cursor is next to them, so the text on screen looks like the result.
+
+- **One text.** `doctext.py` turns the content items into one Markdown text. A `query` or `field` item is a line like `{{table service status=active show:name,host}}` or `{{value host/1 ip}}`. An item that cannot be written that way becomes `{{json {...}}}`, so opening and saving never loses anything. A command that cannot work stays in the text and shows its error.
+- **Saving.** 0.8 seconds after the last key, and when the focus or the page is left. A save sends only the changed parts and the `version` (a hash) it started from. If the document changed elsewhere the answer is 409 with the current document, and the person chooses. Until the server confirms, the text is also in the browser's `localStorage`.
+- **Live tables** come rendered from `GET /api/block`, which also writes the command line when a filter is changed by mouse.
+- `static/codemirror.js` is a vendored bundle; `vendor/codemirror/` rebuilds it. `app.js` and `editor.js` are served as written.
+
+### References
+
+A relation with a fixed target stores the id (`1`). A `"*"` relation, `related_entities` and Markdown links store `homebase://host/1`; Markdown can also link `homebase://document/1`. Reverse links are found by scanning the other table. Deleting a record leaves references in place; they show as "(deleted)".
+
+## Content blocks
+
+A `query` item is a saved filter, not a copy of data: it is run each time the document is shown or exported. Rendering never raises; a broken item becomes a short notice, because the handbook must always open.
+
+`filter_records()` is the only filter implementation, used by list pages, the API, the CLI and live tables.
+
+User text is escaped. `core/markdown.py` renders Markdown, including to-dos (`- [ ]`) and boxes (`> [!warning]`), with raw HTML off and `javascript:`, `file:` and `data:` links refused.
+
+## Handbook, print and PDF
+
+`/handbook` is the reader view: plain links, no JavaScript, no edit controls except what the owner needs to start.
+
+`/handbook/print` is one self-contained page: the handbook, documents it links to or that belong to the listed records, the records it mentions, and when each host was last collected. `/handbook.pdf` is that page run through WeasyPrint (optional extra `pdf`). Links into the server become plain text there.
+
+WeasyPrint may fetch only `data:` URLs. Document text is untrusted and there is no login, so a picture address must not make the server read local files or internal services.
+
+`homebase export` downloads the page or PDF, replaces the target file in one step, then records the export. There is no scheduler in homebase: cron and systemd timers already do that, and report failures.
+
+## Cross-site guard
+
+There is no login, so the browser must not be usable by other websites. Requests other than `GET`, `HEAD` and `OPTIONS` are refused with 403 when `Sec-Fetch-Site` (or else `Origin`) shows that another site started them. Clients that send neither, such as the CLI, pass. Therefore a `GET` must never change anything. `HOMEBASE_ALLOWED_HOSTS` limits the accepted `Host` names, against DNS rebinding.
+
+## Collector
+
+1. `collect_docker()` returns every container as `{key, facts, labels}`, or raises `CollectorError` and nothing is sent. A partial list would mark the rest as missing.
+2. `POST /api/sync/{source}` matches items by (source, host, key), or adopts a hand-made record with the same title.
+3. Every field has one owner. A label wins over a fact; neither overwrites what a person wrote. Fields they own are read-only.
+4. Records not in the report get `missing_since`. Nothing is deleted, so a host that is briefly off loses no documentation.
+
+Hosts push, homebase does not pull: access to a Docker socket amounts to root, and homebase has no login. Only `homebase.*` labels are sent, because other labels and environment variables often hold secrets.
+
+## Pages
+
+Page templates extend `base_template`, which `_base_context()` sets to `base.html` for a normal request and `_shell.html` for an htmx request, so one URL works as a link and as a fragment.
+
+## HTTP API
+
+FastAPI serves interactive API documentation at `/docs`. That page loads its scripts from a CDN, so it is the only page that needs the internet. No endpoint requires a login.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/schema` | The parsed schema |
+| `GET /api/inventory/{type}?q=&limit=&offset=&<field>=<value>` | List, search, filter; `limit` is 20 by default; unknown field gives 422 |
+| `POST /api/inventory/{type}` | Create, JSON body |
+| `GET`, `PUT`, `DELETE /api/inventory/{type}/{id}` | Read, update (merges, `null` clears), delete |
+| `GET /api/inventory/{type}/{id}/related/{type}` | Linked records, both directions |
+| `POST /api/sync/{source}` | `{"host", "items"}` from a collector; returns counts and warnings |
+| `POST /api/document` | Create a document, form fields; `markdown` is the text |
+| `GET /api/document/{id}` | Title, description, `markdown`, `related`, `version` |
+| `PUT /api/document/{id}` | Save the given parts, JSON; 409 if `version` is outdated |
+| `DELETE /api/document/{id}` | Delete a document |
+| `GET /api/block?line=` or `?item=` | A command as `line`, `item` and `html`; 422 with a readable reason |
+| `GET /api/links` | Names of all records and documents, for pickers |
+| `POST /api/handbook` | Create the handbook from the template, or return its id |
+| `POST /api/document/{id}/handbook` | Make this document the handbook |
+| `GET /handbook`, `/handbook/document/{id}`, `/handbook/record/{type}/{id}` | Reader view |
+| `GET /handbook/print` | Printable page; 404 without a handbook |
+| `GET /handbook.pdf` | PDF; 501 if WeasyPrint or Pango is missing |
+| `POST /api/export/recorded` | Note that an export was saved |
+
+A failed validation returns 422 with `{"detail": {"field": "reason"}}`.
+
+## Releases
+
+Pushing a tag that starts with `v` builds the package and publishes it to PyPI.

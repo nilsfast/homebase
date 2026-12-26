@@ -1,0 +1,20 @@
+services:
+  homebase:
+    build: .
+    restart: unless-stopped
+    ports:
+      # Only reachable from this machine. homebase has NO LOGIN: before changing
+      # this to "8000:8000" (your whole network) or a VPN address such as
+      # "100.64.0.1:8000:8000", read docs/deployment.md.
+      - "127.0.0.1:8000:8000"
+    volumes:
+      # Mount the /data DIRECTORY, never db.json alone: homebase replaces the
+      # file on every save, which does not work on a single mounted file.
+      - data:/data
+      # Your entity types. Restart the container after editing.
+      - ./schema.yaml:/config/schema.yaml:ro
+    # environment:
+    #   HOMEBASE_ALLOWED_HOSTS: homebase.home.lan
+
+volumes:
+  data:

@@ -1,0 +1,212 @@
+# Running homebase
+
+**homebase has no login.** Whoever can reach it can read, change and delete
+everything. Out of the box it is only reachable from the machine it runs on.
+Keep it that way, or put a login or a private network (VPN) in front of it.
+Never expose it to the internet.
+
+## Docker Compose
+
+```bash
+git clone https://github.com/nilsfast/homelab-docs.git
+cd homelab-docs
+docker compose up -d --build
+```
+
+Open <http://localhost:8000> on that machine. To update: `git pull`, then the
+same `docker compose` command.
+
+- `schema.yaml` next to `docker-compose.yaml` defines your entity types
+  ([reference](schema.md)). Edit it, then `docker compose restart`. The image
+  also contains the example, so it starts without the mount.
+- The database is in the `data` volume, at `/data/db.json`.
+- If you use a host folder instead, mount the whole folder to `/data`, **never
+  the file `db.json` alone**: homebase replaces the file on every save. The
+  folder must be writable by user 1000
+  (`mkdir data && sudo chown 1000:1000 data`).
+- To run as another user (`user:` in Compose), first give it the data:
+  `docker compose run --rm --user root homebase chown -R 1234:1234 /data`.
+- Command line: `docker compose exec homebase homebase schema`.
+
+## pip
+
+You need Python 3.14 or newer and `git`. This installs from the repository; the
+package on PyPI is only a placeholder.
+
+```bash
+python3.14 -m venv ~/homebase
+~/homebase/bin/pip install 'homebase-server[pdf] @ git+https://github.com/nilsfast/homelab-docs.git'
+```
+
+The `[pdf]` part is for the PDF export and also needs Pango and a font. On
+Debian or Ubuntu:
+
+```bash
+sudo apt install libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
+```
+
+Save the example [schema.yaml](../schema.yaml) in the folder you start homebase
+from, then run `~/homebase/bin/homebase serve`.
+
+## Settings
+
+| Option | Environment variable | Default | In the Docker image |
+| --- | --- | --- | --- |
+| `serve --host` | `HOMEBASE_HOST` | `127.0.0.1` | `0.0.0.0` (Compose decides what is published) |
+| `serve --port` | `HOMEBASE_PORT` | `8000` | `8000` |
+| `serve --schema` | `HOMEBASE_SCHEMA_PATH` | `schema.yaml` | `/config/schema.yaml` |
+| `serve --db` | `HOMEBASE_DB_PATH` | `data/db.json` | `/data/db.json` |
+| `--api` | `HOMEBASE_API_URL` | `http://localhost:8000/api` | same |
+| | `HOMEBASE_ALLOWED_HOSTS` | not set: any name | not set |
+
+`HOMEBASE_ALLOWED_HOSTS` is a comma-separated list of the names you open
+homebase under, without port, for example `homebase.home.arpa,192.168.1.10`.
+`localhost` and `127.0.0.1` always work.
+
+## A login in front: reverse proxy
+
+[Caddy](https://caddyserver.com) on the same machine, with homebase left on
+`127.0.0.1`. Create the password hash with `caddy hash-password`.
+
+```caddyfile
+homebase.home.arpa {
+    tls internal
+    basic_auth {
+        alex PASTE_THE_HASH_HERE
+    }
+    reverse_proxy 127.0.0.1:8000
+}
+```
+
+`tls internal` uses Caddy's own certificate authority; your devices warn until
+you trust it.
+
+homebase refuses changes that a browser sends from another website. For that,
+the proxy must pass the original `Host` header on. Caddy does; in nginx add
+`proxy_set_header Host $http_host;`.
+
+A remaining gap is *DNS rebinding*: a hostile website points its own domain at
+your homebase and then looks like the same site to your browser. A proxy that
+only answers to its own name stops this. Without a proxy, set
+`HOMEBASE_ALLOWED_HOSTS`.
+
+### Other machines and the command line
+
+The `homebase` command **cannot log in**: it has no option for a user name or
+password, so `sync`, `export` and the other commands do not get through
+`basic_auth`. Either:
+
+- run them on the homebase machine, where `http://localhost:8000/api` skips the
+  proxy, or
+- for other machines, such as [Docker hosts running the collector](collector.md),
+  publish homebase on a private network only and use that address:
+
+  ```yaml
+  ports:
+    - "127.0.0.1:8000:8000"
+    - "100.64.0.1:8000:8000" # this machine's VPN address (Tailscale, WireGuard)
+  ```
+
+  With pip: `homebase serve --host 100.64.0.1`. Everyone on that network then
+  has full access without a password, so keep it to your own machines.
+
+## Backups
+
+Two things: the database and your `schema.yaml`. The database can be copied
+while homebase is running.
+
+```bash
+# pip
+cp data/db.json schema.yaml /path/to/backups/
+
+# Compose
+docker compose cp homebase:/data/db.json /path/to/backups/db.json
+cp schema.yaml /path/to/backups/
+```
+
+To restore with pip, stop homebase, copy `db.json` back to `data/` and start it
+again. With Compose:
+
+```bash
+docker compose stop
+docker compose run --rm -T homebase sh -c 'cat > /data/db.json' < /path/to/backups/db.json
+docker compose start
+```
+
+## A PDF of the handbook, every week
+
+**A PDF that only exists on this server is lost together with the server.** It
+is meant for the day the server is off or nobody knows how to start it. Write it
+into a folder that is copied elsewhere (Syncthing, Nextcloud, a relative's cloud
+storage), and print it from time to time.
+
+`homebase export FILE` asks the running server for the handbook and saves it on
+the machine where you run the command. If it does not get the complete file, it
+exits with an error and the old file stays as it is.
+
+`/etc/systemd/system/homebase-export.service` (change `User`, the path to
+`homebase` and the target folder):
+
+```ini
+[Unit]
+Description=Export the homebase handbook as PDF
+
+[Service]
+Type=oneshot
+User=alex
+ExecStart=/home/alex/homebase/bin/homebase export /home/alex/Sync/handbook.pdf
+# After a reboot this may run before homebase is up: try again.
+Restart=on-failure
+RestartSec=5min
+```
+
+`/etc/systemd/system/homebase-export.timer`:
+
+```ini
+[Unit]
+Description=Weekly homebase handbook export
+
+[Timer]
+OnCalendar=weekly
+# Catch up after the machine was off.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now homebase-export.timer
+sudo systemctl start homebase-export.service   # try it once
+journalctl -u homebase-export.service          # see what happened
+```
+
+Or with cron (`crontab -e`), Mondays at 06:00:
+
+```cron
+0 6 * * 1 /home/alex/homebase/bin/homebase export /home/alex/Sync/handbook.pdf >/dev/null
+```
+
+### With Compose
+
+Give the container the target folder. It must be writable by user 1000. Add to
+`volumes:` in `docker-compose.yaml`, then `docker compose up -d`:
+
+```yaml
+- /home/alex/Sync:/export
+```
+
+In the service file, use these lines instead of `User` and `ExecStart` (with the
+folder that holds `docker-compose.yaml`):
+
+```ini
+WorkingDirectory=/opt/homelab-docs
+ExecStart=/usr/bin/docker compose exec -T homebase homebase export /export/handbook.pdf
+```
+
+The cron line becomes:
+
+```cron
+0 6 * * 1 cd /opt/homelab-docs && docker compose exec -T homebase homebase export /export/handbook.pdf >/dev/null
+```

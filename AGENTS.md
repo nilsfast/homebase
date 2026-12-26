@@ -1,0 +1,105 @@
+# homebase
+
+Self-hosted inventory and documentation for homelabs. Two audiences: the
+homelabber who maintains it, and relatives who may have to understand the
+setup without them. Anything the second group reads must be plain language and
+must work when the server is gone (print, PDF).
+
+FastAPI + Jinja2 + htmx + TinyDB, Python 3.14, managed with uv. There is no
+JavaScript build step: `static/app.js` and `static/editor.js` are plain ES
+modules. Only `static/codemirror.js` is built, see `vendor/codemirror/`.
+
+## Commands
+
+```bash
+uv run pytest                              # all tests, a few seconds
+uv run mypy src tests
+uvx ruff@0.15.14 check src tests           # same version as pre-commit
+uvx ruff@0.15.14 format src tests
+uv run homebase serve --reload --db /tmp/homebase-dev.json
+```
+
+`data/db.json` is the owner's real inventory and is not in git. Never run
+tests, experiments or migrations against it; pass `--db` or set
+`HOMEBASE_DB_PATH`.
+
+## Where things are
+
+- `schema.yaml`: the user's entity types and collector mapping. Data, not code.
+- `src/homebase/core/`: `schema.py`, `db.py`, `markdown.py`, `config.py`
+  (the `schema`, `db`, `templates` singletons)
+- `src/homebase/server/`: `inventory.py`, `docs.py`, `blocks.py`,
+  `handbook.py`, `export.py`, `home.py`, `sync.py`, `helpers.py`
+- `src/homebase/collector.py`: reads Docker on a host
+- `src/homebase/cli/cli.py`: `serve`, `sync`, `export`, and entity commands
+  built from the server's schema
+
+Read `docs/architecture.md` before changing request flow or storage,
+`docs/schema.md` before touching the schema format, and `ROADMAP.md` for known
+bugs.
+
+## Use what exists
+
+- Filtering records: `filter_records` (`helpers.py`). Do not write another.
+- Records of a live block: `query_records` (`blocks.py`).
+- Document items to editor text and back: `to_text`, `to_items`,
+  `parse_command` (`doctext.py`). The browser never parses a command itself.
+- Documents that mention a record: `documents_about` (`helpers.py`).
+- Any menu, list of choices or record picker: `pick()` (`static/app.js`). DOM
+  from data: `h()`, which never treats text as HTML.
+- Showing a record's fields: `record_fields` (`blocks.py`).
+- Markdown: the `| markdown` filter or `markdown_html`. Its output is safe.
+- Text to a field value (CLI, query string, label): `parse_text`
+  (`core/schema.py`).
+- Managed, missing, undocumented: `record_status`.
+
+## Rules that are easy to break
+
+- Entity types and fields come from `schema.yaml`. Never hard-code `service`,
+  `host` or a field name in Python or templates.
+- `core/config.py` reads the environment and opens the database on import. Set
+  `HOMEBASE_*` before importing anything from `homebase.server`.
+- The server is the only writer of the database. The CLI and collector use the
+  API. Hold `with db.lock:` around a read and a write that depends on it.
+- `update()` merges; an omitted key stays, a key set to `None` is removed.
+- Keys starting with `_` are server-only. Drop them from client input.
+- A referenced record may be deleted. `_resolve_relation` always returns three
+  values, with `None` for type and id when there is nothing to link to.
+- Typed relations store the integer id; wildcard (`"*"`) relations and document
+  references store `homebase://<entity>/<id>`.
+- There is no login. A `GET` must not change anything (only other methods are
+  guarded against other websites). Add no endpoint that exposes secrets or
+  files.
+- User text is never `| safe` unless a renderer that escapes raw HTML made it.
+- The PDF renderer may fetch `data:` URLs only.
+- `/handbook` pages use plain links and forms: no JavaScript, no htmx, no
+  jargon.
+- Elsewhere, pages render both as full page and htmx fragment. Extend
+  `base_template` from `_base_context()`, never `base.html`. Internal links
+  have `href`, `hx-get`, `hx-target="#main-content"`, `hx-swap="innerHTML"`,
+  `hx-push-url="true"`.
+- After an htmx swap, page scripts run again. Do not add `document` listeners
+  that pile up.
+- Load no script or font from the internet; put it in `server/static/`.
+- `collect_docker()` returns every container or raises `CollectorError`. A
+  partial list marks the rest missing. It must not import `core.config` or the
+  server, and only `homebase.*` labels may leave the machine.
+- A new field type needs: `FieldType`, a validator, `_VALIDATORS`,
+  `parse_text`, `FIELD_DETAIL_WIDTHS`, `entity_form.html` (input and
+  `submitForm`), `entity_detail.html`, `_cell` and `_value` in `blocks.py`, and
+  `_FIELD_METAVAR` in the CLI.
+- `except A, B:` without parentheses is valid in Python 3.14. Leave it.
+
+## Tests
+
+All tests share one app and one database through the `base_url` fixture
+(`tests/conftest.py`). Use unique names and never assume a table is empty.
+
+## Finishing a change
+
+Run pytest, mypy and ruff. For a page change, also load the page directly and
+through an htmx link. Add a test for non-trivial logic. Update `docs/` when
+behaviour changes and remove fixed items from `ROADMAP.md`.
+
+Branch from `develop`. Commits use `feat:` / `fix:` prefixes. Pushing a `v*`
+tag publishes to PyPI, so never create one unless asked.

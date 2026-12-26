@@ -1,0 +1,175 @@
+# Schema reference
+
+`schema.yaml` defines what you can record. homebase builds the pages, forms, API and commands from it. Restart the server after changing it.
+
+## Example
+
+```yaml
+tags:
+  critical: { label: Critical }
+
+entities:
+  host:
+    label: Host
+    icon: hard-drive
+    information:
+      additional_fields:
+        location: { type: string, label: "Physical Location" }
+    enabled_sections: [lifecycle_status]
+
+  service:
+    label: Service
+    icon: server
+    enabled_sections: [lifecycle_status, dependencies]
+    sections:
+      hosting:
+        label: Hosting
+        fields:
+          url: { type: url, label: "URL" }
+          host: { type: relation, target: host, related_name: "Hosted Services" }
+```
+
+## Top level
+
+| Key | Meaning |
+| --- | --- |
+| `entities` | Required. The things you record, by internal name. |
+| `tags` | Yes/no labels added to every entity type that uses sections. Shown as chips. |
+| `globals.strict_fields` | `true` rejects fields the schema does not define. By default they are stored as they are. |
+| `collector` | Where collected facts go, see [Collector](#collector). |
+| `meta` | Free-form. Returned by the API, otherwise unused. |
+
+## Entity types
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `label` | from the name | Singular name |
+| `plural` | label + `s` | Plural name |
+| `icon` | `box` | A [Lucide](https://lucide.dev/icons) icon name |
+| `color_id` | assigned in order | Colour, 1 to 12 |
+| `display_field` | first field | The field used as the record's title |
+| `list_columns` | the title and up to four other fields that are not `hidden`: required ones first, then by name | Columns in the list and in live tables. The title is always included. |
+| `information.additional_fields` | | Fields added to the Information section |
+| `enabled_sections` | | Ready-made sections, see below |
+| `sections` | | Your own sections, each with a `label` and `fields` |
+| `junction` | | Marks a type that only connects two others, see below |
+
+Every type that uses `information`, `enabled_sections` or `sections` starts with an Information section containing `name` (required), `description` and the tags.
+
+Older schemas can put `fields` directly under the entity type instead. Such a type gets no default fields, tags or sections.
+
+Field names must be unique within an entity type, across all its sections. If two sections use the same name, the later one replaces the earlier one.
+
+Some names are taken, and homebase refuses to start if you use them: fields called `id`, `q`, `limit` or `offset` or starting with `_`; entity types called `document`, starting with `_`, or containing anything but letters, digits, `-` and `_`; tags called `name` or `description`. An entity type called `serve`, `schema`, `sync` or `export` gets no commands of its own.
+
+### Ready-made sections
+
+| Name | Fields |
+| --- | --- |
+| `lifecycle_status` | `status` (planned, active, deprecated, retired), `launch_date`, `retirement_date` |
+| `dependencies` | `depends_on`: links to any number of records of any type |
+| `handover` | Questions for relatives: `purpose` ("What is this for?"), `if_off` ("What happens if it is switched off?"), `who_knows` ("Who else knows about it?"), `renewal_date` ("Renews on") |
+
+The family handbook shows the `handover` fields first. The start page lists `renewal_date` and other `handover` dates that are less than 60 days away or past.
+
+### Junctions
+
+A junction connects two types and holds details about the connection, such as the port a host uses on a network. It is hidden from the sidebar and edited from the pages of the two records.
+
+```yaml
+entities:
+  host_network:
+    junction: { left: host, right: network }
+    fields:
+      host: { type: relation, target: host, required: true }
+      network: { type: relation, target: network, required: true }
+      ip: { type: string }
+```
+
+Name the relation fields after the entity types they point to. The "Create new Link" button uses that name to fill in the form.
+
+## Fields
+
+`{ type: string }` and the short form `string` mean the same.
+
+| Type | Value | Extra options |
+| --- | --- | --- |
+| `string` | Text | `min_length`, `max_length`, `pattern` (regular expression, matched from the start) |
+| `markdown` | Long text with [Markdown](https://commonmark.org/help/) formatting and tables. Raw HTML is shown as text. | |
+| `number` | Finite number | `min`, `max` |
+| `boolean` | Yes or no | |
+| `date` | `YYYY-MM-DD` | |
+| `datetime` | `YYYY-MM-DDTHH:MM` | |
+| `url` | Starts with `http://` or `https://` | |
+| `email` | Email address | |
+| `enum` | One of a list | `options`, all text. Put numbers and `yes`/`no`/`on`/`off` in quotes. |
+| `tags` | List of words | |
+| `relation` | Link to another record | `target`, `many`, `related_name` |
+| `json` | Any JSON. Left out of the handbook. | |
+| `list` | List of values. One per line in the web form. | `item_type` (default `string`) |
+
+These work for every type:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `label` | from the name | Name shown to people |
+| `required` | `false` | Must be filled in when creating a record, unless there is a `default` |
+| `default` | | Used when no value is given |
+| `searchable` | `true` | `false` leaves a text field out of search |
+| `hidden` | `false` | Leaves the field out of the automatically chosen `list_columns` |
+| `display` | | `chips` shows a `boolean` as a tag. It has no effect on other types. |
+
+### Relations
+
+- `target` is an entity type, or `"*"` for any type.
+- `many: true` allows several links.
+- `related_name` is the heading on the other record's page.
+- A relation stores the record's id. A `"*"` relation stores `homebase://<type>/<id>`.
+
+A relation also shows up on the record it points to. For a `"*"` relation, including `depends_on`, the heading appears only when something points there. Without `related_name` it reads like "Services: Depends On this".
+
+In Markdown, `<homebase://host/1>` shows the record's current name as a link, and `[the server](homebase://host/1)` keeps your text.
+
+## Collector
+
+`collector` says which records [`homebase sync docker`](collector.md) fills.
+
+```yaml
+collector:
+  docker:
+    entity: service
+    host_field: host
+    fields:
+      name: name
+      project: project
+      image: image
+      ports: ports
+      state: state
+    documentation: [description, purpose, if_off]
+```
+
+| Key | Meaning |
+| --- | --- |
+| `entity` | Required. The entity type that gets one record per service. |
+| `fields` | Which fact goes into which field. Docker sends `name`, `project` (the Compose project, which tells apart services with the same name), `image`, `ports` (a list) and `state`. Facts you leave out are ignored. |
+| `host_field` | A relation with a fixed target and without `many`. It is set to the record whose title is the reporting host's name. |
+| `documentation` | A collected record is "undocumented" while all these fields are empty. Default: `description`, if the type has it. |
+
+An unknown entity type or field stops the server at startup. A new record needs all `required` fields; if the collector cannot fill one, the record is not created and the run reports it.
+
+### Labels
+
+A container label `homebase.<field>` fills that field of its record. The value is text:
+
+| Field type | Write |
+| --- | --- |
+| `boolean` | `true` or `false` |
+| `number`, `json` | as in JSON |
+| `tags`, `list`, `many` relation | `a, b` or a JSON list |
+| relation | the other record's id or title; for `"*"`, `homebase://host/1` or a title. A title must match exactly one record. |
+
+[Who owns a field](collector.md#who-owns-a-field) explains what happens when a label and a person both fill in a field.
+
+## Changing a schema that has data
+
+homebase does not migrate records. After you rename a field, the old value stays in the database under the old name and is no longer shown. After you rename an entity type, its records are no longer shown. Documents that use the old name show a notice in its place. Back up `data/db.json` first, and rename the keys in it while the server is stopped.
