@@ -29,11 +29,11 @@ from homebase.server.helpers import (
 
 _TEXT_KEYS = {"text": "text", "markdown": "content"}
 
-CHART_FORMS = ("bar", "column", "donut", "number", "timeline", "map")
+CHART_FORMS = ("bar", "column", "donut", "number", "timeline", "lifecycle", "map")
 CHART_COLORS = ("blue", "orange", "aqua", "yellow", "pink", "green", "violet", "red")
 CHART_CHOICES = {
     "form": CHART_FORMS,
-    "sort": ("value", "name"),
+    "sort": ("value", "name", "from", "to"),
     "color": CHART_COLORS,
     "size": ("small", "medium", "large"),
 }
@@ -97,6 +97,14 @@ def _chart(item: dict) -> dict:
     for key in ("by", "split"):
         if item.get(key):
             cleaned[key] = _chart_field(entity, item[key])
+    for key in ("from", "to"):
+        if item.get(key):
+            fdef = _field(entity, item[key])
+            if fdef.type not in (FieldType.DATE, FieldType.DATETIME):
+                raise ValueError(
+                    f"{fdef.label} is not a date, so {key}: cannot use it."
+                )
+            cleaned[key] = fdef.name
     for key in ("sum", "avg"):
         if item.get(key):
             fdef = _field(entity, item[key])
@@ -116,7 +124,7 @@ def _chart(item: dict) -> dict:
     if (limit := item.get("limit")) not in (None, ""):
         if not str(limit).isdecimal() or not 1 <= int(str(limit)[:4]) <= 200:
             raise ValueError("limit: must be a number from 1 to 200.")
-        cleaned["limit"] = int(limit)
+        cleaned["limit"] = int(str(limit))
     if title := item.get("title"):
         if not isinstance(title, str) or len(title) > 120:
             raise ValueError("The title must be a short line of text.")

@@ -22,11 +22,15 @@ const filterChips = (entity, item, change) => [
     chipButton("filter", "Filter", () => pickFilter(entity, (name, v) => change({ ...item, where: { ...item.where, [name]: v } }), Object.keys(item.where)), "list-filter"),
 ];
 
+/** Record types that have something to draw a lifecycle from. */
+export const datedItems = (schema) => entityItems(schema)
+    .filter((e) => Object.values(schema.entities[e.entity].fields).some(isDate));
+
 /* ── Charts ──────────────────────────────── */
 
 const FORMS = {
     bar: ["Bars", "bar-chart-horizontal"], column: ["Columns", "chart-column"], donut: ["Donut", "chart-pie"],
-    number: ["Number", "hash"], timeline: ["Timeline", "calendar-clock"], map: ["Map", "network"],
+    number: ["Number", "hash"], timeline: ["Timeline", "calendar-clock"], lifecycle: ["Lifecycle", "chart-gantt"], map: ["Map", "network"],
 };
 const COLORS = ["blue", "orange", "aqua", "yellow", "pink", "green", "violet", "red"];
 const SIZES = ["small", "medium", "large"];
@@ -41,6 +45,14 @@ function fit(entity, item) {
     if (next.form === "number") drop("by", "split", "sort", "limit");
     if (next.form === "timeline") { drop("split", "sum", "avg", "sort"); if (by && !isDate(by)) drop("by"); }
     if (next.form === "map") { drop("split", "sum", "avg"); if (by && by.type !== "relation") drop("by"); }
+    if (next.form === "lifecycle") {
+        drop("split", "sum", "avg");
+        if (by && by.type !== "enum") drop("by");
+        if (next.sort === "value") drop("sort");
+    } else {
+        drop("from", "to");
+        if (next.sort === "from" || next.sort === "to") drop("sort");
+    }
     if (next.form === "donut") drop("split", "avg");
     if (next.avg) drop("split");
     return next;
@@ -49,7 +61,7 @@ function fit(entity, item) {
 /** Fields a chart can group by, as picker rows. */
 function groupItems(entity, form) {
     return Object.entries(entity.fields).flatMap(([name, f]) => {
-        if (form === "timeline" ? !isDate(f) : form === "map" ? f.type !== "relation" : ["markdown", "json"].includes(f.type)) return [];
+        if (form === "lifecycle" ? f.type !== "enum" : form === "timeline" ? !isDate(f) : form === "map" ? f.type !== "relation" : ["markdown", "json"].includes(f.type)) return [];
         if (isDate(f) && form !== "timeline") return ["month", "year"].map((p) => ({ name: `${f.label}, by ${p}`, icon: "calendar", value: `${name}/${p}` }));
         return [{ name: f.label, icon: "tag", value: name }];
     });
@@ -79,11 +91,13 @@ function chartChips(schema, entity, item, change, as) {
     const more = [
         ["bar", "column"].includes(form) && !item.avg && ["Split by…", "columns-3", choose("Split each bar by…",
             [{ name: "No split", icon: "eraser", value: null }, ...groupItems(entity, form)], "split")],
+        form === "lifecycle" && ["Order…", "arrow-down-up", choose("In which order?",
+            [{ name: "By start", value: "from" }, { name: "By end", value: "to" }, { name: "By name", value: "name" }], "sort")],
         ["bar", "column", "donut", "map"].includes(form) && ["Order…", "arrow-down-up", choose("In which order?",
             [{ name: "Automatic", value: null }, { name: "Largest first", value: "value" }, { name: "By name", value: "name" }], "sort")],
         form !== "number" && ["Show at most…", "list-end", limit],
         ["Title…", "type", title],
-        ["bar", "column", "timeline"].includes(form) && !item.split && ["Colour…", "palette", choose("Which colour?", rows(COLORS, item.color), "color")],
+        (["bar", "column", "timeline"].includes(form) && !item.split || form === "lifecycle" && !by) && ["Colour…", "palette", choose("Which colour?", rows(COLORS, item.color), "color")],
         ["Size…", "maximize-2", choose("How large?", rows(SIZES, item.size || "medium"), "size")],
     ].filter(Boolean);
 
@@ -97,9 +111,17 @@ function chartChips(schema, entity, item, change, as) {
             items: Object.entries(FORMS).map(([value, [name, symbol]]) => ({ name, icon: symbol, value })),
             onPick: (i) => set({ form: i.value }),
         }), FORMS[form]?.[1], { "data-name": `Draw as: ${FORMS[form]?.[0] || form}` }),
-        form !== "number" && chipButton("by", by ? `By ${by.label}${byName.endsWith("/year") ? " (year)" : ""}` : "By…",
-            choose("Group by…", groupItems(entity, form), "by")),
-        !["timeline", "map"].includes(form) && (numbers.length > 0 || item.sum || item.avg) && chipButton("measure", measure, () => pick({
+        ...(form === "lifecycle" ? ["from", "to"].map((key) => {
+            const name = item[key] || as[key];
+            const word = key === "from" ? "From" : "To";
+            return chipButton(key, `${word} ${entity.fields[name]?.label || "…"}`, choose(`${word} which date?`,
+                Object.entries(entity.fields).filter(([, f]) => isDate(f)).map(([n, f]) => ({ name: f.label, icon: n === name ? "check" : "calendar", value: n })), key));
+        }) : []),
+        form !== "number" && chipButton("by",
+            form === "lifecycle" ? (by ? `Colour by ${by.label}` : "Colour by…")
+                : by ? `By ${by.label}${byName.endsWith("/year") ? " (year)" : ""}` : "By…",
+            choose(form === "lifecycle" ? "Colour by…" : "Group by…", groupItems(entity, form), "by")),
+        !["timeline", "lifecycle", "map"].includes(form) && (numbers.length > 0 || item.sum || item.avg) && chipButton("measure", measure, () => pick({
             placeholder: "What should be measured?",
             items: [
                 { name: "Count records", icon: "hash", run: () => set({ sum: null, avg: null }) },

@@ -12,7 +12,7 @@ import {
     api, button, createItems, createRecord, deleteWithUndo, getSchema, h, icon, keys, linkItems, links, loadLinks, navigate, pick,
     pickValue, pickable, rank, toast, copy,
 } from "./app.js";
-import { blockBar, entityItems } from "./blockbar.js";
+import { blockBar, datedItems, entityItems } from "./blockbar.js";
 
 const COMMAND = /^\{\{\s*\w+\s+.*\}\}\s*$/;
 const LIST = /^(\s*)([-*+]|\d+[.)])\s+(\[[ xX]\]\s)?/;
@@ -687,6 +687,10 @@ const slashSource = (withBlocks) => async (context) => {
             const schema = await getSchema();
             options.push(
                 option("Value of a record", "tag", (v) => pickValue((line) => insertBlock(v, line)), { section: live, words: "field live" }),
+                option("Lifecycle chart", "chart-gantt", (v) => pick({
+                    placeholder: "The lifecycle of what?",
+                    items: datedItems(schema).map((e) => ({ ...e, run: () => insertBlock(v, `{{chart ${e.entity} as:lifecycle size:large}}`) })),
+                }), { section: live, words: "gantt timeline dates retirement" }),
                 ...entityItems(schema).map((e) => option(`Chart of ${e.name.toLowerCase()}`, "chart-column", (v) => insertBlock(v, `{{chart ${e.entity}}}`), { section: live, words: "live graph diagram", color: e.color })),
                 ...entityItems(schema).map((e) => option(`Table of ${e.name.toLowerCase()}`, e.icon, (v) => insertBlock(v, `{{table ${e.entity}}}`), { section: live, words: "live list", color: e.color })),
             );

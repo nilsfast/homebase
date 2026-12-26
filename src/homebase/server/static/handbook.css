@@ -74,5 +74,5 @@ td .markdown > :last-child { margin-bottom: 0; }
     --size-12: 0.95rem; --size-13: 1rem; --size-34: 2.2rem;
     --space-4: 4px; --space-8: 8px; --space-12: 12px; --space-16: 16px; --space-24: 24px;
     --radius-6: 6px;
-    --text-dim: var(--muted); --accent: var(--link); --bad: var(--text);
+    --text-dim: var(--muted); --warn: var(--text); --accent: var(--link); --bad: var(--text);
 }

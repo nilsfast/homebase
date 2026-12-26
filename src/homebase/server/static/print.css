@@ -79,7 +79,7 @@ td .markdown > :last-child { margin-bottom: 0; }
     --size-12: 9pt; --size-13: 10pt; --size-34: 24pt;
     --space-4: 3pt; --space-8: 6pt; --space-12: 9pt; --space-16: 12pt; --space-24: 18pt;
     --radius-6: 4pt;
-    --bg: #fff; --text: #111; --text-dim: #444; --line: #999; --accent: #3a5ccc; --bad: #a11;
+    --bg: #fff; --text: #111; --text-dim: #444; --line: #999; --warn: #8a5a00; --accent: #3a5ccc; --bad: #a11;
     max-width: none; break-inside: avoid;
 }
 .chart-tree, .chart-columns { break-inside: auto; }

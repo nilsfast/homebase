@@ -24,6 +24,7 @@ _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
 _CHART = {
     **{k: k for k in ("by", "split", "sum", "avg")},
     "as": "form",
+    **{k: k for k in ("from", "to")},
     **{k: k for k in ("sort", "limit", "title", "color", "size")},
 }
 
@@ -82,7 +83,7 @@ def parse_command(line: str) -> dict | None:
         ref = f"homebase://{_entity_name(kind)}/{number}"
         return validate_block({"type": "field", "ref": ref, "field": words[0]})
     if name == "chart":
-        chart = {"type": "chart", "entity": _entity_name(first), "where": {}}
+        chart: dict = {"type": "chart", "entity": _entity_name(first), "where": {}}
         for word in words:
             key, colon, value = word.partition(":")
             if colon and key in _CHART:

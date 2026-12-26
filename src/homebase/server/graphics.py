@@ -7,7 +7,7 @@ chart.html draws what this module works out; static/graphics.css colours it.
 """
 
 import math
-from datetime import date
+from datetime import date, timedelta
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException
@@ -24,6 +24,7 @@ from homebase.server.blocks import (
     validate_block,
 )
 from homebase.server.doctext import _as_text, parse_command
+from homebase.server.home import DATES_AHEAD  # what counts as "soon"
 from homebase.server.helpers import Href, _resolve_relation, filter_records, page_href
 
 router = APIRouter()
@@ -152,6 +153,29 @@ def _slot(fdef: FieldDef, key: object, rank: int) -> str:
 
 
 # --- What a chart shows when the line does not say ---
+
+
+def _life_fields(entity: EntityDef, item: dict) -> tuple:
+    """(start, end, colour) fields of a lifecycle chart; any of them may be None.
+
+    Taken by type from the schema's lifecycle_status section, else from all
+    fields of the record type: first date to last date, coloured by the first
+    enum.
+    """
+    section = entity.sections.get("lifecycle_status")
+    own = list(section.fields.values()) if section else []
+    dates = [f for f in own if f.type in DATES] or [
+        f for f in entity.fields.values() if f.type in DATES
+    ]
+    enum = next(
+        (f for f in [*own, *entity.fields.values()] if f.type == FieldType.ENUM), None
+    )
+    start = entity.fields.get(item.get("from", ""))
+    end = entity.fields.get(item.get("to", ""))
+    start = start or next((f for f in dates if f is not end), None)
+    end = end or next((f for f in reversed(dates) if f is not start), None)
+    by = item.get("by")
+    return start, end, entity.fields[by.partition("/")[0]] if by else enum
 
 
 def _date_fields(entity: EntityDef) -> list[FieldDef]:
@@ -340,7 +364,7 @@ def _bars(chart: _Chart, form: str, by: FieldDef, period: str) -> dict:
     notes = chart.missing_note()
     if by.type in (FieldType.TAGS, FieldType.LIST) or by.many:
         notes.append(f"A record with several of “{by.label}” counts in each.")
-    data = {"groups": named, "notes": notes, "series": []}
+    data: dict = {"groups": named, "notes": notes, "series": []}
     if "split" in item:
         _split(chart, form, named, data)
     said = ", ".join(f"{g['label']} {g['text']}" for g in named)
@@ -581,6 +605,128 @@ def _timeline(chart: _Chart, by: FieldDef) -> dict:
     }
 
 
+def _short(day: date) -> str:
+    return f"{day.day} {day:%b %Y}"
+
+
+def _ticks(low: date, high: date) -> list[tuple[date, str]]:
+    """A few round years or months inside the axis."""
+    if (high - low).days > 730:
+        step = max(1, math.ceil((high.year - low.year) / 5))
+        years = range(low.year + 1, high.year + 1, step)
+        return [(date(y, 1, 1), str(y)) for y in years]
+    first = low.year * 12 + low.month
+    last = high.year * 12 + high.month - 1
+    step = next(s for s in (1, 2, 3, 6) if (last - first) / s < 5)
+    found = [date(m // 12, m % 12 + 1, 1) for m in range(first, last + 1)]
+    return [(d, f"{d:%b %Y}") for d in found if (d.month - 1) % step == 0]
+
+
+def _life_phrase(start: date | None, end: date | None, today: date) -> tuple[str, str]:
+    """(state, words) for one record."""
+    if start and end and end < start:
+        return "reversed", (
+            f"Ends {_short(end)}, before it starts {_short(start)}. Check the dates."
+        )
+    if end is None:
+        assert start
+        word = "from" if start > today else "since"
+        return "open", f"{word} {_short(start)}"
+    span = f"{_short(start)} – {_short(end)}" if start else f"until {_short(end)}"
+    days = (end - today).days
+    if days < 0:
+        return "ended", f"{span}, ended"
+    if days <= DATES_AHEAD:
+        left = "today" if days == 0 else f"in {days} day{'' if days == 1 else 's'}"
+        return "soon", f"{span}, ends {left}"
+    return "running", span
+
+
+def _lifecycle(chart: _Chart, start_field, end_field, by: FieldDef | None) -> dict:
+    today = date.today()
+    found = []
+    unanswered = []
+    for record in chart.records:
+        start = _day(record.get(start_field.name)) if start_field else None
+        end = _day(record.get(end_field.name)) if end_field else None
+        if start is None and end is None:
+            unanswered.append(record)
+        else:
+            found.append((_record_name(chart.entity, record), start, end, record))
+    order = chart.item.get("sort", "from")
+    if order == "name":
+        found.sort(key=lambda f: f[0].casefold())
+    elif order == "to":  # open ends last
+        found.sort(key=lambda f: (f[2] or date.max, f[0].casefold()))
+    else:  # unknown starts first: they have been there the longest
+        found.sort(key=lambda f: (f[1] or date.min, f[0].casefold()))
+    limit = chart.item.get("limit", 40)
+    shown = found[:limit]
+
+    days = [d for f in shown for d in f[1:3] if d] + [today]
+    low, high = min(days), max(days)
+    # At least a quarter, so that dates on one day still have an axis.
+    short = max(90 - (high - low).days, 0) // 2
+    low, high = low - timedelta(short), high + timedelta(short)
+    pad = timedelta(max((high - low).days // 12, 1))  # room for open ends
+    low, high = low - pad, high + pad
+
+    def position(day: date) -> float:
+        return round(100 * (day - low).days / (high - low).days, 2)
+
+    color = chart.item.get("color")
+    fixed = f"s{CHART_COLORS.index(color) + 1}" if color else "accent"
+    rows = []
+    for name, start, end, record in shown:
+        state, words = _life_phrase(start, end, today)
+        status, slot = "", fixed
+        if by:
+            keys = _keys(by, record, "month")
+            status = keys[0][1] if keys else NOT_ANSWERED
+            slot = _slot(by, keys[0][0], 0) if keys else "na"
+        row: dict = {
+            "name": name,
+            "url": chart.record_url(record),
+            "status": status,
+            "words": words,
+            "state": state,
+            "slot": slot,
+            "start": position(start) if start else None,
+            "end": position(end) if end else None,
+            "solid": None,
+            "dashed": None,
+        }
+        if state == "open":
+            # Sure up to today; from there on nobody said when it ends.
+            assert start  # "open" means there is a start and no end
+            until = max(start, today)
+            row["solid"] = (position(start), position(until))
+            row["dashed"] = (position(until), 100)
+        elif start is None:
+            row["dashed"] = (0, row["end"])
+        elif state != "reversed":
+            row["solid"] = (row["start"], row["end"])
+        rows.append(row)
+    notes = []
+    if len(found) > len(shown):
+        notes.append(
+            f"{len(found) - len(shown)} more not shown. Raise limit: to see them."
+        )
+    said = "; ".join(
+        " ".join(filter(None, (r["name"], r["status"], r["words"]))) for r in rows
+    )
+    ticks = [(position(d), label) for d, label in _ticks(low, high)]
+    return {
+        "rows": rows,
+        "ticks": ticks,
+        "today": position(today),
+        "today_text": long_date(today),  # type: ignore[arg-type]
+        "unanswered": _names(chart, unanswered),
+        "notes": notes,
+        "say": f"{chart.entity.plural}, lifecycle. {said or 'No dates yet'}.",
+    }
+
+
 def _names(chart: _Chart, records: list[dict], show: int = 8) -> dict | None:
     """The records without an answer, by name."""
     if not records:
@@ -695,6 +841,10 @@ def _data(item: dict, href: Href) -> dict:
     elif by_spec is None and form != "number":
         by_spec = _default_by(entity, chart.records, form)
 
+    start = end = None
+    if form == "lifecycle":
+        start, end, colour = _life_fields(entity, item)
+        by_spec = colour.name if colour else None
     name, _, period = (by_spec or "").partition("/")
     by = entity.fields.get(name)
     data: dict = {
@@ -703,12 +853,28 @@ def _data(item: dict, href: Href) -> dict:
         "size": item.get("size", "medium"),
         "title": item.get("title"),
     }
+    if start:
+        data["from"] = start.name
+    if end:
+        data["to"] = end.name
     plural = entity.plural.lower()
+    sort = item.get("sort")
     try:
+        if form == "lifecycle":
+            if start is None and end is None:
+                raise ValueError(f"{entity.plural} have no date field.")
+            if by and by.type != FieldType.ENUM:
+                raise ValueError(
+                    f"by: takes a choice such as a status, not {by.label}."
+                )
+            if sort == "value":
+                raise ValueError("Sort a lifecycle chart by from, to or name.")
+        elif sort in ("from", "to") or {"from", "to"} & item.keys():
+            raise ValueError("Only lifecycle charts have from:, to: and those sorts.")
         if form == "number":
             if by_spec or "split" in item:
                 raise ValueError("A single number has nothing to group. Remove by:.")
-        elif by is None:
+        elif by is None and form != "lifecycle":
             wanted = {"timeline": "date field", "map": "field that links to records"}
             raise ValueError(
                 f"{entity.plural} have no {wanted.get(form, 'field to group by')}."
@@ -717,13 +883,17 @@ def _data(item: dict, href: Href) -> dict:
             raise ValueError(f"A timeline needs a date, and {by.label} is not one.")
         if form == "map" and by and by.type != FieldType.RELATION:
             raise ValueError(f"A map needs links, and {by.label} is not one.")
-        if form in ("timeline", "map") and ({"sum", "avg", "split"} & item.keys()):
+        if form in ("timeline", "map", "lifecycle") and (
+            {"sum", "avg", "split"} & item.keys()
+        ):
             raise ValueError(
                 f"A {form} cannot add up or split. Remove sum:, avg: or split:."
             )
 
         data["title"] = data["title"] or (
-            chart.what(by if form not in ("number", "timeline") else None)
+            f"{entity.plural}: lifecycle"
+            if form == "lifecycle"
+            else chart.what(by if form not in ("number", "timeline") else None)
         )
         if form == "timeline" and not item.get("title"):
             data["title"] = f"{entity.plural}: {by.label}"  # type: ignore[union-attr]
@@ -731,6 +901,8 @@ def _data(item: dict, href: Href) -> dict:
             data["empty"] = f"There are no {plural} to show here at the moment."
         elif form == "number":
             data |= _number_form(chart)
+        elif form == "lifecycle":
+            data |= _lifecycle(chart, start, end, by)
         elif form == "timeline":
             data |= _timeline(chart, by)  # type: ignore[arg-type]
         elif form == "map":
@@ -790,6 +962,9 @@ def default_lines() -> list[str]:
             lines.append(
                 f"{{{{chart {name} by:{due[0].name} as:timeline size:large}}}}"
             )
+        start, end, _ = _life_fields(entity, {})
+        if any(f in fields for f in (start, end) if f):
+            lines.append(f"{{{{chart {name} as:lifecycle size:large}}}}")
         if relation := [
             f for f in fields if f.type == FieldType.RELATION and f.target != "*"
         ]:
@@ -833,7 +1008,7 @@ def start_graphics() -> dict:
     row = _stored()
     lines = row.get("lines") if row else None
     custom = isinstance(lines, list)
-    lines = [str(line) for line in lines] if custom else default_lines()
+    lines = [str(line) for line in lines or []] if custom else default_lines()
     return {"custom": custom, "blocks": [_block(line) for line in lines]}
 
 

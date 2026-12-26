@@ -1,8 +1,8 @@
 // The charts of the start page, changed where they are: the same settings bar as
 // in documents, plus moving, removing and adding. Without this script they are
 // only shown.
-import { api, getSchema, h, icon, keys, loadLinks, navigate, pick, toast } from "./app.js";
-import { blockBar, entityItems, pickValue } from "./blockbar.js";
+import { api, getSchema, h, icon, keys, loadLinks, navigate, pick, pickValue, toast } from "./app.js";
+import { blockBar, datedItems, entityItems } from "./blockbar.js";
 
 customElements.define("hb-graphics", class extends HTMLElement {
     connectedCallback() {
@@ -53,7 +53,7 @@ customElements.define("hb-graphics", class extends HTMLElement {
             actions: [
                 { name: "Move up", icon: "arrow-up", hint: keys("Alt+↑"), run: () => this.move(at(), -1) },
                 { name: "Move down", icon: "arrow-down", hint: keys("Alt+↓"), run: () => this.move(at(), 1) },
-                { name: "Remove graphic", icon: "x", run: () => this.drop(at()) },
+                { name: "Delete graphic", icon: "trash-2", danger: true, run: () => this.drop(at()) },
             ],
         }));
     }
@@ -101,7 +101,8 @@ customElements.define("hb-graphics", class extends HTMLElement {
     async drop(index) {
         // Undo of a change to the suggestions goes back to the suggestions.
         const before = this.hasAttribute("custom") ? this.lines : null;
-        if (await this.save(this.lines.toSpliced(index, 1))) toast("Graphic removed", () => this.save(before));
+        const name = this.sections[index]?.querySelector("figcaption")?.textContent || "Graphic";
+        if (await this.save(this.lines.toSpliced(index, 1))) toast(`${name} deleted`, () => this.save(before));
     }
 
     editLine(index) {
@@ -129,6 +130,7 @@ customElements.define("hb-graphics", class extends HTMLElement {
                 placeholder: "What should be added?",
                 items: [
                     ...kinds.map((e) => ({ ...e, name: `Chart of ${e.name.toLowerCase()}`, group: "Chart", run: () => append(`{{chart ${e.entity}}}`) })),
+                    ...datedItems(schema).map((e) => ({ ...e, name: `Lifecycle of ${e.name.toLowerCase()}`, group: "Chart", run: () => append(`{{chart ${e.entity} as:lifecycle size:large}}`) })),
                     ...kinds.map((e) => ({ ...e, name: `Table of ${e.name.toLowerCase()}`, group: "Table", run: () => append(`{{table ${e.entity}}}`) })),
                     { name: "Value of a record", icon: "tag", group: "Value", run: () => pickValue(append) },
                     ...(this.hasAttribute("custom") ? [{ name: "Back to the suggested graphics", icon: "rotate-ccw", group: "Start over", run: reset }] : []),

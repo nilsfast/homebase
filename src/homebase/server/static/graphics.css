@@ -100,6 +100,23 @@
 .chart .chart-late-ring { stroke: var(--bad); }
 .chart .chart-past { fill: var(--bg); }
 
+/* lifecycle: rows like the timeline, a bar from start to end */
+.chart-life .chart-when { flex-basis: 13em; }
+.chart .chart-scale text { fill: var(--text-dim); font-size: var(--size-12); }
+.chart .chart-tick { stroke: var(--line); stroke-opacity: .5; }
+.chart .chart-span { stroke-width: 8px; }
+.chart .c-s1.chart-span { stroke: var(--chart-1); } .chart .c-s2.chart-span { stroke: var(--chart-2); }
+.chart .c-s3.chart-span { stroke: var(--chart-3); } .chart .c-s4.chart-span { stroke: var(--chart-4); }
+.chart .c-s5.chart-span { stroke: var(--chart-5); } .chart .c-s6.chart-span { stroke: var(--chart-6); }
+.chart .c-s7.chart-span { stroke: var(--chart-7); } .chart .c-s8.chart-span { stroke: var(--chart-8); }
+.chart .c-na.chart-span { stroke: var(--chart-na); } .chart .c-accent.chart-span { stroke: var(--accent); }
+.chart .chart-cap { stroke: var(--text); }
+.chart .chart-cap.chart-soon { stroke: var(--warn); stroke-width: 4px; }
+.chart-life .is-ended .chart-span { stroke-opacity: .4; }
+.chart-life .is-ended .chart-when { color: var(--text-dim); }
+.chart-life .is-soon .chart-when span { color: var(--warn); font-weight: 600; }
+.chart-life .is-reversed .chart-when span { color: var(--bad); font-weight: 600; }
+
 /* map: a target, and below it what points at it */
 .chart-map { max-width: none; }
 .chart-tree { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-12); }
@@ -118,6 +135,7 @@
     .chart-times li { padding: var(--space-4) 0; }
     .chart-times .chart-label { flex: 1 1 0; max-width: none; }
     .chart-times .chart-when { flex: 0 0 auto; text-align: right; }
+    .chart-life .chart-scale span { display: none; }
     .chart-times svg.chart-track { order: 3; flex: 0 0 calc(100% - 18px); width: calc(100% - 18px); }
 }
 /* Browsers leave backgrounds and pale fills out on paper unless asked. */
