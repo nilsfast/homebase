@@ -1033,7 +1033,7 @@ export async function createEditor({ parent, doc, label, placeholder, blocks = t
             extensions: [
                 history(), dropCursor(), search({ top: true }), EditorView.lineWrapping,
                 markdown({ base: markdownLanguage, codeLanguages: (info) => LanguageDescription.matchLanguageName(codeLanguages, info), completeHTMLTags: false }),
-                highlight, livePreview, blockField, selectionBar, blockHandle, pasteAndType, typing,
+                highlight, livePreview, blockField, selectionBar, blockHandle, touchKeys, pasteAndType, typing,
                 placeholderText(placeholder),
                 EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "true", autocapitalize: "sentences", autocorrect: "on" }),
                 EditorView.focusChangeEffect.of((_state, focusing) => setFocused.of(focusing)),
@@ -1072,6 +1072,32 @@ export async function createEditor({ parent, doc, label, placeholder, blocks = t
     });
     return view;
 }
+
+/* ── Touch keyboards: no Ctrl+/, and "/" is hard to reach ── */
+
+const touchKeys = ViewPlugin.fromClass(class {
+    constructor(view) {
+        const slash = () => {
+            const { from, to } = view.state.selection.main;
+            const text = /\S/.test(view.state.sliceDoc(from - 1, from)) ? " /" : "/";
+            view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, userEvent: "input.type" });
+        };
+        // mousedown is stopped so that the editor keeps the focus and the keyboard stays.
+        this.dom = h("div", { class: "cm-touch-keys", onmousedown: (e) => e.preventDefault() },
+            button("Insert", "slash", slash), button("Menu for this block", "grip-vertical", () => blockMenu(view)));
+        view.dom.append(this.dom);
+        this.place = () => {
+            const seen = window.visualViewport;
+            this.dom.style.setProperty("--keyboard", `${Math.max(window.innerHeight - seen.height - seen.offsetTop, 0)}px`);
+        };
+        for (const type of ["resize", "scroll"]) window.visualViewport?.addEventListener(type, this.place);
+    }
+
+    destroy() {
+        for (const type of ["resize", "scroll"]) window.visualViewport?.removeEventListener(type, this.place);
+        this.dom.remove();
+    }
+});
 
 /* ── The document page ───────────────────── */
 

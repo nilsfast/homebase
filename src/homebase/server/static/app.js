@@ -405,7 +405,7 @@ export async function openPalette(query = "") {
         const kinds = Object.values(schema.entities).filter((e) => !e.junction);
         const go = (url) => () => navigate(url);
         pick({
-            placeholder: "Search records and documents, or type an action…",
+            placeholder: "Search or type an action…",
             query,
             items: [
                 { name: "New document", icon: "file-plus", group: "Actions", run: go("/document/new") },

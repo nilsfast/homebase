@@ -4,66 +4,111 @@
 
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>{% block title %}homebase{% endblock %}</title>
     <meta name="htmx-config" content='{"refreshOnHistoryMiss": true}' />
+    <script>
+        // Before the first paint, so a hidden side bar never flashes.
+        try {
+            if (localStorage.getItem("homebase-sidebar") === "hidden") document.documentElement.dataset.sidebar = "hidden";
+        } catch { }
+    </script>
     <script src="/static/htmx.min.js"></script>
     <script src="/static/lucide.min.js"></script>
     <script type="module" src="/static/app.js"></script>
     <script type="module" src="/static/list.js"></script>
+    <script type="module" src="/static/frame.js"></script>
     <link rel="stylesheet" href="/static/style.css" />
     <link rel="stylesheet" href="/static/editor.css" />
     {% block head %}{% endblock %}
 </head>
 
 <body>
-    <nav class="menubar">
-        <a class="menubar-brand" {{ nav("/") }}>
-            <i data-lucide="database"></i>
-            <span>homebase</span>
-        </a>
+    {# The row of the page you are on, or of the list it belongs to. syncNav below does the same. #}
+    {% macro current(url) -%}
+    {%- set path = request.url.path -%}
+    {%- if path == url %}aria-current="page"{% elif url != "/" and path.startswith(url.rstrip("/") ~ "/") %}aria-current="true"{% endif -%}
+    {%- endmacro %}
 
-        <div class="menubar-search">
-            <a class="search-field" href="/search" data-action="palette">
-                <i data-lucide="search" class="icon" aria-hidden="true"></i>
-                <span>Search everything…</span>
-                <kbd data-keys="Ctrl+K">Ctrl+K</kbd>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <nav class="sidebar" aria-label="Main">
+        <div class="sidebar-head">
+            <a class="nav-item sidebar-brand" {{ nav("/") }} {{ current("/") }} title="Start page">
+                <i data-lucide="database" class="icon" aria-hidden="true"></i>
+                <span class="nav-item-name">homebase</span>
             </a>
+            <button type="button" class="icon-button sidebar-hide" data-action="sidebar" title="Hide side bar (Ctrl+\)" aria-label="Hide side bar">
+                <i data-lucide="panel-left-close" class="icon" aria-hidden="true"></i>
+            </button>
         </div>
-    </nav>
+        <a class="search-field" href="/search" data-action="palette"> <i data-lucide="search" class="icon" aria-hidden="true"></i> <span>Search everything…</span> <kbd data-keys="Ctrl+K">Ctrl+K</kbd> </a>
 
-    <div class="main-wrapper">
-        <aside class="sidebar">
-
-            <div class="sidebar-section">
-                <span class="sidebar-section-title">Inventory</span>
+        <div class="sidebar-scroll">
+            {% if sidebar_entities %}
+            <details class="nav-section" data-section="inventory" open>
+                <summary>Inventory <i data-lucide="chevron-down" class="icon" aria-hidden="true"></i></summary>
                 {% for ename, edef in sidebar_entities.items() %}
-                <a class="nav-item {% if active_entity == ename %}active{% endif %}" aria-label="{{ edef.plural }}" {{ nav("/inventory/" ~ ename) }}>
-                    <i data-lucide="{{ edef.icon }}" class="nav-item-icon bg-rb-{{ edef.color_id }}"></i>
-                    <span class="nav-item-name ">{{ edef.plural }}</span>
-                    <span class="nav-count" id="count-{{ ename }}">{{ counts.get(ename, 0) }}</span>
-                </a>
+                <div class="nav-row">
+                    <a class="nav-item" {{ nav("/inventory/" ~ ename) }} {{ current("/inventory/" ~ ename) }} title="{{ edef.plural }}">
+                        <i data-lucide="{{ edef.icon }}" class="icon nav-icon bg-rb-{{ edef.color_id }}" aria-hidden="true"></i>
+                        <span class="nav-item-name">{{ edef.plural }}</span>
+                        <span class="nav-count" id="count-{{ ename }}">{{ counts.get(ename, 0) }}</span>
+                    </a>
+                    <a class="icon-button nav-new" href="/inventory/{{ ename }}/new" data-action="new" data-kind="{{ ename }}" title="New {{ edef.label | lower }}" aria-label="New {{ edef.label | lower }}">
+                        <i data-lucide="plus" class="icon" aria-hidden="true"></i>
+                    </a>
+                </div>
                 {% endfor %}
-            </div>
-            <div class="sidebar-section">
-                <span class="sidebar-section-title">Documentation</span>
-                <a class="nav-item" aria-label="Handbook" href="/handbook">
-                    <i data-lucide="heart-handshake" class="nav-item-icon bg-rb-1"></i>
+            </details>
+            {% endif %}
+            <details class="nav-section" data-section="documentation" open>
+                <summary>Documentation <i data-lucide="chevron-down" class="icon" aria-hidden="true"></i></summary>
+                <a class="nav-item" href="/handbook">
+                    <i data-lucide="heart-handshake" class="icon nav-icon bg-rb-1" aria-hidden="true"></i>
                     <span class="nav-item-name">Handbook</span>
                 </a>
-                <a class="nav-item {% if request.url.path.startswith('/document/') %}active{% endif %}" aria-label="Documents" {{ nav("/document/") }}>
-                    <i data-lucide="book-open" class="nav-item-icon bg-rb-8"></i>
-                    <span class="nav-item-name">Documents</span>
-                    {% if document_count is defined %}<span class="nav-count">{{ document_count() }}</span>{% endif %}
-                </a>
-            </div>
-        </aside>
-
-        <!-- hx-history-elt: Back restores only this, so the scripts below run once. -->
-        <div class="main" id="main-content" hx-history-elt>
-            {% block content %}{% endblock %}
+                <div class="nav-row">
+                    <a class="nav-item" {{ nav("/document/") }} {{ current("/document/") }}>
+                        <i data-lucide="book-open" class="icon nav-icon bg-rb-8" aria-hidden="true"></i>
+                        <span class="nav-item-name">Documents</span>
+                        {% if document_count is defined %}<span class="nav-count">{{ document_count() }}</span>{% endif %}
+                    </a>
+                    <a class="icon-button nav-new" {{ nav("/document/new") }} title="New document" aria-label="New document">
+                        <i data-lucide="plus" class="icon" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </details>
         </div>
-    </div>
+    </nav>
+    <script>
+        // Sections stay as they were left. Here, so it happens before they are painted.
+        for (const section of document.querySelectorAll(".nav-section")) {
+            const key = `homebase-nav-${section.dataset.section}`;
+            try { if (localStorage.getItem(key) === "closed") section.open = false; } catch { }
+            section.addEventListener("toggle", () => {
+                try { localStorage.setItem(key, section.open ? "open" : "closed"); } catch { }
+            });
+        }
+    </script>
+
+    <button type="button" class="icon-button sidebar-show" data-action="sidebar" title="Show side bar (Ctrl+\)" aria-label="Show side bar">
+        <i data-lucide="panel-left-open" class="icon" aria-hidden="true"></i>
+    </button>
+
+    <!-- hx-history-elt: Back restores only this, so the scripts below run once. -->
+    <main class="main" id="main-content" tabindex="-1" hx-history-elt>
+        {% block content %}{% endblock %}
+    </main>
+
+    {# The phone's side bar. Without JavaScript "New" and "More" lead to the start page. #}
+    <nav class="bottombar" aria-label="Main, at the bottom">
+        <a class="nav-item" {{ nav("/") }} {{ current("/") }}><i data-lucide="house" class="icon" aria-hidden="true"></i>Start</a>
+        <a class="nav-item" href="/search" data-action="palette" {{ current("/search") }}><i data-lucide="search" class="icon" aria-hidden="true"></i>Search</a>
+        <a href="/" data-action="create"><i data-lucide="plus" class="icon" aria-hidden="true"></i>New</a>
+        <a class="nav-item" {{ nav("/document/") }} {{ current("/document/") }}><i data-lucide="book-open" class="icon" aria-hidden="true"></i>Documents</a>
+        <a href="/" data-action="more"><i data-lucide="menu" class="icon" aria-hidden="true"></i>More</a>
+    </nav>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -81,15 +126,14 @@
             lucide.createIcons()
         );
 
-        // Keep sidebar active state in sync with HTMX navigation.
+        // Keep the current row in sync with htmx navigation and Back.
         function syncNav() {
             document.querySelectorAll(".nav-item").forEach((el) => {
                 const href = el.getAttribute("href");
-                el.classList.toggle(
-                    "active",
-                    location.pathname === href ||
-                        location.pathname.startsWith(href.replace(/\/?$/, "/"))
-                );
+                const below = href !== "/" && location.pathname.startsWith(href.replace(/\/?$/, "/"));
+                if (location.pathname === href) el.setAttribute("aria-current", "page");
+                else if (below) el.setAttribute("aria-current", "true");
+                else el.removeAttribute("aria-current");
             });
         }
         document.addEventListener("htmx:pushedIntoHistory", syncNav);
@@ -117,7 +161,12 @@
             }
             t.classList.add("show");
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => t.classList.remove("show"), undo ? 6000 : 3000);
+            // It stays while the pointer or the keyboard is on it.
+            const hide = () => {
+                if (t.matches(":hover, :focus-within")) toastTimer = setTimeout(hide, 1000);
+                else t.classList.remove("show");
+            };
+            toastTimer = setTimeout(hide, undo ? 6000 : 3000);
         }
 
         // Persist toast to sessionStorage before redirect.
