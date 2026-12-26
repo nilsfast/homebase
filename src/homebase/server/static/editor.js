@@ -9,7 +9,8 @@ import {
     startCompletion, syntaxHighlighting, syntaxTree, tags as t, undo,
 } from "./codemirror.js";
 import {
-    api, button, createItems, getSchema, h, icon, keys, linkItems, links, loadLinks, navigate, pick, pickable, rank, toast,
+    api, button, createItems, createRecord, deleteWithUndo, getSchema, h, icon, keys, linkItems, links, loadLinks, navigate, pick,
+    pickColumns, pickFilter, pickFilterValue, pickValue, pickable, rank, shown, toast,
 } from "./app.js";
 
 const COMMAND = /^\{\{\s*\w+\s+.*\}\}\s*$/;
@@ -353,11 +354,7 @@ class CommandWidget extends WidgetType {
                         const { [name]: _, ...rest } = where;
                         change({ ...item, where: rest });
                     } }, icon("x")))),
-                chipButton("filter", "Filter", () => pick({
-                    placeholder: "Filter by…",
-                    items: Object.entries(entity.fields).filter(([n, f]) => !(n in where) && f.type !== "json").map(([n, f]) => ({ name: f.label, icon: "list-filter", field: n })),
-                    onPick: (i) => pickFilterValue(entity, i.field, (v) => change({ ...item, where: { ...where, [i.field]: v } })),
-                }), "list-filter"),
+                chipButton("filter", "Filter", () => pickFilter(entity, (name, v) => change({ ...item, where: { ...where, [name]: v } }), Object.keys(where)), "list-filter"),
                 chipButton("columns", "Columns", () => pickColumns(entity, columns, (c) => change({ ...item, columns: c })), "columns-3"),
                 chipButton("filled", "Hide empty", () => change({ ...item, filled_only: !item.filled_only }), item.filled_only ? "eye-off" : "eye", { "aria-pressed": String(!!item.filled_only), title: "Leave out records with nothing in these columns" }),
                 source,
@@ -367,56 +364,8 @@ class CommandWidget extends WidgetType {
     }
 }
 
-const shown = (field, value) => typeof value === "boolean" ? (value ? "Yes" : "No")
-    : field?.type === "relation" ? [value].flat().map((v) => links.get(field.target === "*" ? v : `homebase://${field.target}/${v}`)?.name || v).join(", ")
-    : [value].flat().join(", ");
-
 const entityItems = (schema) => Object.values(schema.entities).filter((e) => !e.junction)
     .map((e) => ({ name: e.plural, icon: e.icon, color: e.color_id, entity: e.name }));
-
-function pickColumns(entity, columns, done) {
-    const chosen = columns.length ? columns : entity.list_columns.filter((c) => c in entity.fields);
-    let picked = chosen;
-    pick({
-        placeholder: `Columns of ${entity.plural}`, multi: true,
-        items: [...chosen, ...Object.keys(entity.fields).filter((f) => !chosen.includes(f))]
-            .map((f) => ({ name: entity.fields[f].label, icon: "minus", field: f, selected: chosen.includes(f) })),
-        onPick: (_all, item) => { picked = item.selected ? [...picked, item.field] : picked.filter((f) => f !== item.field); },
-    }).addEventListener("close", () => { if (picked !== chosen) done(picked); });
-}
-
-function pickFilterValue(entity, name, done) {
-    const field = entity.fields[name];
-    const options = field.type === "boolean" ? [["Yes", true], ["No", false]]
-        : field.type === "enum" ? field.options.map((o) => [o, o])
-        : field.type === "relation" ? pickable().filter((l) => field.target === "*" || l.link.startsWith(`homebase://${field.target}/`))
-            .map((l) => [l.name, field.target === "*" ? l.link : Number(l.link.split("/").pop())])
-        : [];
-    pick({
-        placeholder: `${field.label} is…`,
-        items: options.map(([label, value]) => ({ name: label, icon: "circle", value })),
-        extra: (q) => (options.length || !q ? [] : [{ name: `${field.label} is “${q}”`, icon: "check", value: q }]),
-        onPick: (i) => done(i.value),
-    });
-}
-
-/** Choose a record, then one of its fields; gives the command line. */
-async function pickValue(done) {
-    const [schema] = await Promise.all([getSchema(), loadLinks()]);
-    pick({
-        placeholder: "Value of which record?", items: linkItems(pickable().filter((l) => !l.link.startsWith("homebase://document/"))),
-        onPick: (record) => {
-            const [kind] = record.link.replace("homebase://", "").split("/");
-            pick({
-                placeholder: `Which value of ${record.name}?`,
-                items: Object.entries(schema.entities[kind].fields).map(([name, f]) => ({ name: f.label, icon: "tag", field: name })),
-                onPick: async (f) => {
-                    try { done((await askBlock({ item: JSON.stringify({ type: "field", ref: record.link, field: f.field }) })).line); } catch (error) { toast(error.message); }
-                },
-            });
-        },
-    });
-}
 
 function blockOf(view, dom) {
     const pos = view.posAtDOM(dom);
@@ -821,8 +770,8 @@ async function linkSource(context) {
                 label: c.name, symbol: "plus",
                 apply: (view, _c, _f, to) => {
                     const kind = Object.values(schema.entities).filter((e) => !e.junction)[i].name;
-                    api(`/api/inventory/${kind}`, { method: "POST", body: { [schema.entities[kind].display_field]: query.trim() } })
-                        .then(async ({ id }) => { await loadLinks(); insert(view, `homebase://${kind}/${id}`, to); }, (e) => toast(`Could not create it: ${e.message}`));
+                    createRecord(kind, query.trim())
+                        .then((link) => insert(view, link.link, to), (e) => toast(`Not saved: ${e.message}`));
                 },
             })),
         ],
@@ -1333,13 +1282,9 @@ export function mountDocument(root) {
     }
 
     async function remove() {
-        if (!confirm(`Delete “${now.title}”?`)) return;
-        try {
-            await api(`/api/document/${id}`, { method: "DELETE" });
-            now = { ...stored };
-            keepDraft();
-            navigate("/document/");
-        } catch (error) { toast(error.message); }
+        // Undo brings back what the server has, so it must have everything.
+        if (changed().length) return toast("Not deleted: your latest text is not saved yet");
+        await deleteWithUndo(`/api/document/${id}`, now.title, () => navigate("/document/"));
     }
 
     // Leaving the page or switching the tab saves at once.
