@@ -167,6 +167,7 @@ hb-field:hover .field-edit, .field-edit:focus-visible { opacity: 1; }
 .doc-title hb-field { margin: 0 -8px; padding: 0 8px !important; }
 .doc-title hb-field input { font: inherit; letter-spacing: inherit; width: 100%; padding: 0; border: 0; background: none; }
 .doc-title .field-edit { display: none; }
+hb-field.badge { display: inline-flex; align-items: center; margin: 0; padding: 1px 8px !important; min-height: 24px; cursor: pointer; }
 .data-table hb-field { margin: -6px -8px; padding-right: 30px !important; }
 .add-line hb-field { display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 2px 8px !important; min-height: 26px; cursor: pointer; font-size: var(--size-12); }
 .add-line hb-field .icon { width: 14px; height: 14px; }

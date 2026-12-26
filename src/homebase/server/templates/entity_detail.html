@@ -24,9 +24,10 @@
 {% for fname, fdef in entries if fname != entity.display_field %}
     {% set val = item.get(fname) %}
     {% set is_note = fdef.type.value == 'markdown' %}
-    {# The description is always there to write in. #}
+    {# The first long text is always there to write in. #}
     {% if (val is none or val == '' or val == []) and fname != main_note %}
         {% if fname not in managed %}{% set _ = unset.append((fname, fdef)) %}{% endif %}
+    {% elif val is true and fdef.display == 'chips' %}{# a tag below the title #}
     {% elif is_note %}{% set _ = notes.append((fname, fdef)) %}
     {% else %}{% set _ = rows.append((fname, fdef)) %}{% endif %}
 {% endfor %}
@@ -62,8 +63,7 @@
 {% set managed = status.managed %}
 {% set name = item.get(entity.display_field) %}
 {% set title_def = entity.fields.get(entity.display_field) %}
-{% set main_note = 'description' if 'description' in entity.fields and entity.fields['description'].type.value == 'markdown'
-    else (entity.fields.values() | selectattr('type.value', 'equalto', 'markdown') | map(attribute='name') | first | default(none)) %}
+{% set main_note = entity.fields.values() | selectattr('type.value', 'equalto', 'markdown') | map(attribute='name') | first | default(none) %}
 <article class="doc record">
     <div class="doc-bar" data-refresh=":bar">
         {% if entity.junction %}<span>{{ entity.plural }}</span>{% else %}<a {{ nav("/inventory/" ~ entity.name) }}>{{ entity.plural }}</a>{% endif %}
@@ -83,7 +83,8 @@
     <div data-refresh=":hint">
         <p class="record-tags">
             {% for fname, fdef in entity.fields.items() if fdef.display == 'chips' and fdef.type.value == 'boolean' and item.get(fname) %}
-            <span class="badge">{{ fdef.label }}</span>
+            {% if fname in managed %}<span class="badge">{{ fdef.label }}</span>
+            {% else %}<hb-field class="badge" data-entity="{{ entity.name }}" data-id="{{ item.id }}" data-name="{{ fname }}" role="button" aria-label="Change {{ fdef.label }}">{{ fdef.label }}</hb-field>{% endif %}
             {% endfor %}
             {% if status.undocumented %}<span class="badge">Undocumented</span>{% endif %}
         </p>
