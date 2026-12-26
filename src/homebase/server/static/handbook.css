@@ -1,0 +1,69 @@
+/* Reader pages for relatives: large, high-contrast, no app styles. */
+:root {
+    color-scheme: light dark;
+    --bg: #fff;
+    --text: #111;
+    --muted: #444;
+    --line: #999;
+    --link: #0645ad;
+}
+
+/* screen only: paper stays black on white, also when printed from a dark phone */
+@media screen and (prefers-color-scheme: dark) {
+    :root {
+        --bg: #111;
+        --text: #f2f2f2;
+        --muted: #ccc;
+        --line: #777;
+        --link: #9cc4ff;
+    }
+}
+
+body {
+    max-width: 42rem;
+    margin: 0 auto;
+    padding: 1rem;
+    background: var(--bg);
+    color: var(--text);
+    font: 1.1875rem/1.6 system-ui, sans-serif;
+    overflow-wrap: break-word;
+}
+
+a { color: var(--link); }
+h1, h2, h3 { line-height: 1.25; }
+h2 { margin-top: 2.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+img { max-width: 100%; height: auto; }
+pre { overflow-x: auto; }
+.block { overflow-x: auto; }
+.block-text { white-space: pre-wrap; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid var(--line); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; overflow-wrap: normal; }
+blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 4px solid var(--line); color: var(--muted); }
+dt { font-weight: 700; margin-top: 1.25rem; }
+dd { margin: 0; }
+dd p { margin: 0 0 0.5rem; }
+.kind { color: var(--muted); font-size: 0.9rem; margin-bottom: 0; }
+.notice { border: 2px solid var(--text); padding: 0.75rem 1rem; }
+button { font: inherit; padding: 0.6rem 1.2rem; cursor: pointer; }
+footer { display: flex; justify-content: space-between; margin-top: 3rem; border-top: 1px solid var(--line); padding-top: 1rem; font-size: 0.9rem; }
+
+@media print {
+    nav, footer { display: none; }
+}
+
+/* Markdown inside a table cell brings its own paragraph margins */
+td .markdown > :first-child { margin-top: 0; }
+td .markdown > :last-child { margin-bottom: 0; }
+
+/* Phones: one record below the other, so no column is cut off at the side. */
+@media screen and (max-width: 36rem) {
+    .block-table, .block-table > tbody, .block-table > tbody > tr, .block-table > tbody > tr > td { display: block; }
+    .block-table > thead { display: none; }
+    .block-table > tbody > tr { border: 1px solid var(--line); margin-bottom: 1rem; padding: 0.5rem 0.75rem; }
+    .block-table > tbody > tr > td { border: 0; padding: 0.25rem 0; overflow-wrap: anywhere; }
+    .block-table > tbody > tr > td::before { content: attr(data-label); display: block; font-weight: 700; font-size: 0.9rem; }
+}
+
+/* To-dos and callouts */
+.task { list-style: none; margin-left: -1.2em; }
+.callout { border: 2px solid var(--line); border-left-width: 8px; padding: 0.25rem 1rem; color: var(--text); }

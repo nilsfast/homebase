@@ -8,6 +8,15 @@
     </a>
 </div>
 
+{% if not has_handbook %}
+<div class="doc-item handbook-prompt">
+    <p>There is no family handbook yet: one page that tells your relatives what to do.</p>
+    <button type="button" class="btn" hx-post="/api/handbook" hx-swap="none" hx-on::after-request="if (event.detail.successful) window.location.href = '/document/' + JSON.parse(event.detail.xhr.responseText).id">
+        <i data-lucide="heart-handshake"></i> Create the family handbook
+    </button>
+</div>
+{% endif %}
+
 {% if docs %}
 <div class="doc-grid">
     {% for doc in docs %}
@@ -17,7 +26,8 @@
                 {{ doc.title }}
             </a>
         </h3>
-        <p>{{ doc.content | length }} steps</p>
+        {% if doc.handbook %}<a class="badge" href="/handbook">Family handbook</a>{% endif %}
+        {% if doc.description %}<p>{{ doc.description }}</p>{% endif %}
     </div>
     {% endfor %}
 </div>

@@ -2,23 +2,35 @@
 'Detail') }} — homebase{% endblock %} {% block content %}
 <div class="page-header">
     <div>
-        <h1>
+        <h1 data-refresh=":title">
             <i data-lucide="{{ entity.icon }}" class="entity-header-icon bg-rb-{{entity.color_id}}"></i>
             {{ item.get(entity.display_field, 'Untitled') }}
-            {% for fname, fdef in entity.fields.items() if fdef.display == 'chips' %}
+            {% for fname, fdef in entity.fields.items() if fdef.display == 'chips' and fdef.type.value == 'boolean' %}
             {% if item.get(fname) %}
             <span class="tag header-tag">{{ fdef.label }}</span>
             {% endif %}
             {% endfor %}
+            {% set status = record_status(entity.name, item) %}
+            {% if status.undocumented %}
+            <span class="badge">Undocumented</span>
+            {% endif %}
+            {% if status.missing_since %}
+            <span class="badge" style="color: var(--red)">Missing since {{ status.missing_since | readable_time }}</span>
+            {% endif %}
         </h1>
+        <div data-refresh=":hint">
+        {% if status.undocumented %}
+        <p style="font-size: 12px">Nobody has described this yet. Click a field below and add a few words, so others know what it is for.</p>
+        {% endif %}
+        </div>
     </div>
     <div style="display: flex; gap: 8px">
         <a class="btn" href="/inventory/{{ entity.name }}/{{ item.id }}/edit" hx-get="/inventory/{{ entity.name }}/{{ item.id }}/edit" hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true">
-            <i data-lucide="pencil"></i> Edit
+            <i data-lucide="pencil"></i> Edit all
         </a>
         <button class="btn btn-danger"
             hx-delete="/api/inventory/{{ entity.name }}/{{ item.id }}"
-            hx-confirm="Delete this {{ entity.label | lower }}?"
+            hx-confirm="Delete this {{ entity.label | lower }}?{{ delete_warning(entity.name, item.id) }}"
             hx-swap="none"
             hx-on::after-request="if(event.detail.successful) { persistToast('Deleted!'); window.location.href='/inventory/{{ entity.name }}'; }">
             <i data-lucide="trash-2"></i> Delete

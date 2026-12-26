@@ -1,0 +1,75 @@
+/* Handbook on paper. Inlined into the page, so no external files or fonts. */
+@page {
+    size: A4;
+    margin: 18mm 17mm 20mm;
+    @bottom-left { font: 8.5pt sans-serif; color: #555; }
+    @bottom-right { content: counter(page) " of " counter(pages); font: 8.5pt sans-serif; color: #555; }
+}
+@page :first { @bottom-right { content: none; } }
+
+* { box-sizing: border-box; }
+html { font: 11pt/1.45 sans-serif; color: #111; background: #fff; }
+body { margin: 0; overflow-wrap: anywhere; }
+@media print { .screen-only { display: none; } }
+@media screen { body { max-width: 180mm; margin: 0 auto; padding: 1rem; } }
+
+h1, h2, h3, h4, h5, h6, dt { break-after: avoid; line-height: 1.25; }
+h1 { font-size: 1.5rem; }
+h2 { font-size: 1.25rem; margin: 1.4em 0 .5em; }
+h3 { font-size: 1.1rem; margin: 1.3em 0 .4em; }
+h4, h5, h6 { font-size: 1rem; }
+h2.title { font-size: 1.6rem; margin-top: 0; padding-bottom: .2em; border-bottom: 2pt solid #111; }
+p, li { orphans: 3; widows: 3; }
+a { color: inherit; }
+img { max-width: 100%; max-height: 220mm; }
+pre, code { font-family: monospace; font-size: .92em; }
+pre { white-space: pre-wrap; background: #f3f3f3; padding: .6em; }
+.block-text { white-space: pre-wrap; }
+blockquote { margin-left: 0; padding-left: 1em; border-left: 3pt solid #bbb; }
+
+table { width: 100%; max-width: 100%; border-collapse: collapse; margin: .8em 0; font-size: .9em; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th, td { border: .5pt solid #999; padding: .25em .4em; text-align: left; vertical-align: top; }
+th { background: #eee; overflow-wrap: normal; }
+/* Long text may break anywhere, but short columns must not be squeezed to letters. */
+th, td { min-width: 4.5em; }
+
+.cover { break-after: page; padding-top: 65mm; }
+.cover h1 { font-size: 2.4rem; }
+.cover .date { font-size: 1.3rem; }
+
+nav { break-after: page; }
+nav ul { list-style: none; padding: 0; }
+nav ul ul { padding-left: 1.5em; }
+nav a { text-decoration: none; }
+nav a::after { content: leader(". ") target-counter(attr(href), page); }
+
+.chapter { break-before: page; }
+.kind { font-weight: normal; font-size: .85rem; color: #555; }
+.warning { font-weight: bold; }
+p.warning { border: 1.5pt solid #111; padding: .5em .7em; }
+
+dl { margin: 0; }
+dl > div { margin-bottom: .5em; }
+dt { font-weight: bold; font-size: .85rem; color: #444; }
+dd { margin: 0; }
+dd > p { margin: 0 0 .4em; }
+
+/* Paper cannot be clicked: say where a link leads. */
+main a[href^="#"]::after { content: " (page " target-counter(attr(href), page) ")"; }
+main a[href^="http"]:not(.bare)::after { content: " (" attr(href) ")"; }
+main a[href^="mailto:"]:not(.bare)::after,
+main a[href^="tel:"]:not(.bare)::after { content: " (" attr(href) ")"; }
+
+/* Controls of live tables make no sense on paper. */
+form, select, input, button { display: none; }
+
+/* Markdown inside a table cell brings its own paragraph margins */
+td .markdown > :first-child { margin-top: 0; }
+td .markdown > :last-child { margin-bottom: 0; }
+
+/* To-dos and callouts */
+.task { list-style: none; margin-left: -1.2em; }
+.callout { border: 1pt solid #555; border-left-width: 4pt; padding: .4em .8em; break-inside: avoid; }
+.callout > p { margin: .2em 0; }

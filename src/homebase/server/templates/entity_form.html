@@ -1,24 +1,19 @@
 {% extends base_template %} {% block title %}{{ 'Edit' if edit_mode else 'New' }}
 {{ entity.label }} — homebase{% endblock %} {% block content %}
 
-{% macro field_input(fname, fdef, item, relation_options) %}
+{% set managed = record_status(entity.name, item).managed if edit_mode else [] %}
+
+{% macro field_input(fname, fdef, item, relation_options, managed) %}
 {% set val = item.get(fname, '') if item else '' %}
-{% set is_wide = fdef.type.value in ('markdown', 'tags', 'json') %}
-<div class="form-group {% if is_wide %}full{% endif %}">
+{% set vals = val if val is sequence and val is not string else [val] %}
+{% set is_wide = fdef.type.value in ('markdown', 'tags', 'json', 'list') %}
+{% if not (fdef.display == 'chips' and fdef.type.value == 'boolean') %}
+<fieldset class="form-group {% if is_wide %}full{% endif %}" {% if fname in managed %}disabled{% endif %}>
     <label for="field-{{ fname }}">
         {{ fdef.label }}{% if fdef.required %}<span class="req">*</span>{% endif %}
     </label>
 
-    {% if fdef.type.value == 'enum' and fdef.display == 'chips' %}
-    <div class="chip-group" id="field-{{ fname }}">
-        {% for opt in fdef.options %}
-        <button type="button" class="chip {% if val==opt %}selected{% endif %}"
-            data-value="{{ opt }}"
-            onclick="toggleChip(this)">{{ opt }}</button>
-        {% endfor %}
-    </div>
-
-    {% elif fdef.type.value == 'enum' %}
+    {% if fdef.type.value == 'enum' %}
     <select id="field-{{ fname }}" name="{{ fname }}">
         <option value="">— select —</option>
         {% for opt in fdef.options %}
@@ -38,7 +33,11 @@
 {{ val or '' }}</textarea>
 
     {% elif fdef.type.value == 'tags' %}
-    <input id="field-{{ fname }}" name="{{ fname }}" type="text" value="{{ val | join(', ') if val else '' }}" placeholder="tag1, tag2, tag3" />
+    <input id="field-{{ fname }}" name="{{ fname }}" type="text" value="{{ vals | join(', ') }}" placeholder="tag1, tag2, tag3" />
+
+    {% elif fdef.type.value == 'list' %}
+    <textarea id="field-{{ fname }}" name="{{ fname }}" rows="4" placeholder="One per line">
+{{ vals | join('\n') }}</textarea>
 
     {% elif fdef.type.value == 'number' %}
     <input id="field-{{ fname }}" name="{{ fname }}" type="number" step="any" value="{{ val if val is not none else '' }}" />
@@ -57,10 +56,11 @@
 
     {% elif fdef.type.value == 'relation' %}
     {% set targets = relation_options.get(fdef.target, []) %}
+    {% set chosen = vals | map('string') | list %}
     {% if fdef.many %}
     <select id="field-{{ fname }}" name="{{ fname }}" multiple style="min-height: 80px">
         {% for opt in targets %}
-        <option value="{{ opt.id }}" {% if val and opt.id in val %}selected{% endif %}>
+        <option value="{{ opt.id }}" {% if opt.id|string in chosen %}selected{% endif %}>
             {{ opt.display }}
         </option>
         {% endfor %}
@@ -69,7 +69,7 @@
     <select id="field-{{ fname }}" name="{{ fname }}">
         <option value="">— none —</option>
         {% for opt in targets %}
-        <option value="{{ opt.id }}" {% if val and val|int == opt.id %}selected="selected" {% endif %}>
+        <option value="{{ opt.id }}" {% if opt.id|string in chosen %}selected{% endif %}>
             {{ opt.display }}
         </option>
         {% endfor %}
@@ -78,12 +78,14 @@
 
     {% elif fdef.type.value == 'json' %}
     <textarea id="field-{{ fname }}" name="{{ fname }}" rows="4" placeholder='{"key": "value"}'>
-{{ val | tojson if val else '' }}</textarea>
+{{ val | tojson if val is not none and val != '' else '' }}</textarea>
 
     {% else %}
     <input id="field-{{ fname }}" name="{{ fname }}" type="text" value="{{ val or '' }}" />
     {% endif %}
-</div>
+    {% if fname in managed %}<small class="form-hint">Filled in automatically</small>{% endif %}
+</fieldset>
+{% endif %}
 {% endmacro %}
 
 <div class="page-header">
@@ -93,7 +95,7 @@
     </a>
 </div>
 
-<div id="form-errors" style="
+<div id="form-errors" role="alert" style="
         color: var(--red);
         font-size: 12px;
         margin-bottom: 12px;
@@ -101,10 +103,11 @@
     "></div>
 
 <div class="form-tag-bar">
-    {% for fname, fdef in entity.fields.items() if fdef.display == 'chips' %}
-    {% set val = item.get(fname, false) if item else false %}
+    {% for fname, fdef in entity.fields.items() if fdef.display == 'chips' and fdef.type.value == 'boolean' %}
+    {% set val = item.get(fname) if edit_mode else (item or {}).get(fname, fdef.default) %}
     <button type="button" class="chip {% if val %}selected{% endif %}"
-        id="field-{{ fname }}"
+        id="field-{{ fname }}" aria-pressed="{{ 'true' if val else 'false' }}"
+        {% if fname in managed %}disabled title="Filled in automatically"{% endif %}
         onclick="toggleBoolChip(this)">{{ fdef.label }}</button>
     {% endfor %}
 </div>
@@ -115,8 +118,8 @@
 <div class="form-section">
     <h3 class="form-section-label">{{ section.label }}</h3>
     <div class="form-grid">
-        {% for fname, fdef in section.fields.items() if fdef.display != 'chips' %}
-        {{ field_input(fname, fdef, item, relation_options) }}
+        {% for fname, fdef in section.fields.items() %}
+        {{ field_input(fname, fdef, item, relation_options, managed) }}
         {% endfor %}
     </div>
 </div>
@@ -125,7 +128,7 @@
 {% else %}
 <div class="form-grid">
     {% for fname, fdef in entity.fields.items() %}
-    {{ field_input(fname, fdef, item, relation_options) }}
+    {{ field_input(fname, fdef, item, relation_options, managed) }}
     {% endfor %}
 </div>
 {% endif %}
@@ -139,45 +142,75 @@
 
 <script>
     function toggleBoolChip(btn) {
-        btn.classList.toggle('selected');
+        btn.setAttribute('aria-pressed', btn.classList.toggle('selected'));
+    }
+
+    function hasValue(el) {
+        if (!el) return false;
+        if (el.multiple) return el.selectedOptions.length > 0;
+        return (el.value || '').trim() !== '';
+    }
+
+    var editMode = {{ 'true' if edit_mode else 'false' }};
+
+    function inputState(el) {
+        if (el.type === 'button') return el.classList.contains('selected');
+        if (el.multiple) return JSON.stringify(Array.from(el.selectedOptions, o => o.value));
+        return el.value;
+    }
+
+    // What the form showed when it opened. Editing sends only what was changed:
+    // a form cannot show every stored value exactly (line breaks, seconds, big
+    // numbers, links to deleted records), so sending the rest would alter it.
+    var initialState = {};
+    for (const fname of Object.keys(JSON.parse({{ fields_json | tojson }}))) {
+        const el = document.getElementById('field-' + fname);
+        if (el) initialState[fname] = inputState(el);
     }
 
     async function submitForm() {
-        const fields = {{ fields_json | safe }};
+        const fields = JSON.parse({{ fields_json | tojson }});
         const body = {};
 
     for (const [fname, fdef] of Object.entries(fields)) {
         const el = document.getElementById('field-' + fname);
-        if (!el) continue;
+        if (!el || el.matches(':disabled')) continue;
+        if (editMode && inputState(el) === initialState[fname]) continue;
 
         const type = fdef.type;
+        const toRef = v => fdef.target === '*' ? v : parseInt(v);
 
         if (type === 'boolean' && fdef.display === 'chips') {
             body[fname] = el.classList.contains('selected');
+        } else if (!hasValue(el)) {
+            if (editMode) body[fname] = null;
         } else if (type === 'boolean') {
-            if (el.value === 'true') body[fname] = true;
-            else if (el.value === 'false') body[fname] = false;
+            body[fname] = el.value === 'true';
         } else if (type === 'number') {
-            if (el.value !== '') body[fname] = parseFloat(el.value);
+            body[fname] = parseFloat(el.value);
         } else if (type === 'tags') {
-            if (el.value.trim()) body[fname] = el.value.split(',').map(s => s.trim()).filter(Boolean);
+            body[fname] = el.value.split(',').map(s => s.trim()).filter(Boolean);
+        } else if (type === 'list') {
+            const items = el.value.split('\n').map(s => s.trim()).filter(Boolean);
+            body[fname] = items.map(s => {
+                if (fdef.item_type === 'number') return Number(s);
+                if (fdef.item_type === 'boolean') return { true: true, false: false }[s.toLowerCase()] ?? s;
+                return s;
+            });
         } else if (type === 'relation' && fdef.many) {
-            body[fname] = Array.from(el.selectedOptions).map(opt => opt.value);
+            body[fname] = Array.from(el.selectedOptions).map(opt => toRef(opt.value));
         } else if (type === 'relation') {
-            if (el.value !== '') body[fname] = parseInt(el.value);
+            body[fname] = toRef(el.value);
         } else if (type === 'json') {
-            if (el.value.trim()) {
-                try { body[fname] = JSON.parse(el.value); }
-                catch (e) { showError(fname, 'Invalid JSON'); return; }
-            }
+            try { body[fname] = JSON.parse(el.value); }
+            catch (e) { showError(`${fdef.label}: this is not valid JSON`); return; }
         } else {
-            if (el.value !== '') body[fname] = el.value;
+            body[fname] = el.value;
         }
     }
 
-    const editMode = {{ 'true' if edit_mode else 'false' }};
-    const entityName = '{{ entity.name }}';
-    const docId = {{ item.id if edit_mode else 'null' }};
+    const entityName = {{ entity.name | tojson }};
+    const docId = {{ (item.id if edit_mode else none) | tojson }};
 
     const url = editMode ? `/api/inventory/${entityName}/${docId}` : `/api/inventory/${entityName}`;
     const method = editMode ? 'PUT' : 'POST';
@@ -192,10 +225,11 @@
         if (!resp.ok) {
             const err = await resp.json();
             if (err.detail && typeof err.detail === 'object') {
-                const msgs = Object.entries(err.detail).map(([k, v]) => `${k}: ${v}`).join(', ');
-                showError(null, msgs);
+                const msgs = Object.entries(err.detail).map(([k, v]) =>
+                    `${fields[k]?.label || k}: ${v === 'required' ? 'please fill this in' : v}`);
+                showError(msgs.join('. '));
             } else {
-                showError(null, err.detail || 'Error saving');
+                showError(err.detail || 'Error saving');
             }
             return;
         }
@@ -206,11 +240,11 @@
         window.location.href = `/inventory/${entityName}/${targetId}`;
 
     } catch (e) {
-        showError(null, 'Network error');
+        showError('Network error');
     }
     }
 
-    function showError(field, msg) {
+    function showError(msg) {
         const el = document.getElementById('form-errors');
         el.textContent = msg;
         el.style.display = 'block';

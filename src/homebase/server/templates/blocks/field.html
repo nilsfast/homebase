@@ -1,0 +1,5 @@
+{% from "blocks/macros.html" import value %}
+<div class="block-field">
+    <strong>{% if url %}<a href="{{ url }}">{{ name }}</a>{% else %}{{ name }}{% endif %} – {{ label }}:</strong>
+    {{ value(cell) }}
+</div>
