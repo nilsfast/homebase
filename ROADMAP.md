@@ -14,12 +14,13 @@ Reproduced on 2026-12-26 against a temporary database.
 - **No login.** Anyone who can reach homebase can change it. A reverse proxy or a private network is the workaround, and the command line cannot log in to a proxy.
 - **The handbook template is English only.** So are the interface and the headings of the print page.
 - **The collector covers only Docker.** Everything else is documented by hand.
+- **The interface has no common language yet.** The editor works differently from lists, forms and search. The [UI plan](docs/ui-plan.md) describes one and the order of the work.
 
 ## Later
 
 - **Review reminders.** A "last checked" date for documents and a live block listing the overdue ones. Outdated instructions are the main risk of the whole idea.
 - **Impact view.** Follow `depends_on` and host links to answer "what breaks if this is off?"
-- **Attachments.** Photos of the rack, labels and the fuse box. For relatives, often worth more than text.
+- **Attachments.** Photos of the rack, labels and the fuse box, pasted or dropped into a document. For relatives, often worth more than text.
 - **Calendar feed (`.ics`)** of renewal and warranty dates.
 - **History.** Keep old versions of records and documents. Committing a text export to git may be enough.
 - **Read-only access** for relatives, separate from the owner's login. Until then, use a reverse proxy.
