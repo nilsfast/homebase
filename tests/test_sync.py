@@ -208,3 +208,28 @@ def test_field_taken_out_of_the_mapping_is_released(base_url, monkeypatch):
     sync(base_url, "sync-map", item("m", "sync-map"))
     record = services("sync-map")["m"]
     assert record["image"] == "img:1" and "image" not in record["_source"]["fields"]
+
+
+def test_restore_after_a_sync_created_it_again(base_url):
+    again = item("web/again", "again-web")
+    sync(base_url, "again-host", again)
+    old = services("again-host")["web/again"]["id"]
+    path = f"/api/inventory/service/{old}"
+    call(base_url, "PUT", path, {"description": "Written by a person"})
+
+    # Nothing took its place: it comes back as it was.
+    call(base_url, "DELETE", path, None)
+    call(base_url, "POST", f"{path}/restore", None)
+    assert services("again-host")["web/again"]["id"] == old
+
+    call(base_url, "DELETE", path, None)
+    assert sync(base_url, "again-host", again)["created"] == 1
+    assert call(base_url, "POST", f"{path}/restore", None)[0] == 200
+    new = services("again-host")["web/again"]["id"]
+    assert new != old and not service(old).get("_source")
+
+    # With the duplicate deleted, the sync takes the described record over again.
+    call(base_url, "DELETE", f"/api/inventory/service/{new}", None)
+    assert sync(base_url, "again-host", again)["created"] == 0
+    assert service(old)["_source"]["key"] == "web/again"
+    assert service(old)["description"] == "Written by a person"

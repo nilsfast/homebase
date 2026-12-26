@@ -42,7 +42,7 @@ Every write rewrites the file: to a temporary file, `fsync`, then `os.replace`. 
 
 An update merges into the stored record. A key set to `None` removes it.
 
-A deleted record or document is kept in `_trash` for 30 days and can be restored with the same id, so links to it work again. It appears nowhere else: not in lists, links, search, counts or exports. Expired rows are removed at the next deletion. The page `/deleted` (`server/trash.py`) lists what can still be restored and can remove it for good; an id stays used up either way. A restored handbook stops being the handbook if another one was made meanwhile.
+A deleted record or document is kept in `_trash` for 30 days and can be restored with the same id, so links to it work again. It appears nowhere else: not in lists, links, search, counts or exports. Expired rows are removed at the next deletion. The page `/deleted` (`server/trash.py`) lists what can still be restored and can remove it for good; an id stays used up either way. A restored handbook stops being the handbook if another one was made meanwhile. A restored record whose container a sync has already added again comes back without its link to the collector (`_source`), so the two do not claim the same thing; delete the new one and the next sync adopts the restored one.
 
 Record keys starting with `_` are set by the server only; the API drops them from requests. `_created` and `_updated` are timestamps. Collected records also have:
 

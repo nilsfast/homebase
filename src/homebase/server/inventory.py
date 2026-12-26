@@ -278,11 +278,30 @@ def api_delete_entity(entity_type: str, doc_id: int):
     return {"deleted": doc_id}
 
 
+def _source_key(source: dict | None) -> tuple | None:
+    return (source["source"], source["host"], source["key"]) if source else None
+
+
 @router.post("/api/inventory/{entity_type}/{doc_id}/restore")
 def api_restore_entity(entity_type: str, doc_id: int):
     _require_entity(entity_type)
-    if not db.table(entity_type).restore(doc_id):
-        raise HTTPException(404, "There is nothing to restore")
+    with db.lock:
+        # A sync may have created it again meanwhile. Two records must not claim
+        # the same thing, so this one comes back as a person's own record.
+        source = next(
+            (
+                r["record"].get("_source")
+                for r in db.deleted()
+                if (r["table"], r["id"]) == (entity_type, doc_id)
+            ),
+            None,
+        )
+        key = _source_key(source)
+        taken = key and any(
+            _source_key(r.get("_source")) == key for r in db.table(entity_type).all()
+        )
+        if not db.table(entity_type).restore(doc_id, ("_source",) if taken else ()):
+            raise HTTPException(404, "There is nothing to restore")
     return {"id": doc_id}
 
 
