@@ -114,8 +114,9 @@
 .chart .chart-cap.chart-soon { stroke: var(--warn); stroke-width: 4px; }
 .chart-life .is-ended .chart-span { stroke-opacity: .4; }
 .chart-life .is-ended .chart-when { color: var(--text-dim); }
-.chart-life .is-soon .chart-when span { color: var(--warn); font-weight: 600; }
-.chart-life .is-reversed .chart-when span { color: var(--bad); font-weight: 600; }
+.chart-when b { font-weight: 600; }
+.chart-life .is-soon .chart-when b { color: var(--warn); }
+.chart-life .is-reversed .chart-when b { color: var(--bad); }
 
 /* map: a target, and below it what points at it */
 .chart-map { max-width: none; }
@@ -134,7 +135,7 @@
     .chart-rows .chart-parts { order: 4; padding-left: 0; }
     .chart-times li { padding: var(--space-4) 0; }
     .chart-times .chart-label { flex: 1 1 0; max-width: none; }
-    .chart-times .chart-when { flex: 0 0 auto; text-align: right; }
+    .chart-times .chart-when { flex: 0 1 auto; max-width: 65%; text-align: right; }
     .chart-life .chart-scale span { display: none; }
     .chart-times svg.chart-track { order: 3; flex: 0 0 calc(100% - 18px); width: calc(100% - 18px); }
 }

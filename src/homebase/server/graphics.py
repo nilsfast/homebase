@@ -622,24 +622,23 @@ def _ticks(low: date, high: date) -> list[tuple[date, str]]:
     return [(d, f"{d:%b %Y}") for d in found if (d.month - 1) % step == 0]
 
 
-def _life_phrase(start: date | None, end: date | None, today: date) -> tuple[str, str]:
-    """(state, words) for one record."""
+def _life_phrase(start: date | None, end: date | None, today: date) -> tuple:
+    """(state, what to notice, the dates) for one record with at least one date."""
     if start and end and end < start:
-        return "reversed", (
-            f"Ends {_short(end)}, before it starts {_short(start)}. Check the dates."
-        )
+        dates = f"{_short(start)} – {_short(end)}"
+        return "reversed", "ends before it starts", dates
     if end is None:
         assert start
         word = "from" if start > today else "since"
-        return "open", f"{word} {_short(start)}"
-    span = f"{_short(start)} – {_short(end)}" if start else f"until {_short(end)}"
+        return "open", "", f"{word} {_short(start)}"
+    dates = f"{_short(start)} – {_short(end)}" if start else f"until {_short(end)}"
     days = (end - today).days
     if days < 0:
-        return "ended", f"{span}, ended"
+        return "ended", "ended", dates
     if days <= DATES_AHEAD:
         left = "today" if days == 0 else f"in {days} day{'' if days == 1 else 's'}"
-        return "soon", f"{span}, ends {left}"
-    return "running", span
+        return "soon", f"ends {left}", dates
+    return "running", "", dates
 
 
 def _lifecycle(chart: _Chart, start_field, end_field, by: FieldDef | None) -> dict:
@@ -678,7 +677,7 @@ def _lifecycle(chart: _Chart, start_field, end_field, by: FieldDef | None) -> di
     fixed = f"s{CHART_COLORS.index(color) + 1}" if color else "accent"
     rows = []
     for name, start, end, record in shown:
-        state, words = _life_phrase(start, end, today)
+        state, note, words = _life_phrase(start, end, today)
         status, slot = "", fixed
         if by:
             keys = _keys(by, record, "month")
@@ -688,6 +687,7 @@ def _lifecycle(chart: _Chart, start_field, end_field, by: FieldDef | None) -> di
             "name": name,
             "url": chart.record_url(record),
             "status": status,
+            "note": note,
             "words": words,
             "state": state,
             "slot": slot,
@@ -713,9 +713,12 @@ def _lifecycle(chart: _Chart, start_field, end_field, by: FieldDef | None) -> di
             f"{len(found) - len(shown)} more not shown. Raise limit: to see them."
         )
     said = "; ".join(
-        " ".join(filter(None, (r["name"], r["status"], r["words"]))) for r in rows
+        " ".join(filter(None, (r["name"], r["status"], r["words"], r["note"])))
+        for r in rows
     )
+    # Labels are centred on their tick, so keep them off the edges.
     ticks = [(position(d), label) for d, label in _ticks(low, high)]
+    ticks = [(at, label) for at, label in ticks if 8 <= at <= 92]
     return {
         "rows": rows,
         "ticks": ticks,
