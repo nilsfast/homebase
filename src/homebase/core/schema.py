@@ -261,7 +261,7 @@ def parse_text(ftype: str, raw: str, *, many: bool = False) -> Any:
         if raw.lstrip().startswith("["):
             try:
                 return json.loads(raw)
-            except ValueError:
+            except ValueError, RecursionError:
                 return raw
         parts = [p.strip() for p in raw.split(",") if p.strip()]
         if ftype == "relation":
@@ -274,7 +274,7 @@ def parse_text(ftype: str, raw: str, *, many: bool = False) -> Any:
     if ftype in ("number", "json"):
         try:
             return json.loads(raw)
-        except ValueError:
+        except ValueError, RecursionError:
             return raw
     return raw
 

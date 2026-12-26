@@ -4,9 +4,16 @@ from datetime import date, datetime
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from homebase.core.config import db, schema, templates
-from homebase.core.schema import ValidationError
+from homebase.core.schema import (
+    EntityDef,
+    FieldDef,
+    FieldType,
+    ValidationError,
+    parse_text,
+)
+from homebase.server.doctext import to_command
 from homebase.server.helpers import (
     _base_context,
     _fields_json,
@@ -14,8 +21,11 @@ from homebase.server.helpers import (
     _require_doc,
     _require_entity,
     _resolve_relation,
+    document_entry,
     documents_about,
     filter_records,
+    page_href,
+    record_entry,
     record_status,
 )
 
@@ -91,34 +101,97 @@ def _client_data(body: dict) -> dict:
 PAGE_SIZE = 50
 
 
-@router.get("/search", response_class=HTMLResponse)
-def html_search(request: Request, q: str = ""):
-    q = q.strip()
+SEARCH_PER_KIND = 5
+SEARCH_DOCUMENTS = 10
+
+
+def _snippet(text: str, needle: str) -> str:
+    """The found text with a little around it, on one line."""
+    text = " ".join(text.split())
+    at = max(text.lower().find(needle), 0)
+    start, end = max(at - 20, 0), at + len(needle) + 40
+    return ("…" if start else "") + text[start:end] + ("…" if end < len(text) else "")
+
+
+def _where_found(entity: EntityDef, record: dict, needle: str) -> str:
+    """ "IP Address: 192.168.1.20", or "" when the name itself matched."""
+    if needle in str(record.get(entity.display_field, "")).lower():
+        return ""
+    for f in entity.searchable_fields:
+        value = record.get(f.name)
+        values = value if isinstance(value, list) else [value]
+        for v in values:
+            if v is not None and needle in str(v).lower():
+                return f"{f.label}: {_snippet(str(v), needle)}"
+    return ""
+
+
+def _document_match(doc: dict, needle: str) -> str | None:
+    """Where the text is in a document; None if it is not."""
+    if needle in str(doc.get("title") or "").lower():
+        return ""
+    texts = [("Description", doc.get("description"))]
+    for item in doc.get("content") or []:
+        if item.get("type") in ("text", "markdown"):
+            texts.append(("Text", item.get("text") or item.get("content")))
+    for label, text in texts:
+        flat = " ".join(str(text or "").split())
+        if needle in flat.lower():
+            return f"{label}: {_snippet(flat, needle)}"
+    return None
+
+
+def _search(q: str):
+    """Records by kind, and documents, that contain the text: the one search."""
     needle = q.lower()
-    results = []
+    records = []
     documents = []
     if needle:
         for entity_type, entity in schema.entities.items():
-            if items := filter_records(entity_type, q=q):
-                results.append((entity, items[:5], len(items)))
+            if found := filter_records(entity_type, q=q):
+                # Names that match come before matches in other fields.
+                found.sort(key=lambda r: _where_found(entity, r, needle) != "")
+                records.append((entity, found))
         for doc in db.docs.all():
-            texts = [doc.get("title"), doc.get("description")]
-            for item in doc.get("content", []):
-                if item.get("type") in ("text", "markdown"):
-                    texts += [item.get("text"), item.get("content")]
-            if any(needle in str(t).lower() for t in texts if t):
-                documents.append(doc)
+            if (match := _document_match(doc, needle)) is not None:
+                documents.append((doc, match))
+    return records, documents
 
+
+@router.get("/search", response_class=HTMLResponse)
+def html_search(request: Request, q: str = ""):
+    q = q.strip()
+    records, documents = _search(q)
     return templates.TemplateResponse(
         request,
         "search_results.html",
         {
             **_base_context(request=request),
             "q": q,
-            "results": results,
-            "documents": documents,
+            "results": [
+                (entity, found[:SEARCH_PER_KIND], len(found))
+                for entity, found in records
+            ],
+            "documents": [doc for doc, _ in documents],
         },
     )
+
+
+@router.get("/api/search")
+def api_search(q: str = ""):
+    """Like /api/links, only what contains `q`, with `match` saying where."""
+    q = q.strip()
+    needle = q.lower()
+    records, documents = _search(q)
+    return [
+        record_entry(entity.name, record)
+        | {"match": _where_found(entity, record, needle)}
+        for entity, found in records
+        for record in found[:SEARCH_PER_KIND]
+    ] + [
+        document_entry(doc) | {"match": match}
+        for doc, match in documents[:SEARCH_DOCUMENTS]
+    ]
 
 
 @router.get("/api/inventory/{entity_type}")
@@ -201,6 +274,14 @@ def api_delete_entity(entity_type: str, doc_id: int):
     return {"deleted": doc_id}
 
 
+@router.post("/api/inventory/{entity_type}/{doc_id}/restore")
+def api_restore_entity(entity_type: str, doc_id: int):
+    _require_entity(entity_type)
+    if not db.table(entity_type).restore(doc_id):
+        raise HTTPException(404, "There is nothing to restore")
+    return {"id": doc_id}
+
+
 @router.get("/api/inventory/{entity_type}/{doc_id}/related/{target_type}")
 def api_get_related(entity_type: str, doc_id: int, target_type: str):
     """Records of `target_type` linked to this one, in either direction."""
@@ -230,6 +311,17 @@ def api_get_related(entity_type: str, doc_id: int, target_type: str):
     return {"items": list(found.values())}
 
 
+def _shown(fdef: FieldDef, raw: str) -> str:
+    """A filter value from the address bar, as people read it."""
+    value = parse_text(fdef.type.value, raw, many=fdef.many)
+    if fdef.type == FieldType.BOOLEAN and isinstance(value, bool):
+        return "Yes" if value else "No"
+    if fdef.is_relation:
+        refs = [_resolve_relation(fdef.target or "*", v)[0] for v in _refs(value)]
+        return ", ".join(map(str, refs))
+    return raw
+
+
 @router.get("/inventory/{entity_type}", response_class=HTMLResponse)
 def html_list(request: Request, entity_type: str):
     entity = _require_entity(entity_type)
@@ -244,7 +336,12 @@ def html_list(request: Request, entity_type: str):
     filter_fields = [
         f for f in entity.fields.values() if f.type.value in ("enum", "boolean")
     ]
-    where = {f.name: params[f.name] for f in filter_fields if params.get(f.name)}
+    # These names belong to the page itself, not to a field of the same name.
+    where = {
+        name: params[name]
+        for name in entity.fields
+        if name not in ("q", "offset") and params.get(name)
+    }
     records = filter_records(entity_type, where, q)
 
     collected = any(c.entity == entity_type for c in schema.collectors.values())
@@ -263,9 +360,21 @@ def html_list(request: Request, entity_type: str):
     if undocumented:
         active["_undocumented"] = "1"
 
+    def url(query: dict) -> str:
+        text = urlencode(query)
+        return f"/inventory/{entity_type}" + (f"?{text}" if text else "")
+
     def page_url(start: int) -> str:
-        query = urlencode({**active, **({"offset": start} if start else {})})
-        return f"/inventory/{entity_type}" + (f"?{query}" if query else "")
+        return url({**active, **({"offset": start} if start else {})})
+
+    # A table in a document cannot search, so no line while the list does.
+    live_table = None
+    if not q and not undocumented:
+        line = to_command(
+            {"type": "query", "entity": entity.name, "where": where, "columns": []}
+        )
+        # An impossible value has no command, only the {{json}} fallback.
+        live_table = None if line.startswith("{{json") else line
 
     return templates.TemplateResponse(
         request,
@@ -283,6 +392,15 @@ def html_list(request: Request, entity_type: str):
             "list_q": q,
             "filter_fields": filter_fields,
             "selected": active,
+            "active": [
+                (
+                    entity.fields[name],
+                    _shown(entity.fields[name], value),
+                    url({k: v for k, v in active.items() if k != name}),
+                )
+                for name, value in where.items()
+            ],
+            "live_table": live_table,
             "collected": collected,
             "day": lambda ts: date.fromtimestamp(ts).isoformat(),
         },
@@ -291,21 +409,28 @@ def html_list(request: Request, entity_type: str):
 
 @router.get("/inventory/{entity_type}/new", response_class=HTMLResponse)
 def html_new(request: Request, entity_type: str):
+    """Only what a new record needs: its name, required fields and prefilled ones."""
     entity = _require_entity(entity_type)
-
-    prefill = {}
-    for field_name in entity.fields:
-        if field_name in request.query_params:
-            prefill[field_name] = request.query_params[field_name]
-
+    prefill = {
+        name: request.query_params[name]
+        for name in entity.fields
+        if name in request.query_params
+    }
+    form_fields = [
+        f
+        for f in entity.fields.values()
+        if f.name == entity.display_field
+        or f.name in prefill
+        or (f.required and f.default is None)
+    ]
     return templates.TemplateResponse(
         request,
         "entity_form.html",
         {
             **_base_context(entity_type, request),
             "entity": entity,
-            "item": prefill if prefill else None,
-            "edit_mode": False,
+            "item": prefill,
+            "form_fields": form_fields,
             "relation_options": _relation_options(entity_type),
             "fields_json": _fields_json(entity_type),
         },
@@ -347,20 +472,7 @@ def html_detail(request: Request, entity_type: str, doc_id: int):
     )
 
 
-@router.get("/inventory/{entity_type}/{doc_id}/edit", response_class=HTMLResponse)
-def html_edit(request: Request, entity_type: str, doc_id: int):
-    entity = _require_entity(entity_type)
-    item = _require_doc(entity_type, doc_id)
-
-    return templates.TemplateResponse(
-        request,
-        "entity_form.html",
-        {
-            **_base_context(entity_type, request),
-            "entity": entity,
-            "item": item,
-            "edit_mode": True,
-            "relation_options": _relation_options(entity_type),
-            "fields_json": _fields_json(entity_type),
-        },
-    )
+@router.get("/inventory/{entity_type}/{doc_id}/edit")
+def old_edit_page(entity_type: str, doc_id: int):
+    """The record page is the editor now."""
+    return RedirectResponse(page_href(entity_type, doc_id) or "/", 301)

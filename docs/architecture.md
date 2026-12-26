@@ -14,7 +14,7 @@ collector ── JSON ───────┘                     └─ Databa
 | `server/inventory.py` | Record pages, search and JSON API |
 | `server/docs.py` | Document pages and the API the editor saves through |
 | `server/doctext.py` | Content items to Markdown with commands, and back |
-| `server/static/app.js` | Command palette, pickers, editing a record in place |
+| `server/static/app.js` | Command palette, pickers, editing a record in place, new record and delete with Undo |
 | `server/static/editor.js` | The document editor, on CodeMirror 6 |
 | `server/blocks.py` | Renders document content, live tables and record fields |
 | `server/handbook.py`, `server/export.py` | Reader view; print page and PDF |
@@ -32,11 +32,13 @@ The CLI downloads `/api/schema` and builds its entity commands and flags from it
 
 ## Storage
 
-[TinyDB](https://tinydb.readthedocs.io) stores one table per entity type, plus `_documents` (`db.docs`), `_syncs` (`db.syncs`: the last report per source and host) and `_meta` (`db.meta`: the last export). Ids are integers, unique within a table.
+[TinyDB](https://tinydb.readthedocs.io) stores one table per entity type, plus `_documents` (`db.docs`), `_syncs` (`db.syncs`: the last report per source and host), `_meta` (`db.meta`: the last export) and `_trash` (`db.trash`: deleted rows). Ids are integers, unique within a table.
 
 Every write rewrites the file: to a temporary file, `fsync`, then `os.replace`. A crash leaves the old or the new data. One lock serialises all operations, and code holds `db.lock` around a read followed by a dependent write. The lock covers one process, so the server is the only writer.
 
 An update merges into the stored record. A key set to `None` removes it.
+
+A deleted record or document is kept in `_trash` for 30 days and can be restored with the same id, so links to it work again. It appears nowhere else: not in lists, links, search, counts or exports. Expired rows are removed at the next deletion. A restored handbook stops being the handbook if another one was made meanwhile.
 
 Record keys starting with `_` are set by the server only; the API drops them from requests. `_created` and `_updated` are timestamps. Collected records also have:
 
@@ -112,6 +114,14 @@ Hosts push, homebase does not pull: access to a Docker socket amounts to root, a
 
 Page templates extend `base_template`, which `_base_context()` sets to `base.html` for a normal request and `_shell.html` for an htmx request, so one URL works as a link and as a fragment.
 
+## Scripts
+
+`app.js` is the contract between templates and behaviour:
+
+- `[data-refresh]` regions and `<hb-field>` elements are fetched again after a save (`refreshPage`).
+- `data-action="new"` (`data-kind`, `data-prefill` as JSON), `"delete"` (`data-url`, `data-name`, `data-next`) and `"palette"` on a button or link; pages add their own to `actions`.
+- The new-record dialog is `/inventory/{type}/new` loaded as a fragment. The form announces success with a cancelable `hb:created` event.
+
 ## HTTP API
 
 FastAPI serves interactive API documentation at `/docs`. That page loads its scripts from a CDN, so it is the only page that needs the internet. No endpoint requires a login.
@@ -122,14 +132,17 @@ FastAPI serves interactive API documentation at `/docs`. That page loads its scr
 | `GET /api/inventory/{type}?q=&limit=&offset=&<field>=<value>` | List, search, filter; `limit` is 20 by default; unknown field gives 422 |
 | `POST /api/inventory/{type}` | Create, JSON body |
 | `GET`, `PUT`, `DELETE /api/inventory/{type}/{id}` | Read, update (merges, `null` clears), delete |
+| `POST /api/inventory/{type}/{id}/restore` | Undo a deletion; 404 if there is nothing to restore |
 | `GET /api/inventory/{type}/{id}/related/{type}` | Linked records, both directions |
 | `POST /api/sync/{source}` | `{"host", "items"}` from a collector; returns counts and warnings |
 | `POST /api/document` | Create a document, form fields; `markdown` is the text |
 | `GET /api/document/{id}` | Title, description, `markdown`, `related`, `version` |
 | `PUT /api/document/{id}` | Save the given parts, JSON; 409 if `version` is outdated |
 | `DELETE /api/document/{id}` | Delete a document |
+| `POST /api/document/{id}/restore` | Undo a deletion; 404 if there is nothing to restore |
 | `GET /api/block?line=` or `?item=` | A command as `line`, `item` and `html`; 422 with a readable reason |
 | `GET /api/links` | Names of all records and documents, for pickers |
+| `GET /api/search?q=` | The same entries, only those containing the text, with `match` saying where |
 | `POST /api/handbook` | Create the handbook from the template, or return its id |
 | `POST /api/document/{id}/handbook` | Make this document the handbook |
 | `GET /handbook`, `/handbook/document/{id}`, `/handbook/record/{type}/{id}` | Reader view |

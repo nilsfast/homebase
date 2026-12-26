@@ -99,6 +99,35 @@ def record_status(entity_type: str, item: dict) -> dict:
     }
 
 
+UNTITLED = "Untitled"
+
+
+def record_entry(name: str, record: dict) -> dict:
+    """A record as /api/links and /api/search list it."""
+    edef = schema.get_entity(name)
+    return {
+        "link": f"homebase://{name}/{record['id']}",
+        "name": str(record.get(edef.display_field) or f"#{record['id']}"),
+        "kind": edef.label,
+        "icon": edef.icon,
+        "color": edef.color_id,
+        "url": page_href(name, record["id"]),
+        "junction": bool(edef.junction),
+    }
+
+
+def document_entry(doc: dict) -> dict:
+    return {
+        "link": f"homebase://document/{doc['id']}",
+        "name": doc.get("title") or UNTITLED,
+        "kind": "Document",
+        "icon": "book-open",
+        "color": 8,
+        "url": f"/document/{doc['id']}",
+        "junction": False,
+    }
+
+
 def documents_about(link: str) -> list[dict]:
     """Documents that belong to this record or mention it in their content."""
     pattern = re.compile(re.escape(link) + r"(?!\d)")

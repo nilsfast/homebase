@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 from contextlib import suppress
 from pathlib import Path
 from typing import Any, Callable, Iterable
@@ -17,7 +18,14 @@ def _with_id(doc: Document) -> dict:
 
 
 # Attribute on Database -> table name. Entity tables use the entity's own name.
-BUILTIN_TABLES = {"docs": "_documents", "syncs": "_syncs", "meta": "_meta"}
+BUILTIN_TABLES = {
+    "docs": "_documents",
+    "syncs": "_syncs",
+    "meta": "_meta",
+    "trash": "_trash",
+}
+
+TRASH_SECONDS = 30 * 24 * 3600  # how long a deleted row can be restored
 
 
 class StorageError(OSError):
@@ -127,8 +135,10 @@ class TableService:
     def delete(self, doc_id: int) -> None:
         with self._lock:
             table = self._db.table(self._entity_type)
-            if not table.contains(doc_id=doc_id):
+            doc = table.get(doc_id=doc_id)
+            if doc is None or isinstance(doc, list):
                 return  # somebody else was faster
+            self._keep(doc_id, dict(doc))
             meta = self._db.table(BUILTIN_TABLES["meta"])
             row = {"last_id_of": self._entity_type, "last_id": doc_id}
             mark = self._deleted_mark()
@@ -138,12 +148,50 @@ class TableService:
                 meta.update(row, doc_ids=[mark.doc_id])
             table.remove(doc_ids=[doc_id])
 
+    def _keep(self, doc_id: int, record: dict) -> None:
+        """Copy a row into the trash, dropping what expired. Hold the lock."""
+        trash = self._db.table(BUILTIN_TABLES["trash"])
+        now = time.time()
+        key = (self._entity_type, doc_id)
+        trash.remove(
+            lambda r: r["at"] < now - TRASH_SECONDS or (r["table"], r["id"]) == key
+        )
+        trash.insert(
+            {"table": self._entity_type, "id": doc_id, "at": now, "record": record}
+        )
+
+    def restore(self, doc_id: int, without: Iterable[str] = ()) -> bool:
+        """Bring a deleted row back under its old id, minus the `without` keys.
+
+        False if there is nothing to restore. Never overwrites a row.
+        """
+        with self._lock:
+            trash = self._db.table(BUILTIN_TABLES["trash"])
+            table = self._db.table(self._entity_type)
+            oldest = time.time() - TRASH_SECONDS
+            row = next(
+                (
+                    r
+                    for r in trash.all()
+                    if (r["table"], r["id"]) == (self._entity_type, doc_id)
+                    and r["at"] >= oldest
+                ),
+                None,
+            )
+            if row is None or table.contains(doc_id=doc_id):
+                return False
+            record = {k: v for k, v in row["record"].items() if k not in without}
+            table.insert(Document(record, doc_id=doc_id))
+            trash.remove(doc_ids=[row.doc_id])
+            return True
+
 
 class Database:
     # Built-in tables, see BUILTIN_TABLES
     docs: TableService
     syncs: TableService
     meta: TableService
+    trash: TableService  # deleted rows, see TableService.restore
 
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)

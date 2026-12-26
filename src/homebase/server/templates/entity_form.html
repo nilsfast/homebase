@@ -1,15 +1,12 @@
-{% extends base_template %} {% block title %}{{ 'Edit' if edit_mode else 'New' }}
-{{ entity.label }} — homebase{% endblock %} {% from "components.html" import page_head, nav %}
+{% extends base_template %} {% block title %}New {{ entity.label | lower }} — homebase{% endblock %}
+{% from "components.html" import page_head, nav %}
 {% block content %}
 
-{% set managed = record_status(entity.name, item).managed if edit_mode else [] %}
-
-{% macro field_input(fname, fdef, item, relation_options, managed) %}
+{% macro field_input(fname, fdef, item, relation_options) %}
 {% set val = item.get(fname, '') if item else '' %}
 {% set vals = val if val is sequence and val is not string else [val] %}
 {% set is_wide = fdef.type.value in ('markdown', 'tags', 'json', 'list') %}
-{% if not (fdef.display == 'chips' and fdef.type.value == 'boolean') %}
-<fieldset class="form-group {% if is_wide %}full{% endif %}" {% if fname in managed %}disabled{% endif %}>
+<fieldset class="form-group {% if is_wide %}full{% endif %}">
     <label for="field-{{ fname }}">
         {{ fdef.label }}{% if fdef.required %}<span class="req">*</span>{% endif %}
     </label>
@@ -25,8 +22,8 @@
     {% elif fdef.type.value == 'boolean' %}
     <select id="field-{{ fname }}" name="{{ fname }}">
         <option value="">— select —</option>
-        <option value="true" {% if val==true %}selected{% endif %}>Yes</option>
-        <option value="false" {% if val==false %}selected{% endif %}>No</option>
+        <option value="true" {% if val|string|lower == 'true' %}selected{% endif %}>Yes</option>
+        <option value="false" {% if val|string|lower == 'false' %}selected{% endif %}>No</option>
     </select>
 
     {% elif fdef.type.value == 'markdown' %}
@@ -84,82 +81,32 @@
     {% else %}
     <input id="field-{{ fname }}" name="{{ fname }}" type="text" value="{{ val or '' }}" />
     {% endif %}
-    {% if fname in managed %}<small class="form-hint">Filled in automatically</small>{% endif %}
 </fieldset>
-{% endif %}
 {% endmacro %}
 
-{% set back = "/inventory/" ~ entity.name ~ ("/" ~ item.id if edit_mode else "") %}
-{% call page_head(('Edit ' if edit_mode else 'New ') ~ entity.label | lower, [(entity.plural, "/inventory/" ~ entity.name)]) %}
-<a class="btn btn-ghost" {{ nav(back) }}><i data-lucide="arrow-left"></i> Cancel</a>
+{% call page_head('New ' ~ entity.label | lower, [(entity.plural, "/inventory/" ~ entity.name)]) %}
+<a class="btn btn-ghost" {{ nav("/inventory/" ~ entity.name) }}>Cancel</a>
 {% endcall %}
 
 <div id="form-errors" class="form-error" role="alert" hidden></div>
 
-<div class="form-tag-bar">
-    {% for fname, fdef in entity.fields.items() if fdef.display == 'chips' and fdef.type.value == 'boolean' %}
-    {% set val = item.get(fname) if edit_mode else (item or {}).get(fname, fdef.default) %}
-    <button type="button" class="chip {% if val %}selected{% endif %}"
-        id="field-{{ fname }}" aria-pressed="{{ 'true' if val else 'false' }}"
-        {% if fname in managed %}disabled title="Filled in automatically"{% endif %}
-        onclick="toggleBoolChip(this)">{{ fdef.label }}</button>
-    {% endfor %}
-</div>
-
-{% if entity.sections %}
-{% for sname, section in entity.sections.items() %}
-{% if section.fields %}
-<div class="section">
-    <h2 class="section-label">{{ section.label }}</h2>
-    <div class="form-grid">
-        {% for fname, fdef in section.fields.items() %}
-        {{ field_input(fname, fdef, item, relation_options, managed) }}
-        {% endfor %}
-    </div>
-</div>
-{% endif %}
-{% endfor %}
-{% else %}
 <div class="form-grid">
-    {% for fname, fdef in entity.fields.items() %}
-    {{ field_input(fname, fdef, item, relation_options, managed) }}
+    {% for fdef in form_fields %}
+    {{ field_input(fdef.name, fdef, item, relation_options) }}
     {% endfor %}
 </div>
-{% endif %}
 
 <div class="form-actions">
     <button class="btn btn-primary" onclick="submitForm()">
-        <i data-lucide="check"></i>
-        {{ 'Save changes' if edit_mode else 'New ' ~ entity.label | lower }}
+        <i data-lucide="check"></i> New {{ entity.label | lower }}
     </button>
 </div>
 
 <script>
-    function toggleBoolChip(btn) {
-        btn.setAttribute('aria-pressed', btn.classList.toggle('selected'));
-    }
-
     function hasValue(el) {
         if (!el) return false;
         if (el.multiple) return el.selectedOptions.length > 0;
         return (el.value || '').trim() !== '';
-    }
-
-    var editMode = {{ 'true' if edit_mode else 'false' }};
-
-    function inputState(el) {
-        if (el.type === 'button') return el.classList.contains('selected');
-        if (el.multiple) return JSON.stringify(Array.from(el.selectedOptions, o => o.value));
-        return el.value;
-    }
-
-    // What the form showed when it opened. Editing sends only what was changed:
-    // a form cannot show every stored value exactly (line breaks, seconds, big
-    // numbers, links to deleted records), so sending the rest would alter it.
-    var initialState = {};
-    for (const fname of Object.keys(JSON.parse({{ fields_json | tojson }}))) {
-        const el = document.getElementById('field-' + fname);
-        if (el) initialState[fname] = inputState(el);
     }
 
     async function submitForm() {
@@ -168,17 +115,12 @@
 
     for (const [fname, fdef] of Object.entries(fields)) {
         const el = document.getElementById('field-' + fname);
-        if (!el || el.matches(':disabled')) continue;
-        if (editMode && inputState(el) === initialState[fname]) continue;
+        if (!el || !hasValue(el)) continue;
 
         const type = fdef.type;
         const toRef = v => fdef.target === '*' ? v : parseInt(v);
 
-        if (type === 'boolean' && fdef.display === 'chips') {
-            body[fname] = el.classList.contains('selected');
-        } else if (!hasValue(el)) {
-            if (editMode) body[fname] = null;
-        } else if (type === 'boolean') {
+        if (type === 'boolean') {
             body[fname] = el.value === 'true';
         } else if (type === 'number') {
             body[fname] = parseFloat(el.value);
@@ -204,14 +146,10 @@
     }
 
     const entityName = {{ entity.name | tojson }};
-    const docId = {{ (item.id if edit_mode else none) | tojson }};
-
-    const url = editMode ? `/api/inventory/${entityName}/${docId}` : `/api/inventory/${entityName}`;
-    const method = editMode ? 'PUT' : 'POST';
 
     try {
-        const resp = await fetch(url, {
-            method,
+        const resp = await fetch(`/api/inventory/${entityName}`, {
+            method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
         });
@@ -228,13 +166,14 @@
             return;
         }
 
-        const data = await resp.json();
-        const targetId = data.id || docId;
-        persistToast({{ entity.label | tojson }} + (editMode ? ' saved' : ' created'));
-        window.location.href = `/inventory/${entityName}/${targetId}`;
-
+        const { id } = await resp.json();
+        // The short dialog (newRecord in app.js) takes over by cancelling this.
+        const created = new CustomEvent('hb:created', { bubbles: true, cancelable: true, detail: { id } });
+        if (!document.getElementById('form-errors').dispatchEvent(created)) return;
+        persistToast({{ (entity.label ~ ' saved') | tojson }});
+        window.location.href = `/inventory/${entityName}/${id}`;
     } catch (e) {
-        showError('Not saved: the server did not answer. Try again.');
+        showError('The server cannot be reached. Try again.');
     }
     }
 

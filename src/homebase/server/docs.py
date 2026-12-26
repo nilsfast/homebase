@@ -10,16 +10,16 @@ from homebase.core.config import db, schema, templates
 from homebase.server.blocks import render_block, render_blocks
 from homebase.server.doctext import parse_command, to_command, to_items, to_text
 from homebase.server.helpers import (
+    UNTITLED,
     _base_context,
     _require_doc,
     _require_entity,
+    document_entry,
     documents_about,
-    page_href,
+    record_entry,
 )
 
 router = APIRouter()
-
-UNTITLED = "Untitled"
 
 # Sidebar count, in every page that extends base.html
 templates.env.globals["document_count"] = lambda: len(db.docs.all())
@@ -178,6 +178,16 @@ def api_delete_doc(id: int):
     return {"success": True}
 
 
+@router.post("/api/document/{id}/restore")
+def api_restore_doc(id: int):
+    with db.lock:
+        # Only one handbook: a restored one gives way to its successor.
+        taken = any(d.get("handbook") for d in db.docs.all())
+        if not db.docs.restore(id, without=["handbook"] if taken else []):
+            raise HTTPException(404, "There is nothing to restore")
+    return {"id": id}
+
+
 @router.get("/api/block")
 def api_block(line: str = "", item: str = ""):
     """A live table or value for the editor, from its command line or its item."""
@@ -198,27 +208,8 @@ def api_links():
     # ponytail: sends all names at once and the browser filters them. Fine for a
     # few thousand records; search on the server beyond that.
     links = [
-        {
-            "link": f"homebase://{name}/{record['id']}",
-            "name": str(record.get(edef.display_field) or f"#{record['id']}"),
-            "kind": edef.label,
-            "icon": edef.icon,
-            "color": edef.color_id,
-            "url": page_href(name, record["id"]),
-            "junction": bool(edef.junction),
-        }
-        for name, edef in schema.entities.items()
+        record_entry(name, record)
+        for name in schema.entities
         for record in db.table(name).all()
     ]
-    return links + [
-        {
-            "link": f"homebase://document/{doc['id']}",
-            "name": doc.get("title") or UNTITLED,
-            "kind": "Document",
-            "icon": "book-open",
-            "color": 8,
-            "url": f"/document/{doc['id']}",
-            "junction": False,
-        }
-        for doc in db.docs.all()
-    ]
+    return links + [document_entry(doc) for doc in db.docs.all()]

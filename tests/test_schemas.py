@@ -117,8 +117,11 @@ def test_every_page_works_with_an_unusual_schema(tmp_path: Path):
         call("/api/handbook", {})
         call("/api/inventory/new", {})
 
-        # The chip's default is shown on the empty form, or saving would undo it
-        assert 'aria-pressed="true"' in call("/inventory/geräte-x/new")
+        # The short form leaves defaults out, and creating still applies them
+        short = call("/inventory/geräte-x/new")
+        assert 'id="field-get"' in short and 'id="field-flag"' not in short
+        assert stored["flag"] is True
+        assert 'id="field-flag"' in call("/inventory/geräte-x/new?flag=false")
         queue = {"/", "/search?q=none", "/handbook", "/handbook/print"}
         for kind, number in (("geräte-x", kept), ("new", other)):
             record = f"/inventory/{kind}/{number}"

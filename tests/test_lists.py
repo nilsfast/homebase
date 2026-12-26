@@ -96,3 +96,43 @@ def test_search_finds_documents(base_url: str) -> None:
     assert "zz-manual" in _page(f"{base_url}/document/{doc}")
     empty = _page(f"{base_url}/search?q=")
     assert "Type a word" in empty and f'href="/document/{doc}"' not in empty
+
+
+def test_search_api(base_url: str) -> None:
+    host = _send(
+        f"{base_url}/api/inventory/host", {"name": "zz-find-host", "ip": "10.7.7.7"}
+    )["id"]
+    text = {"title": "zz-find-doc", "markdown": "The router is at 10.7.7.7 today."}
+    doc = json.load(urlopen(f"{base_url}/api/document", urlencode(text).encode()))["id"]
+
+    found = _send(f"{base_url}/api/search?q=10.7.7.7", method="GET")
+    assert [(f["link"], f["match"]) for f in found] == [
+        (f"homebase://host/{host}", "IP Address: 10.7.7.7"),
+        (
+            f"homebase://document/{doc}",
+            "Text: The router is at 10.7.7.7 today.",
+        ),
+    ]
+    assert found[0]["url"] == f"/inventory/host/{host}"
+    by_name = _send(f"{base_url}/api/search?q=ZZ-FIND-HOST", method="GET")
+    assert by_name[0]["match"] == ""
+    assert _send(f"{base_url}/api/search?q=%20", method="GET") == []
+
+
+def test_list_filters_on_any_field(base_url: str) -> None:
+    api = f"{base_url}/api/inventory/service"
+    host = _send(f"{base_url}/api/inventory/host", {"name": "zz-any-host"})["id"]
+    body = {"name": "zz-any", "host": host, "port": 4711, "ports": ["1:1"]}
+    service = _send(api, body)["id"]
+    try:
+        html = f"{base_url}/inventory/service"
+        page = _page(f"{html}?host={host}&port=4711&ports=1:1")
+        assert f'href="/inventory/service/{service}"' in page
+        assert f'href="/inventory/service/{service}"' not in _page(f"{html}?port=1")
+        # Values that cannot be are no reason to fail.
+        deep = "[" * 30000
+        for name in ("port", "host", "ports", "specs", "created", "criticality"):
+            for value in ("x", "1e999", "[{}]", deep):
+                _page(f"{html}?{urlencode({name: value})}")
+    finally:
+        _send(f"{api}/{service}", method="DELETE")

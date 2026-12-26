@@ -48,9 +48,8 @@ def test_links_both_ways_and_deleted_targets(base_url: str) -> None:
 
     urlopen(Request(f"{api}/host/{host}", method="DELETE"))
     for service in (typed, wild):
-        for suffix in ("", "/edit"):
-            page = _get(f"{base_url}/inventory/service/{service}{suffix}")
-            assert f"/inventory/None/{host}" not in page
+        page = _get(f"{base_url}/inventory/service/{service}")
+        assert f"/inventory/None/{host}" not in page
         assert "(deleted)" in _get(f"{base_url}/inventory/service/{service}")
 
 
@@ -91,16 +90,28 @@ def test_server_keys_and_managed_fields(base_url: str) -> None:
     page = _get(f"{base_url}/inventory/service/{service}")
     for text in ("Undocumented", "Missing since", "Filled in automatically by docker"):
         assert text in page
-    assert "Filled in automatically" in _get(
-        f"{base_url}/inventory/service/{service}/edit"
-    )
+    assert "Filled in automatically" in page
 
 
-def test_edit_form_sends_only_changes(base_url: str) -> None:
-    # A browser is needed to run it, so this only guards the check's presence.
-    service = _make(base_url, "service", name="rec-form")
-    page = _get(f"{base_url}/inventory/service/{service}/edit")
-    assert "inputState(el) === initialState[fname]) continue" in page
+def test_editing_one_field_keeps_the_others_exactly(base_url: str) -> None:
+    exact = {"name": "rec-form", "description": "a\r\nb", "port": 2**53 + 1}
+    service = _make(base_url, "service", **exact)
+    url = f"{base_url}/api/inventory/service/{service}"
+
+    _send("PUT", url, {"category": "media"})
+    stored = json.loads(_get(url))
+    assert {k: stored[k] for k in exact} == exact
+
+    # The edit form is gone; its old address leads to the record.
+    with urlopen(f"{base_url}/inventory/service/{service}/edit") as response:
+        assert response.url == f"{base_url}/inventory/service/{service}"
+
+
+def test_new_form_asks_only_for_what_is_needed(base_url: str) -> None:
+    page = _get(f"{base_url}/inventory/service/new")
+    assert 'id="field-name"' in page and 'id="field-port"' not in page
+    prefilled = _get(f"{base_url}/inventory/service/new?port=80")
+    assert 'id="field-port"' in prefilled and 'value="80"' in prefilled
 
 
 def test_values_that_cannot_be_saved(base_url: str) -> None:
