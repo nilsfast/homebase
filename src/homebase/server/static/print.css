@@ -82,6 +82,9 @@ td .markdown > :last-child { margin-bottom: 0; }
     --bg: #fff; --text: #111; --text-dim: #444; --line: #999; --warn: #8a5a00; --accent: #3a5ccc; --bad: #a11;
     max-width: none; break-inside: avoid;
 }
-.chart-tree, .chart-columns { break-inside: auto; }
+.chart-tree, .chart-columns, .chart-bar, .chart-timeline, .chart-lifecycle { break-inside: auto; }
+.chart figcaption { break-after: avoid; }
+.chart-times li, .chart-rows li { break-inside: avoid; }
 /* The PDF renderer misplaces the legend of a wrapping row. */
 .chart-ring { flex-wrap: nowrap; }
+.chart-columns { flex-wrap: wrap; }

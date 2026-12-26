@@ -20,6 +20,7 @@ from homebase.server.blocks import (
     render_blocks,
     validate_block,
 )
+from homebase.server.graphics import chart_html
 from homebase.server.handbook import count_todos, get_handbook
 
 router = APIRouter()
@@ -43,6 +44,10 @@ Without it you can still print: open /handbook/print and choose "Print" or
 """
 
 
+# Charts that list records by name, unlike those that only count them.
+_NAMING_CHARTS = ("timeline", "lifecycle", "map")
+
+
 def _references(doc: dict) -> tuple[set[tuple[str, int]], set[int]]:
     """(records, document ids) the document points at."""
     texts = list(doc.get("related_entities", []))
@@ -58,6 +63,12 @@ def _references(doc: dict) -> tuple[set[tuple[str, int]], set[int]]:
             except ValueError:  # the schema changed since the block was saved
                 continue
             records.update((item["entity"], row["id"]) for row in rows)
+        elif item.get("type") == "chart" and item.get("form") in _NAMING_CHARTS:
+            # Drawing it asks for a link per name; those are the records it shows.
+            try:
+                chart_html(validate_block(item), lambda *ref: records.add(ref))
+            except ValueError:
+                continue
     documents = set()
     for kind, number in _REFERENCE.findall(" ".join(map(str, texts))):
         if kind in schema.entities:

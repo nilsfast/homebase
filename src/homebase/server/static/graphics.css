@@ -5,14 +5,14 @@
 /* Series colours, told apart also with colour vision deficiency, in this order.
    Everything else comes from the tokens of the page. */
 .chart {
-    --chart-1: #257de0; --chart-2: #f47230; --chart-3: #00b894; --chart-4: #f2a600;
-    --chart-5: #ee7fac; --chart-6: #008a17; --chart-7: #6a4ce2; --chart-8: #ec4647;
+    --chart-1: #257de0; --chart-2: #008a17; --chart-3: #f2a600; --chart-4: #7a68b8;
+    --chart-5: #e87ab8; --chart-6: #f47230; --chart-7: #00b894; --chart-8: #ec4647;
     --chart-other: #8a8a85; --chart-na: #c9c9c4;
 }
 @media screen and (prefers-color-scheme: dark) {
     .chart {
-        --chart-1: #338ced; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05;
-        --chart-5: #e24d8b; --chart-6: #0aac23; --chart-7: #9887ef; --chart-8: #eb6263;
+        --chart-1: #338ced; --chart-2: #008520; --chart-3: #d28e05; --chart-4: #9887ef;
+        --chart-5: #d9529c; --chart-6: #e76624; --chart-7: #00a888; --chart-8: #eb6263;
         --chart-other: #8a8a85; --chart-na: #4a4a47;
     }
 }
@@ -57,7 +57,7 @@
 /* column */
 /* Many columns scroll sideways; they must not widen the page around them. */
 .chart-columns { display: flex; align-items: flex-start; overflow-x: auto; contain: inline-size; }
-.chart-columns li { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; min-width: 2.8rem; padding: 0 var(--space-4); text-align: center; }
+.chart-columns li { display: flex; flex: 1 0 3rem; flex-direction: column; align-items: center; min-width: min-content; overflow-wrap: normal; word-break: normal; padding: 0 var(--space-4); text-align: center; }
 /* Columns are never negative: the baseline is the lower edge. */
 .chart-columns svg.chart-bar { width: 100%; margin-top: var(--space-4); }
 .chart-columns .chart-label { align-self: stretch; padding-top: var(--space-4); border-top: 1px solid var(--line); color: var(--text-dim); font-size: var(--size-12); }
@@ -87,9 +87,13 @@
 .chart-figure a.chart-ref { text-decoration: none; }
 
 /* timeline */
-.chart-times li { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-12); }
+/* The track is as high as its row, so that the upright lines run through. */
+.chart-times li { display: flex; flex-wrap: wrap; align-items: stretch; column-gap: var(--space-12); }
+.chart-times li > :not(.chart-track) { align-self: center; padding: var(--space-4) 0; }
 .chart-times .chart-label { flex: 0 0 26%; max-width: 26%; }
-.chart-times svg.chart-track { flex: 1 1 0; width: 0; min-width: 0; height: 2.9em; margin: 0 9px; }
+.chart-times .chart-track { position: relative; flex: 1 1 0; width: 0; min-width: 0; min-height: 48px; margin: 0 9px; }
+.chart-times .chart-track svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.chart-times .chart-scale .chart-track { min-height: 18px; }
 /* Exactly as high as the two lines of the date, so the line for today is unbroken. */
 .chart-when { line-height: 1.45em; }
 .chart-times .chart-when { flex: 0 0 11em; }
@@ -101,7 +105,9 @@
 .chart .chart-past { fill: var(--bg); }
 
 /* lifecycle: rows like the timeline, a bar from start to end */
-.chart-life .chart-when { flex-basis: 13em; }
+.chart-times.chart-life .chart-label { flex-basis: 24%; max-width: 24%; }
+.chart-times.chart-life .chart-when { flex-basis: 17em; }
+.chart-life .chart-when b { white-space: nowrap; }
 .chart .chart-scale text { fill: var(--text-dim); font-size: var(--size-12); }
 .chart .chart-tick { stroke: var(--line); stroke-opacity: .5; }
 .chart .chart-span { stroke-width: 8px; }
@@ -128,16 +134,16 @@
 .chart-tree small { color: var(--text-dim); font-weight: normal; }
 
 @media screen and (max-width: 36rem) {
-    .chart-columns li { min-width: 4.5rem; }
     .chart .chart-tree > li { max-width: none; }
     .chart-rows .chart-label { flex: 1 1 0; max-width: none; }
     .chart-rows svg.chart-track { order: 3; flex: 0 0 100%; width: 100%; }
     .chart-rows .chart-parts { order: 4; padding-left: 0; }
     .chart-times li { padding: var(--space-4) 0; }
-    .chart-times .chart-label { flex: 1 1 0; max-width: none; }
-    .chart-times .chart-when { flex: 0 1 auto; max-width: 65%; text-align: right; }
+    .chart-times .chart-label, .chart-times.chart-life .chart-label { flex: 1 1 0; max-width: none; }
+    .chart-times .chart-when, .chart-times.chart-life .chart-when { flex: 0 1 auto; max-width: 65%; text-align: right; }
     .chart-life .chart-scale span { display: none; }
-    .chart-times svg.chart-track { order: 3; flex: 0 0 calc(100% - 18px); width: calc(100% - 18px); }
+    .chart-times .chart-track { order: 3; flex: 0 0 calc(100% - 18px); width: calc(100% - 18px); min-height: 32px; }
+    .chart-times .chart-scale .chart-track { min-height: 18px; }
 }
 /* Browsers leave backgrounds and pale fills out on paper unless asked. */
 .chart svg { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
@@ -148,7 +154,7 @@
 .graphic { grid-column: span 3; min-width: 0; padding-top: var(--space-8); border-top: 1px solid var(--line); container-type: inline-size; }
 .graphic.size-small { grid-column: span 2; }
 .graphic.size-large { grid-column: 1 / -1; }
-.graphic .chart { max-width: none; padding-top: 0; }
+.graphic .chart { max-width: none; padding: 0; }
 .graphic .cm-block-body .block-field { padding: 0; }
 .graphic .table-wrap { max-height: 24rem; overflow: auto; }
 .graphics-grid:empty { display: none; }
@@ -160,7 +166,8 @@
 .graphic > .cm-block-bar .bar-filter { flex: none; }
 .graphic:is(:hover, :focus-within) > .cm-block-bar,
 body:has(dialog[open]) .graphic.current > .cm-block-bar { opacity: 1; pointer-events: auto; }
-.graphics-add { margin-top: var(--space-12); opacity: 0; }
+/* It takes the space between the sections instead of adding to it. */
+.graphics-add { margin: var(--space-4) 0 calc(-1 * var(--space-40)); opacity: 0; }
 .graphics:is(:hover, :focus-within) .graphics-add, .graphics-grid:empty + .graphics-add { opacity: 1; }
 
 /* Too narrow for the chips, or no mouse to hover with: one "…" reaches all. */

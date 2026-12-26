@@ -30,7 +30,7 @@ from homebase.server.helpers import (
 _TEXT_KEYS = {"text": "text", "markdown": "content"}
 
 CHART_FORMS = ("bar", "column", "donut", "number", "timeline", "lifecycle", "map")
-CHART_COLORS = ("blue", "orange", "aqua", "yellow", "pink", "green", "violet", "red")
+CHART_COLORS = ("blue", "green", "yellow", "violet", "pink", "orange", "aqua", "red")
 CHART_CHOICES = {
     "form": CHART_FORMS,
     "sort": ("value", "name", "from", "to"),

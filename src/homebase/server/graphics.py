@@ -35,12 +35,12 @@ DATES = (FieldType.DATE, FieldType.DATETIME)
 # The first eight are the series colours, in this order; see static/graphics.css.
 PALETTE = {
     "s1": "#257de0",
-    "s2": "#f47230",
-    "s3": "#00b894",
-    "s4": "#f2a600",
-    "s5": "#ee7fac",
-    "s6": "#008a17",
-    "s7": "#6a4ce2",
+    "s2": "#008a17",
+    "s3": "#f2a600",
+    "s4": "#7a68b8",
+    "s5": "#e87ab8",
+    "s6": "#f47230",
+    "s7": "#00b894",
     "s8": "#ec4647",
     "other": "#8a8a85",
     "na": "#c9c9c4",
@@ -147,9 +147,29 @@ def _order(fdef: FieldDef, key: object) -> int | None:
     return None
 
 
-def _slot(fdef: FieldDef, key: object, rank: int) -> str:
+def _slot(entity: EntityDef, fdef: FieldDef, key: object, period: str) -> str:
+    """The colour of a value: the same in every chart of the field.
+
+    By its place in the schema, else among all values the records have, so that
+    neither a filter nor a missing value repaints the others.
+    """
     order = _order(fdef, key)
-    return f"s{(rank if order is None else order) % 8 + 1}"
+    if order is None:
+        records = db.table(entity.name).all()
+        keys = {k[0] for r in records for k in _keys(fdef, r, period)}
+        ordered = sorted(keys, key=lambda k: (len(str(k)), str(k)))  # ids in order
+        order = ordered.index(key) if key in ordered else 0
+    return f"s{order % 8 + 1}"
+
+
+def _distinct(groups: list[dict]) -> None:
+    """With more than eight values two can meet in one chart: take a free colour."""
+    used: set[str] = set()
+    for group in groups:
+        free = (f"s{n}" for n in range(1, 9) if f"s{n}" not in used)
+        if group["slot"] in used:
+            group["slot"] = next(free, group["slot"])
+        used.add(group["slot"])
 
 
 # --- What a chart shows when the line does not say ---
@@ -349,9 +369,9 @@ def _bars(chart: _Chart, form: str, by: FieldDef, period: str) -> dict:
         named.append(_rest(chart, NOT_ANSWERED, unanswered) | {"slot": "na"})
 
     color = f"s{CHART_COLORS.index(item['color']) + 1}" if "color" in item else "accent"
-    for rank, group in enumerate(named):
+    for group in named:
         if form == "donut":
-            group.setdefault("slot", _slot(by, group["key"], rank))
+            group.setdefault("slot", _slot(chart.entity, by, group["key"], period))
         else:
             group.setdefault("slot", color)
         url = chart.list_url(by.name, group["link"])
@@ -360,6 +380,8 @@ def _bars(chart: _Chart, form: str, by: FieldDef, period: str) -> dict:
         if group["target"]:
             group["url"] = chart.href(*group["target"])
         group["text"] = fmt(group["value"])
+    if form == "donut":
+        _distinct([g for g in named if g["slot"].startswith("s")])
 
     notes = chart.missing_note()
     if by.type in (FieldType.TAGS, FieldType.LIST) or by.many:
@@ -427,9 +449,14 @@ def _split(chart: _Chart, form: str, groups: list[dict], data: dict) -> None:
     keys.sort(key=lambda k: (_order(by, k) or 0, str(k) if by.type in DATES else ""))
     named = keys[:MAX_SERIES]
     series = [
-        {"key": k, "label": found[k]["label"], "slot": _slot(by, k, i)}
-        for i, k in enumerate(named)
+        {
+            "key": k,
+            "label": found[k]["label"],
+            "slot": _slot(chart.entity, by, k, period or "month"),
+        }
+        for k in named
     ]
+    _distinct(series)
     series += [{"key": "other", "label": "Other", "slot": "other"}] * (
         len(keys) > len(named)
     )
@@ -617,7 +644,8 @@ def _ticks(low: date, high: date) -> list[tuple[date, str]]:
         return [(date(y, 1, 1), str(y)) for y in years]
     first = low.year * 12 + low.month
     last = high.year * 12 + high.month - 1
-    step = next(s for s in (1, 2, 3, 6) if (last - first) / s < 5)
+    # Few enough that "Dec 2026" and "Jan 2027" do not meet on a phone.
+    step = next(s for s in (2, 3, 6, 12) if (last - first) / s < 4)
     found = [date(m // 12, m % 12 + 1, 1) for m in range(first, last + 1)]
     return [(d, f"{d:%b %Y}") for d in found if (d.month - 1) % step == 0]
 
@@ -682,7 +710,7 @@ def _lifecycle(chart: _Chart, start_field, end_field, by: FieldDef | None) -> di
         if by:
             keys = _keys(by, record, "month")
             status = keys[0][1] if keys else NOT_ANSWERED
-            slot = _slot(by, keys[0][0], 0) if keys else "na"
+            slot = _slot(chart.entity, by, keys[0][0], "month") if keys else "na"
         row: dict = {
             "name": name,
             "url": chart.record_url(record),

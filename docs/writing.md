@@ -63,7 +63,7 @@ A chart is one more live line: it is drawn from the inventory whenever the page 
 | `sort:` | `value` or `name`; on a lifecycle chart `from` (the usual one), `to` or `name` |
 | `limit:` | How many groups or rows; the other groups become "Other" |
 | `title:` | Your own heading, in quotes |
-| `color:` | `blue`, `orange`, `aqua`, `yellow`, `pink`, `green`, `violet` or `red` |
+| `color:` | `blue`, `green`, `yellow`, `violet`, `pink`, `orange`, `aqua` or `red` |
 | `size:` | `small`, `medium` or `large` |
 
 Only the record type is required. Records without an answer are shown as "Not answered".

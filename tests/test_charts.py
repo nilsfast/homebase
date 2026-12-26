@@ -246,3 +246,27 @@ def test_start_page_api(base_url: str) -> None:
         reset = json.loads(_call(url, {"lines": None})[1])
     assert not reset["custom"]
     assert all(block["item"] for block in reset["blocks"])
+
+
+def test_print_names_have_details(base_url: str) -> None:
+    from homebase.core.config import db
+    from homebase.server.export import _references
+
+    host = db.table("host").create({"name": "det-host"})
+    record = {"name": "det-a", "category": "chart-det", "host": host}
+    service = db.table("service").create(record)
+    item = {"type": "chart", "entity": "service", "where": {"category": "chart-det"}}
+    records, _ = _references({"content": [item | {"form": "map", "by": "host"}]})
+    assert {("service", service), ("host", host)} <= records
+    assert not _references({"content": [item | {"by": "host"}]})[0]
+
+
+def test_value_keeps_its_colour(base_url: str) -> None:
+    from homebase.core.config import db
+
+    for name, status in [("hue-a", "active"), ("hue-r", "retired")]:
+        record = {"name": name, "category": f"chart-{name}", "status": status}
+        db.table("service").create(record)
+    # "planned" is absent, a filter leaves one value: the colour stays
+    one = "{{chart service by:status as:donut category=chart-hue-a}}"
+    assert 'class="c-s2' in _draw(one) and 'class="c-s1' not in _draw(one)

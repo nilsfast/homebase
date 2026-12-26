@@ -32,7 +32,7 @@ const FORMS = {
     bar: ["Bars", "bar-chart-horizontal"], column: ["Columns", "chart-column"], donut: ["Donut", "chart-pie"],
     number: ["Number", "hash"], timeline: ["Timeline", "calendar-clock"], lifecycle: ["Lifecycle", "chart-gantt"], map: ["Map", "network"],
 };
-const COLORS = ["blue", "orange", "aqua", "yellow", "pink", "green", "violet", "red"];
+const COLORS = ["blue", "green", "yellow", "violet", "pink", "orange", "aqua", "red"];
 const SIZES = ["small", "medium", "large"];
 const capital = (word) => word[0].toUpperCase() + word.slice(1);
 const isDate = (f) => f?.type === "date" || f?.type === "datetime";
