@@ -206,6 +206,35 @@ class Database:
     def table(self, entity_type: str) -> TableService:
         return TableService(self._db, entity_type, self.lock)
 
+    def deleted(self) -> list[dict]:
+        """What can still be restored, newest first: {table, id, at, record}."""
+        oldest = time.time() - TRASH_SECONDS
+        with self.lock:
+            rows = self._db.table(BUILTIN_TABLES["trash"]).all()
+        return sorted(
+            (dict(r) for r in rows if r["at"] >= oldest),
+            key=lambda r: r["at"],
+            reverse=True,
+        )
+
+    def purge(
+        self, key: tuple[str, int] | None = None, before: float = float("inf")
+    ) -> int:
+        """Delete for good: one (table, id), or everything deleted up to `before`.
+
+        The id stays used up (see TableService.create). Returns how many rows went.
+        """
+        with self.lock:
+            trash = self._db.table(BUILTIN_TABLES["trash"])
+            return len(
+                trash.remove(
+                    lambda r: (
+                        r["at"] <= before
+                        and (key is None or (r["table"], r["id"]) == key)
+                    )
+                )
+            )
+
     def counts(self, entity_names: Iterable[str]) -> dict[str, int]:
         with self.lock:
             return {name: len(self._db.table(name)) for name in entity_names}
