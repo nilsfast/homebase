@@ -30,6 +30,8 @@ These show what is in the inventory when the document is opened or printed, so t
 - `show:` chooses the columns, in this order.
 - `only:filled` leaves out records with nothing in those columns.
 
+A list page can write the line for you: choose its filters and columns, then **Copy as live table** and paste it into a document. (The button is missing while you search the list or show only what is not described yet, because a table cannot do that.)
+
 Entity types and fields are the names in your `schema.yaml`. If a line cannot work, the page says why.
 
 ## Boxes

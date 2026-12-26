@@ -73,6 +73,7 @@ The document page is the editor. The server sends a readable version of the page
 - **One text.** `doctext.py` turns the content items into one Markdown text. A `query` or `field` item is a line like `{{table service status=active show:name,host}}` or `{{value host/1 ip}}`. An item that cannot be written that way becomes `{{json {...}}}`, so opening and saving never loses anything. A command that cannot work stays in the text and shows its error.
 - **Saving.** 0.8 seconds after the last key, and when the focus or the page is left. A save sends only the changed parts and the `version` (a hash) it started from. If the document changed elsewhere the answer is 409 with the current document, and the person chooses. Until the server confirms, the text is also in the browser's `localStorage`.
 - **Live tables** come rendered from `GET /api/block`, which also writes the command line when a filter is changed by mouse.
+- **Lists** keep their state in the address: `<field>=<value>`, `q`, `offset`, `_sort=field` or `-field`, `_show=field,field` and `_undocumented=1`. Unknown fields in `_sort` and `_show` are ignored. Cells are `<hb-field>`; `static/list.js` has the filter bar and the arrow keys.
 - `static/codemirror.js` is a vendored bundle; `vendor/codemirror/` rebuilds it. `app.js` and `editor.js` are served as written.
 
 ### References

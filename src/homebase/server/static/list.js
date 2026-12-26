@@ -56,6 +56,8 @@ document.addEventListener("keydown", (e) => {
     const td = e.target.closest(".list-table td");
     if (!td) return;
     e.preventDefault();
+    // Enter was pressed and the cell is still opening: do not walk away under it.
+    if (td.querySelector("hb-field")?.editing) return;
     let row = td.parentElement;
     let at = td.cellIndex;
     if (step[0]) row = step[0] > 0 ? row.nextElementSibling : row.previousElementSibling;

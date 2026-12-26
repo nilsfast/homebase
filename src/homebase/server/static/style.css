@@ -541,25 +541,26 @@ td a:not(.link-chip, .btn):hover {
 
 .list-table td hb-field.editing {
     white-space: normal;
+    padding-inline: 0 !important;
 }
 
 .list-table td hb-field :is(input, textarea) {
     min-width: 0;
-    padding-block: 0;
+    padding: 0 var(--space-8);
 }
 
 .list-table td hb-field input {
     height: 20px;
 }
 
-.managed-cell .icon {
+.managed-cell > .icon {
     width: 13px;
     height: 13px;
     color: var(--text-dim);
 }
 
 @media (hover: hover) {
-    .managed-cell:not(:hover, :focus-within, :focus) .icon,
+    .managed-cell:not(:hover, :focus-within, :focus) > .icon,
     .list-table tr:not(:hover, :focus-within) .row-delete,
     .doc-row:not(:hover, :focus-within) .row-delete {
         opacity: 0;

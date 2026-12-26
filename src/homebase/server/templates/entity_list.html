@@ -16,7 +16,7 @@
 {# Typing swaps the results, the chips and the copy button, never the search input.
    after-request stores the typed text in the HTML, so Back restores it.
    The other buttons are in static/list.js. #}
-<form class="filter-bar" data-kind="{{ entity.name }}" method="get" action="{{ list_url }}" hx-get="{{ list_url }}" hx-target="#list-results" hx-select="#list-results" hx-select-oob="#filter-chips,#live-table" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-trigger="input[target.type == 'search'] delay:300ms, submit" hx-on::after-request="this.querySelectorAll('input').forEach(i => i.defaultValue = i.value)">
+<form class="filter-bar" data-kind="{{ entity.name }}" hx-disinherit="*" method="get" action="{{ list_url }}" hx-get="{{ list_url }}" hx-target="#list-results" hx-select="#list-results" hx-select-oob="#filter-chips,#live-table" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-trigger="input[target.type == 'search'] delay:300ms, submit" hx-on::after-request="this.querySelectorAll('input').forEach(i => i.defaultValue = i.value)">
     <div class="filter-search">
         <input type="search" name="q" aria-label="Search {{ entity.plural | lower }}" placeholder="Search {{ entity.plural | lower }}…" value="{{ list_q }}" />
     </div>

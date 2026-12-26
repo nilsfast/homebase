@@ -129,7 +129,10 @@ def _document_match(doc: dict, needle: str) -> str | None:
         if item.get("type") in ("text", "markdown"):
             texts.append(("Text", item.get("text") or item.get("content")))
     for label, text in texts:
-        flat = " ".join(str(text or "").split())
+        # Links read as their text, not as their address.
+        flat = " ".join(
+            re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", str(text or "")).split()
+        )
         if needle in flat.lower():
             return f"{label}: {_snippet(flat, needle)}"
     return None
