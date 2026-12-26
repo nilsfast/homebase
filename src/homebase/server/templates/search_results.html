@@ -1,17 +1,13 @@
 {% extends base_template %} {% block title %}Search — homebase{% endblock %}
 
-{% macro nav(url) -%}
-href="{{ url }}" hx-get="{{ url }}" hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true"
-{%- endmacro %}
+{% from "components.html" import nav, page_head, empty %}
 
 {% block content %}
-<div class="page-header">
-    <h1>{% if q %}Results for {{ q }}{% else %}Search{% endif %}</h1>
-</div>
+{{ page_head('Results for ' ~ q if q else 'Search') }}
 
 {% for entity, items, count in results %}
-<h2>
-    <i data-lucide="{{ entity.icon }}" style="width: 16px; height: 16px; vertical-align: middle; margin-right: 0.5em"></i>
+<h2 class="search-heading">
+    <i data-lucide="{{ entity.icon }}" class="icon"></i>
     {{ entity.plural }}
 </h2>
 <div class="search-results">
@@ -31,8 +27,8 @@ href="{{ url }}" hx-get="{{ url }}" hx-target="#main-content" hx-swap="innerHTML
 {% endfor %}
 
 {% if documents %}
-<h2>
-    <i data-lucide="book-open" style="width: 16px; height: 16px; vertical-align: middle; margin-right: 0.5em"></i>
+<h2 class="search-heading">
+    <i data-lucide="book-open" class="icon"></i>
     Documents
 </h2>
 <div class="search-results">
@@ -47,9 +43,6 @@ href="{{ url }}" hx-get="{{ url }}" hx-target="#main-content" hx-swap="innerHTML
 {% endif %}
 
 {% if not results and not documents %}
-<div class="empty">
-    <i data-lucide="search"></i>
-    <p>{% if q %}No results found.{% else %}Type a word in the search box to find records and documents.{% endif %}</p>
-</div>
+{{ empty("search", "Nothing found. Try a shorter word." if q else "Type a word in the search box to find records and documents.") }}
 {% endif %}
 {% endblock %}

@@ -1,34 +1,24 @@
 {% extends "entity_page.html" %}
 
-{% block page %}
+{% from "components.html" import nav, empty %}
 
-<div class="page-body" id="docs-frame">
+{% block page %}
+{% set new_doc = '/document/new?related=homebase://' ~ entity.name ~ '/' ~ item.id %}
+<div id="docs-frame">
     {% if docs %}
     <div class="doc-grid">
-
         {% for doc in docs %}
-
         <div class="doc-item">
-
-            <h3>
-                <a href="/document/{{ doc.id }}" hx-get="/document/{{ doc.id }}" hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true">
-                    {{ doc.title }}
-                </a>
-            </h3>
+            <h3><a {{ nav("/document/" ~ doc.id) }}>{{ doc.title }}</a></h3>
             {% if doc.description %}<p>{{ doc.description }}</p>{% endif %}
         </div>
-
         {% endfor %}
     </div>
+    <a class="btn after-list" {{ nav(new_doc) }}><i data-lucide="plus"></i> New document about this</a>
     {% else %}
-    <p style="color: var(--text-dim)">No documents about this yet.</p>
+    {% call empty("book-open", "No documents about this yet.") %}
+    <a class="btn" {{ nav(new_doc) }}><i data-lucide="plus"></i> New document about this</a>
+    {% endcall %}
     {% endif %}
-    <div>
-        {% set new_doc = '/document/new?related=homebase://' ~ entity.name ~ '/' ~ item.id %}
-        <a class="btn" href="{{ new_doc }}" hx-get="{{ new_doc }}" hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true">
-            <i data-lucide="plus"></i> New document about this
-        </a>
-    </div>
 </div>
-
 {% endblock page %}

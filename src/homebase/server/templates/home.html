@@ -1,8 +1,6 @@
 {% extends base_template %}
 
-{% macro link(href, text, class="") -%}
-<a class="{{ class }}" href="{{ href }}" hx-get="{{ href }}" hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true">{{ text }}</a>
-{%- endmacro %}
+{% from "components.html" import nav %}
 
 {% block content %}
 <div class="home">
@@ -22,7 +20,7 @@
             <strong>There is no family handbook yet</strong>
             <span>It tells your family what to do and whom to call when you cannot be asked.</span>
         </span>
-        <button type="button" class="btn btn-primary" onclick="createHandbook(this)">Create the family handbook</button>
+        <button type="button" class="btn btn-primary" onclick="createHandbook(this)">New family handbook</button>
     </div>
     <script>
         async function createHandbook(button) {
@@ -33,7 +31,7 @@
                 window.location.href = "/document/" + (await res.json()).id;
             } catch (_) {
                 button.disabled = false;
-                showToast("Could not create the handbook");
+                showToast("The handbook was not made. Try again.");
             }
         }
     </script>
@@ -47,11 +45,11 @@
             <li>
                 <i data-lucide="{{ entry.icon }}"></i>
                 <div>
-                    {% if entry.href %}{{ link(entry.href, entry.text) }}{% else %}{{ entry.text }}{% endif %}
+                    {% if entry.href %}<a {{ nav(entry.href) }}>{{ entry.text }}</a>{% else %}{{ entry.text }}{% endif %}
                     {% if entry.details %}
                     <div class="home-details">
                         {% for text, href in entry.details -%}
-                        {% if href %}{{ link(href, text) }}{% else %}<span>{{ text }}</span>{% endif %}{% if not loop.last %}, {% endif %}
+                        {% if href %}<a {{ nav(href) }}>{{ text }}</a>{% else %}<span>{{ text }}</span>{% endif %}{% if not loop.last %}, {% endif %}
                         {%- endfor %}
                         {% if entry.more %} and {{ entry.more }} more{% endif %}
                     </div>
@@ -83,8 +81,8 @@
         <h2>Inventory</h2>
         <div class="home-tiles">
             {% for ename, edef in sidebar_entities.items() %}
-            <a class="doc-item" href="/inventory/{{ ename }}" hx-get="/inventory/{{ ename }}" hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true">
-                <i data-lucide="{{ edef.icon }}" class="nav-item-icon bg-rb-{{ edef.color_id }}"></i>
+            <a class="doc-item" {{ nav("/inventory/" ~ ename) }}>
+                <i data-lucide="{{ edef.icon }}" class="nav-item-icon bg-rb-{{ edef.color_id }}" aria-hidden="true"></i>
                 <span>{{ edef.plural }}</span>
                 <strong>{{ counts.get(ename, 0) }}</strong>
             </a>
@@ -99,7 +97,7 @@
             {% for name, ename, id, when in recent %}
             <li>
                 <i data-lucide="{{ entities[ename].icon }}"></i>
-                <div>{{ link("/inventory/%s/%s" % (ename, id), name) }} <span class="home-details">{{ when }}</span></div>
+                <div><a {{ nav("/inventory/%s/%s" % (ename, id)) }}>{{ name }}</a> <span class="home-details">{{ when }}</span></div>
             </li>
             {% endfor %}
         </ul>

@@ -86,7 +86,7 @@ entities:
       ip: { type: string }
 ```
 
-Name the relation fields after the entity types they point to. The "Create new Link" button uses that name to fill in the form.
+Name the relation fields after the entity types they point to. The "Link" button uses that name to fill in the form.
 
 ## Fields
 

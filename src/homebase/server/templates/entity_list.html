@@ -1,24 +1,19 @@
 {% extends base_template %} {% block title %}{{ entity.plural }} — homebase{% endblock %}
 
-{% macro nav(url) -%}
-href="{{ url }}" hx-get="{{ url }}" hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true"
-{%- endmacro %}
+{% from "components.html" import nav, value, page_head, empty with context %}
 
 {% block content %}
 {% set list_url = "/inventory/" ~ entity.name %}
-<div class="page-header">
-    <h1>{{ entity.plural }}</h1>
-    <div style="display: flex; gap: 8px; align-items: center">
-        <a class="btn btn-primary" {{ nav(list_url ~ "/new") }}>
-            <i data-lucide="plus"></i> New
-        </a>
-    </div>
-</div>
+{% call page_head(entity.plural) %}
+<a class="btn btn-primary" {{ nav(list_url ~ "/new") }}>
+    <i data-lucide="plus"></i> New {{ entity.label | lower }}
+</a>
+{% endcall %}
 
 {# Only #list-results is swapped, so typing in the search box is never interrupted.
    after-request stores the shown state in the HTML, so Back restores the controls. #}
-<form class="page-filter" method="get" action="{{ list_url }}" hx-get="{{ list_url }}" hx-target="#list-results" hx-select="#list-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-trigger="change[target.tagName == 'SELECT'], input[target.type == 'search'] delay:300ms, submit" hx-on::after-request="this.querySelectorAll('option').forEach(o => o.defaultSelected = o.selected); this.querySelectorAll('input').forEach(i => i.defaultValue = i.value)">
-    <div class="search-bar">
+<form class="filter-bar" method="get" action="{{ list_url }}" hx-get="{{ list_url }}" hx-target="#list-results" hx-select="#list-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-trigger="change[target.tagName == 'SELECT'], input[target.type == 'search'] delay:300ms, submit" hx-on::after-request="this.querySelectorAll('option').forEach(o => o.defaultSelected = o.selected); this.querySelectorAll('input').forEach(i => i.defaultValue = i.value)">
+    <div class="filter-search">
         <input type="search" name="q" aria-label="Search {{ entity.plural | lower }}" placeholder="Search {{ entity.plural | lower }}…" value="{{ list_q }}" />
     </div>
 
@@ -55,13 +50,13 @@ href="{{ url }}" hx-get="{{ url }}" hx-target="#main-content" hx-swap="innerHTML
 <div id="list-results">
 {% if items %}
 <div class="table-wrap">
-    <table>
+    <table class="data-table">
         <thead>
             <tr>
                 {% for col in entity.list_columns %}
-                <th>{{ entity.fields[col].label if col in entity.fields else col }}</th>
+                <th scope="col">{{ entity.fields[col].label if col in entity.fields else col }}</th>
                 {% endfor %}
-                <th style="width: 50px"></th>
+                <th class="col-action"><span class="visually-hidden">Actions</span></th>
             </tr>
         </thead>
         <tbody>
@@ -69,34 +64,14 @@ href="{{ url }}" hx-get="{{ url }}" hx-target="#main-content" hx-swap="innerHTML
             {% set status = record_status(entity.name, item) %}
             <tr>
                 {% for col in entity.list_columns %}
-                {% set field = entity.fields.get(col) %}
-                {% set kind = field.type.value if field else '' %}
                 {% set val = item.get(col) %}
-                {% set empty = val is none or val == '' or val == [] %}
                 <td>
                     {% if col == entity.display_field or (loop.first and entity.display_field not in entity.list_columns) %}
-                    <a {{ nav(list_url ~ "/" ~ item.id) }}>{{ val if not empty else '#' ~ item.id }}</a>
+                    <a {{ nav(list_url ~ "/" ~ item.id) }}>{{ val if val is not none and val != '' else '#' ~ item.id }}</a>
                     {% if status.undocumented %}<span class="badge">undocumented</span>{% endif %}
                     {% if status.missing_since %}<span class="badge">missing since {{ day(status.missing_since) }}</span>{% endif %}
-                    {% elif kind == 'boolean' %}
-                    {{ '—' if val is none else ('Yes' if val else 'No') }}
-                    {% elif empty %}
-                    —
-                    {% elif kind == 'enum' %}
-                    <span class="badge">{{ val }}</span>
-                    {% elif kind == 'url' and val.startswith(('http://', 'https://')) %}
-                    <a href="{{ val }}" target="_blank" rel="noopener">{{ val | truncate(40) }}</a>
-                    {% elif kind == 'relation' %}
-                    {% for v in (val if val is sequence and val is not string else [val]) %}
-                    {% set display, target, id = resolve_relation(field.target, v) %}
-                    {% if target %}<a {{ nav("/inventory/" ~ target ~ "/" ~ id) }}>{{ display }}</a>{% else %}{{ display }}{% endif %}{% if not loop.last %}, {% endif %}
-                    {% endfor %}
-                    {% elif val is mapping %}
-                    {{ val | tojson }}
-                    {% elif val is sequence and val is not string %}
-                    {{ val | join(', ') }}
                     {% else %}
-                    {{ val }}
+                    {{ value(entity.fields.get(col), val) }}
                     {% endif %}
                 </td>
                 {% endfor %}
@@ -111,27 +86,22 @@ href="{{ url }}" hx-get="{{ url }}" hx-target="#main-content" hx-swap="innerHTML
     </table>
 </div>
 {% if prev_url or next_url %}
-<nav aria-label="Pages" style="margin-top: 12px; display: flex; gap: 12px; align-items: center">
+<nav class="pager" aria-label="Pages">
     {% if prev_url %}<a class="btn btn-sm" {{ nav(prev_url) }}>Previous</a>{% endif %}
     <span>{{ offset + 1 }}–{{ offset + items | length }} of {{ total }}</span>
     {% if next_url %}<a class="btn btn-sm" {{ nav(next_url) }}>Next</a>{% endif %}
 </nav>
 {% endif %}
 {% else %}
-<div class="empty">
-    <i data-lucide="inbox"></i>
-    {% if selected %}
-    <p>
-        No {{ entity.plural | lower }} match these filters.
-        <a {{ nav(list_url) }} style="color: var(--accent)">Show all</a>.
-    </p>
-    {% else %}
-    <p>
-        No {{ entity.plural | lower }} found.
-        <a {{ nav(list_url ~ "/new") }} style="color: var(--accent)">Create one</a>.
-    </p>
-    {% endif %}
-</div>
+{% if selected %}
+{% call empty("filter-x", "No " ~ entity.plural | lower ~ " match these filters.") %}
+<a class="btn" {{ nav(list_url) }}>Show all</a>
+{% endcall %}
+{% else %}
+{% call empty("inbox", "No " ~ entity.plural | lower ~ " yet.") %}
+<a class="btn" {{ nav(list_url ~ "/new") }}><i data-lucide="plus"></i> New {{ entity.label | lower }}</a>
+{% endcall %}
+{% endif %}
 {% endif %}
 </div>
 {% endblock %}

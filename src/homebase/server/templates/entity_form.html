@@ -1,5 +1,6 @@
 {% extends base_template %} {% block title %}{{ 'Edit' if edit_mode else 'New' }}
-{{ entity.label }} — homebase{% endblock %} {% block content %}
+{{ entity.label }} — homebase{% endblock %} {% from "components.html" import page_head, nav %}
+{% block content %}
 
 {% set managed = record_status(entity.name, item).managed if edit_mode else [] %}
 
@@ -58,7 +59,7 @@
     {% set targets = relation_options.get(fdef.target, []) %}
     {% set chosen = vals | map('string') | list %}
     {% if fdef.many %}
-    <select id="field-{{ fname }}" name="{{ fname }}" multiple style="min-height: 80px">
+    <select id="field-{{ fname }}" name="{{ fname }}" multiple>
         {% for opt in targets %}
         <option value="{{ opt.id }}" {% if opt.id|string in chosen %}selected{% endif %}>
             {{ opt.display }}
@@ -88,19 +89,12 @@
 {% endif %}
 {% endmacro %}
 
-<div class="page-header">
-    <h1>{{ 'Edit' if edit_mode else 'New' }} {{ entity.label }}</h1>
-    <a class="btn" href="/inventory/{{ entity.name }}{% if edit_mode %}/{{ item.id }}{% endif %}" hx-get="/inventory/{{ entity.name }}{% if edit_mode %}/{{ item.id }}{% endif %}" hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true">
-        <i data-lucide="arrow-left"></i> Cancel
-    </a>
-</div>
+{% set back = "/inventory/" ~ entity.name ~ ("/" ~ item.id if edit_mode else "") %}
+{% call page_head(('Edit ' if edit_mode else 'New ') ~ entity.label | lower, [(entity.plural, "/inventory/" ~ entity.name)]) %}
+<a class="btn btn-ghost" {{ nav(back) }}><i data-lucide="arrow-left"></i> Cancel</a>
+{% endcall %}
 
-<div id="form-errors" role="alert" style="
-        color: var(--red);
-        font-size: 12px;
-        margin-bottom: 12px;
-        display: none;
-    "></div>
+<div id="form-errors" class="form-error" role="alert" hidden></div>
 
 <div class="form-tag-bar">
     {% for fname, fdef in entity.fields.items() if fdef.display == 'chips' and fdef.type.value == 'boolean' %}
@@ -115,8 +109,8 @@
 {% if entity.sections %}
 {% for sname, section in entity.sections.items() %}
 {% if section.fields %}
-<div class="form-section">
-    <h3 class="form-section-label">{{ section.label }}</h3>
+<div class="section">
+    <h2 class="section-label">{{ section.label }}</h2>
     <div class="form-grid">
         {% for fname, fdef in section.fields.items() %}
         {{ field_input(fname, fdef, item, relation_options, managed) }}
@@ -133,10 +127,10 @@
 </div>
 {% endif %}
 
-<div style="margin-top: 20px; display: flex; gap: 8px">
+<div class="form-actions">
     <button class="btn btn-primary" onclick="submitForm()">
         <i data-lucide="check"></i>
-        {{ 'Save changes' if edit_mode else 'Create' }}
+        {{ 'Save changes' if edit_mode else 'New ' ~ entity.label | lower }}
     </button>
 </div>
 
@@ -229,25 +223,26 @@
                     `${fields[k]?.label || k}: ${v === 'required' ? 'please fill this in' : v}`);
                 showError(msgs.join('. '));
             } else {
-                showError(err.detail || 'Error saving');
+                showError(err.detail || 'Not saved. Try again.');
             }
             return;
         }
 
         const data = await resp.json();
         const targetId = data.id || docId;
-        persistToast(editMode ? 'Updated!' : 'Created!');
+        persistToast({{ entity.label | tojson }} + (editMode ? ' saved' : ' created'));
         window.location.href = `/inventory/${entityName}/${targetId}`;
 
     } catch (e) {
-        showError('Network error');
+        showError('Not saved: the server did not answer. Try again.');
     }
     }
 
     function showError(msg) {
         const el = document.getElementById('form-errors');
         el.textContent = msg;
-        el.style.display = 'block';
+        el.hidden = false;
+        el.scrollIntoView({ block: 'nearest' });
     }
 </script>
 {% endblock %}

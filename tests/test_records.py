@@ -89,7 +89,7 @@ def test_server_keys_and_managed_fields(base_url: str) -> None:
     assert stored["image"] == "a:1" and stored["category"] == "tools"
 
     page = _get(f"{base_url}/inventory/service/{service}")
-    for text in ("Undocumented", "Missing since", "Collected automatically by docker"):
+    for text in ("Undocumented", "Missing since", "Filled in automatically by docker"):
         assert text in page
     assert "Filled in automatically" in _get(
         f"{base_url}/inventory/service/{service}/edit"

@@ -1,20 +1,18 @@
 {% extends base_template %}
 {% block title %}Documents — homebase{% endblock %}
+{% from "components.html" import nav, page_head, notice, empty %}
 {% block content %}
-<div class="page-header">
-    <h1>Documents</h1>
-    <a class="btn btn-primary" href="/document/new" hx-get="/document/new" hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true">
-        <i data-lucide="plus"></i> New
-    </a>
-</div>
+{% call page_head("Documents") %}
+<a class="btn btn-primary" {{ nav("/document/new") }}><i data-lucide="plus"></i> New document</a>
+{% endcall %}
 
 {% if not has_handbook %}
-<div class="doc-item handbook-prompt">
-    <p>There is no family handbook yet: one page that tells your relatives what to do.</p>
-    <button type="button" class="btn" hx-post="/api/handbook" hx-swap="none" hx-on::after-request="if (event.detail.successful) window.location.href = '/document/' + JSON.parse(event.detail.xhr.responseText).id">
-        <i data-lucide="heart-handshake"></i> Create the family handbook
+{% call notice("tip", "There is no family handbook yet") %}
+<p>One page that tells your relatives what to do.</p>
+<button type="button" class="btn" hx-post="/api/handbook" hx-swap="none" hx-on::after-request="if (event.detail.successful) window.location.href = '/document/' + JSON.parse(event.detail.xhr.responseText).id">
+        <i data-lucide="heart-handshake"></i> New family handbook
     </button>
-</div>
+{% endcall %}
 {% endif %}
 
 {% if docs %}
@@ -22,7 +20,7 @@
     {% for doc in docs %}
     <div class="doc-item">
         <h3>
-            <a href="/document/{{ doc.id }}" hx-get="/document/{{ doc.id }}" hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true">
+            <a {{ nav("/document/" ~ doc.id) }}>
                 {{ doc.title }}
             </a>
         </h3>
@@ -32,9 +30,8 @@
     {% endfor %}
 </div>
 {% else %}
-<div class="empty">
-    <i data-lucide="book-open"></i>
-    <p>No documents yet. <a href="/document/new" hx-get="/document/new" hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true" style="color: var(--accent)">Create one</a>.</p>
-</div>
+{% call empty("book-open", "No documents yet. Write down how something works or what to do when it breaks.") %}
+<a class="btn" {{ nav("/document/new") }}><i data-lucide="plus"></i> New document</a>
+{% endcall %}
 {% endif %}
 {% endblock %}
