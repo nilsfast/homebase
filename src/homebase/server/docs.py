@@ -1,41 +1,63 @@
-from fastapi import APIRouter, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse
-from homebase.core.config import db, templates
+"""Documents: the pages, and the JSON API the editor saves through."""
+
+import hashlib
+import json
+
+from fastapi import APIRouter, Form, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+
+from homebase.core.config import db, schema, templates
+from homebase.server.blocks import render_block, render_blocks
+from homebase.server.doctext import parse_command, to_command, to_items, to_text
 from homebase.server.helpers import (
-    _all_entities_options,
     _base_context,
     _require_doc,
     _require_entity,
-    _resolve_link,
+    documents_about,
+    page_href,
 )
-
 
 router = APIRouter()
 
+UNTITLED = "Untitled"
 
-def _render_items(request: Request, doc: dict, new_item: bool = False) -> HTMLResponse:
-    return templates.TemplateResponse(
-        request,
-        "docs/content_steps.html",
-        {"doc": doc, "new_item": new_item, **_base_context(request=request)},
-    )
+# Sidebar count, in every page that extends base.html
+templates.env.globals["document_count"] = lambda: len(db.docs.all())
 
 
-# --- Entity Docs Page ---
+def _get_doc(id: int) -> dict:
+    doc = db.docs.get(id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return doc
+
+
+def _version(doc: dict) -> str:
+    """Changes whenever something the editor shows was changed elsewhere."""
+    shown = [
+        doc.get(k) for k in ("title", "description", "content", "related_entities")
+    ]
+    return hashlib.sha1(json.dumps(shown, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def _for_editor(doc: dict) -> dict:
+    return {
+        "id": doc["id"],
+        "title": doc.get("title") or UNTITLED,
+        "description": doc.get("description") or "",
+        "markdown": to_text(doc.get("content") or []),
+        "related": doc.get("related_entities") or [],
+        "version": _version(doc),
+    }
+
+
+# --- Pages ---
 
 
 @router.get("/inventory/{entity_type}/{doc_id}/docs", response_class=HTMLResponse)
 def html_entity_docs(request: Request, entity_type: str, doc_id: int):
     entity = _require_entity(entity_type)
     item = _require_doc(entity_type, doc_id)
-
-    docs = db.docs.all()
-
-    entity_relevant_docs = []
-    for doc in docs:
-        if f"homebase://{entity_type}/{doc_id}" in doc.get("related_entities", []):
-            entity_relevant_docs.append(doc)
-
     return templates.TemplateResponse(
         request,
         "entity_docs.html",
@@ -43,17 +65,14 @@ def html_entity_docs(request: Request, entity_type: str, doc_id: int):
             **_base_context(entity_type, request),
             "entity": entity,
             "item": item,
-            "docs": entity_relevant_docs,
+            "docs": documents_about(f"homebase://{entity_type}/{doc_id}"),
             "active_tab": "docs",
         },
     )
 
 
-# --- Document Pages ---
-
-
 @router.get("/document/", response_class=HTMLResponse)
-async def html_get_docs(request: Request):
+def html_get_docs(request: Request):
     docs = db.docs.all()
     return templates.TemplateResponse(
         request,
@@ -61,175 +80,145 @@ async def html_get_docs(request: Request):
         {
             **_base_context(request=request),
             "docs": docs,
+            "has_handbook": any(d.get("handbook") is True for d in docs),
         },
     )
 
 
-@router.get("/document/new")
-def new_doc_form(request: Request):
-
+@router.get("/document/new", response_class=HTMLResponse)
+def html_new_doc(request: Request, related: list[str] = Query([])):
+    """An empty page. The document is created when something is typed."""
+    doc = {"title": UNTITLED, "related_entities": related}
     return templates.TemplateResponse(
         request,
-        "docs/doc_form.html",
-        {
-            **_base_context(request=request),
-            "related_options": _all_entities_options(),
-            "doc": None,
-        },
+        "document.html",
+        {**_base_context(request=request), "doc": doc, "blocks": []},
     )
 
 
 @router.get("/document/{id}", response_class=HTMLResponse)
 def html_doc(request: Request, id: int):
-    doc = db.docs.get(id)
-    if not doc:
-        raise HTTPException(status_code=404, detail="Document not found")
-
+    doc = _get_doc(id)
     return templates.TemplateResponse(
         request,
-        "docs/doc_page.html",
-        {
-            "resolve_link": _resolve_link,
-            **_base_context(request=request),
-            "doc": doc,
-        },
+        "document.html",
+        {**_base_context(request=request), "doc": doc, "blocks": render_blocks(doc)},
     )
 
 
 @router.get("/document/{id}/edit")
-def edit_doc_form(request: Request, id: int):
-    doc = db.docs.get(id)
-    if not doc:
-        raise HTTPException(status_code=404, detail="Document not found")
-
-    related_options = _all_entities_options()
-    print(f"Related options for document edit form: {related_options}")
-
-    return templates.TemplateResponse(
-        request,
-        "docs/doc_form.html",
-        {
-            **_base_context(request=request),
-            "related_options": related_options,
-            "doc": doc,
-        },
-    )
+def old_edit_page(id: int):
+    return RedirectResponse(f"/document/{id}", 301)
 
 
-# --- Document API Endpoints ---
+# --- API ---
 
 
 @router.post("/api/document")
-async def api_create_doc(
-    title: str = Form(...),
-    description: str = Form(""),
-    related_entities: list[str] = Form([]),
-):
-    doc = {
-        "title": title,
-        "description": description,
-        "content": [],
-        "related_entities": related_entities,
-    }
-
-    created_id = db.docs.create(doc)
-    return {"id": created_id}
-
-
-@router.post("/api/document/{id}")
-async def api_edit_doc(
-    id: int,
+def api_create_doc(
     title: str = Form(""),
     description: str = Form(""),
-    related_entities: str = Form(""),
+    markdown: str = Form(""),
+    related_entities: list[str] = Form([]),
 ):
-    doc = db.docs.get(id)
-    if not doc:
-        raise HTTPException(status_code=404, detail="Document not found")
+    created_id = db.docs.create(
+        {
+            "title": title.strip() or UNTITLED,
+            "description": description,
+            "content": to_items(markdown),
+            "related_entities": related_entities,
+        }
+    )
+    return _for_editor(_get_doc(created_id))
 
-    doc["title"] = title
-    doc["description"] = description
-    if related_entities != "":
-        doc["related_entities"] = (
-            related_entities.split(",")
-            if isinstance(related_entities, str)
-            else related_entities
-        )
-    else:
-        doc["related_entities"] = []
-    db.docs.update(id, doc)
 
-    return {"success": True}
+@router.get("/api/document/{id}")
+def api_get_doc(id: int):
+    return _for_editor(_get_doc(id))
+
+
+@router.put("/api/document/{id}")
+def api_update_doc(id: int, body: dict):
+    """Saves the given parts; others stay. `version` is what the editor started from.
+
+    409 with the current document if it was changed elsewhere in the meantime.
+    """
+    changes: dict = {}
+    for key in ("title", "description", "markdown"):
+        if key in body and not isinstance(body[key], str):
+            raise HTTPException(422, f"{key} must be text")
+    if "title" in body:
+        changes["title"] = body["title"].strip() or UNTITLED
+    if "description" in body:
+        changes["description"] = body["description"].strip()
+    if "related" in body:
+        related = body["related"]
+        if not isinstance(related, list) or not all(
+            isinstance(r, str) and r.startswith("homebase://") for r in related
+        ):
+            raise HTTPException(422, "related must be a list of homebase:// links")
+        changes["related_entities"] = list(dict.fromkeys(related))
+    with db.lock:
+        doc = _get_doc(id)
+        if body.get("version") not in (None, _version(doc)):
+            return JSONResponse(_for_editor(doc), 409)
+        # An unchanged text keeps its items exactly as they are stored.
+        if body.get("markdown", (old := to_text(doc.get("content") or []))) != old:
+            changes["content"] = to_items(body["markdown"])
+        if changes:
+            db.docs.update(id, changes)
+        return {"id": id, "version": _version(_get_doc(id))}
 
 
 @router.delete("/api/document/{id}")
-async def api_delete_doc(id: int):
-    doc = db.docs.get(id)
-    if not doc:
-        raise HTTPException(status_code=404, detail="Document not found")
-
-    db.docs.delete(id)
+def api_delete_doc(id: int):
+    with db.lock:
+        _get_doc(id)
+        db.docs.delete(id)
     return {"success": True}
 
 
-# --- Document content items ---
+@router.get("/api/block")
+def api_block(line: str = "", item: str = ""):
+    """A live table or value for the editor, from its command line or its item."""
+    try:
+        if item:
+            line = to_command(json.loads(item))
+        parsed = parse_command(line)
+        if parsed is None:
+            raise ValueError("This is not a command.")
+    except (ValueError, AttributeError) as error:
+        raise HTTPException(422, str(error)) from error
+    return {"line": line, "item": parsed, "html": render_block(parsed)}
 
 
-@router.post("/document/{id}/items")
-async def html_document_add_item(request: Request, id: int):
-    doc = db.docs.get(id)
-    if not doc:
-        raise HTTPException(status_code=404, detail="Document not found")
-
-    doc["content"].append({"type": "text", "text": ""})
-    db.docs.update(id, doc)
-
-    return _render_items(request, doc, new_item=True)
-
-
-@router.patch("/document/{id}/items")
-async def html_document_reorder_items(
-    request: Request, id: int, order: list[int] = Form(...)
-):
-    doc = db.docs.get(id)
-    if not doc:
-        raise HTTPException(status_code=404, detail="Document not found")
-
-    doc["content"] = [doc["content"][i - 1] for i in order]
-    db.docs.update(id, doc)
-
-    return _render_items(request, doc)
-
-
-@router.patch("/document/{id}/items/{n}")
-async def html_document_update_item(
-    request: Request, id: int, n: int, content: str = Form(...)
-):
-    doc = db.docs.get(id)
-    if not doc:
-        raise HTTPException(status_code=404, detail="Document not found")
-    if n < 1 or n > len(doc["content"]):
-        raise HTTPException(status_code=404, detail="Item not found")
-
-    step = doc["content"][n - 1]
-    if step["type"] == "text":
-        step["text"] = content
-    else:
-        step["content"] = content
-    db.docs.update(id, doc)
-
-    return _render_items(request, doc)
-
-
-@router.delete("/document/{id}/items/{n}")
-async def html_document_delete_item(request: Request, id: int, n: int):
-    doc = db.docs.get(id)
-    if not doc:
-        raise HTTPException(status_code=404, detail="Document not found")
-    if n < 1 or n > len(doc["content"]):
-        raise HTTPException(status_code=404, detail="Item not found")
-
-    doc["content"].pop(n - 1)
-    db.docs.update(id, doc)
-
-    return _render_items(request, doc)
+@router.get("/api/links")
+def api_links():
+    """Everything a document can link to, for the pickers and the command palette."""
+    # ponytail: sends all names at once and the browser filters them. Fine for a
+    # few thousand records; search on the server beyond that.
+    links = [
+        {
+            "link": f"homebase://{name}/{record['id']}",
+            "name": str(record.get(edef.display_field) or f"#{record['id']}"),
+            "kind": edef.label,
+            "icon": edef.icon,
+            "color": edef.color_id,
+            "url": page_href(name, record["id"]),
+            "junction": bool(edef.junction),
+        }
+        for name, edef in schema.entities.items()
+        for record in db.table(name).all()
+    ]
+    return links + [
+        {
+            "link": f"homebase://document/{doc['id']}",
+            "name": doc.get("title") or UNTITLED,
+            "kind": "Document",
+            "icon": "book-open",
+            "color": 8,
+            "url": f"/document/{doc['id']}",
+            "junction": False,
+        }
+        for doc in db.docs.all()
+    ]
