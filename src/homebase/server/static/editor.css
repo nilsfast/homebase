@@ -89,7 +89,7 @@ kbd { font: 500 var(--size-12)/1 var(--font); padding: 3px 6px; border: 1px soli
 .cm-block-body, .cm-table { font-size: var(--size-13); line-height: 1.5; }
 .cm-block-body .block-field { padding: 2px 8px; font-size: var(--size-15); }
 .cm-block-body .table-wrap { max-height: 60vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-6); }
-.cm-block-body table { border: 0; }
+.cm-block-body table { border: 0; overflow: visible; } /* hidden would stop the headings from sticking */
 .cm-block-body th { position: sticky; top: 0; z-index: 1; }
 .cm-block-error { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-6); background: color-mix(in srgb, var(--bad) 7%, var(--bg)); color: var(--bad); font-size: var(--size-13); }
 .cm-block-error > div { flex: 1; }
@@ -107,6 +107,8 @@ kbd { font: 500 var(--size-12)/1 var(--font); padding: 3px 6px; border: 1px soli
 /* Above a touch keyboard, only while this editor is being written in. */
 .cm-touch-keys { display: none; position: fixed; right: var(--space-8); bottom: calc(var(--keyboard, 0px) + var(--space-8)); gap: var(--space-4); padding: 2px; border: 1px solid var(--line); border-radius: var(--radius-6); background: var(--bg); box-shadow: 0 3px 12px color-mix(in srgb, var(--shade) 15%, transparent); z-index: 100; }
 @media (pointer: coarse) { .cm-focused .cm-touch-keys { display: flex; } }
+/* On a phone they replace the handle, which lay over the text. */
+@media (pointer: coarse) and (max-width: 768px) { .doc .cm-handle { display: none; } }
 .cm-handle { position: absolute; left: -54px; display: flex; padding-right: 6px; z-index: 3; }
 .cm-handle[hidden], .cm-drop[hidden] { display: none; }
 .cm-handle .icon-button { min-width: 24px; }

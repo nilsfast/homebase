@@ -1233,6 +1233,10 @@ textarea {
 }
 
 @media (max-width: 1000px) {
+    .search-field kbd {
+        display: none;
+    }
+
     .main {
         padding-inline: var(--space-16);
     }

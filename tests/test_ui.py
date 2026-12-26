@@ -92,3 +92,23 @@ def test_contrast_in_both_modes() -> None:
             if _contrast(c[fg], c[bg]) < minimum
         ]
         assert low == []
+
+
+def _mix(a: str, b: str, share: float) -> str:
+    """color-mix(in srgb, a share, b)."""
+    pairs = [(int(a[i : i + 2], 16), int(b[i : i + 2], 16)) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x * share + y * (1 - share)):02x}" for x, y in pairs)
+
+
+def test_side_bar_icons_are_visible_in_both_modes() -> None:
+    """The symbols without a box, on the side bar and on its active row."""
+    for mode in (0, 1):
+        c = _palette(mode)
+        bar = _mix(c["text"], c["bg"], 0.03)
+        active = _mix(c["text"], bar, 0.08)
+        for n in range(1, 13):
+            ink = c[f"rainbow-{n}"]
+            if mode:  # lightened on a dark page, see .icon.nav-icon
+                ink = _mix(ink, c["text"], 0.7)
+            for background in (bar, active, c["bg"]):
+                assert _contrast(ink, background) >= 3, (mode, n, background)
