@@ -6,7 +6,6 @@ homebase should answer two questions: "how did I set this up?" for the owner, an
 
 Reproduced on 2026-12-26 against a temporary database.
 
-- **A relation accepts anything.** `homebase service create x --host abc` or an id that does not exist is stored. It shows as plain text or "(deleted)".
 - **The PyPI package does not contain the app.** `homebase-server` 0.1.0 only prints "Hello from homebase!". The next release needs a higher version number than 0.1.0, or pip keeps installing the placeholder.
 
 ## Open
@@ -31,5 +30,5 @@ Reproduced on 2026-12-26 against a temporary database.
 
 - **Storing passwords.** Password managers do it better and have emergency access. homebase should say where to look.
 - **Monitoring.** Link to Uptime Kuma or similar.
-- **Moving to SQL now.** TinyDB is enough for a few hundred records. It reads the whole file for every lookup: a handbook with 300 services and 50 sections takes about 4 seconds to open. Reconsider when history or several simultaneous editors arrive.
+- **Moving to SQL now.** TinyDB is enough for a few hundred records. It still writes the whole file for every change. Reconsider when history or several simultaneous editors arrive.
 - **The `modules/grc` placeholder.** It is empty; delete it unless there is a concrete plan.

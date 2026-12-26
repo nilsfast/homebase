@@ -38,6 +38,8 @@ The CLI downloads `/api/schema` and builds its entity commands and flags from it
 
 [TinyDB](https://tinydb.readthedocs.io) stores one table per entity type, plus `_documents` (`db.docs`), `_syncs` (`db.syncs`: the last report per source and host), `_meta` (`db.meta`: the last export and the start page's graphics) and `_trash` (`db.trash`: deleted rows). Ids are integers, unique within a table.
 
+The file is parsed again only when it has changed. Values inside a record are shared between reads: replace a list, never edit it in place.
+
 Every write rewrites the file: to a temporary file, `fsync`, then `os.replace`. A crash leaves the old or the new data. One lock serialises all operations, and code holds `db.lock` around a read followed by a dependent write. The lock covers one process, so the server is the only writer.
 
 An update merges into the stored record. A key set to `None` removes it.
@@ -82,7 +84,7 @@ The document page is the editor. The server sends a readable version of the page
 
 ### References
 
-A relation with a fixed target stores the id (`1`). A `"*"` relation, `related_entities` and Markdown links store `homebase://host/1`; Markdown can also link `homebase://document/1`. Reverse links are found by scanning the other table. Deleting a record leaves references in place; they show as "(deleted)".
+A relation with a fixed target stores the id (`1`). A `"*"` relation, `related_entities` and Markdown links store `homebase://host/1`; Markdown can also link `homebase://document/1`. Reverse links are found by scanning the other table. A new reference in a relation field must point to an existing record. Deleting a record leaves references in place; they show as "(deleted)".
 
 ## Content blocks
 

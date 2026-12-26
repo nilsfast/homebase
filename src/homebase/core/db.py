@@ -41,13 +41,31 @@ class AtomicJSONStorage(Storage):
         for tmp in self._path.parent.glob(f".{glob.escape(self._path.name)}.*.tmp"):
             with suppress(OSError):
                 tmp.unlink()
+        self._parsed: dict[str, dict[str, Any]] | None = None
+        self._stamp: tuple[int, int, int] | None = None
 
     def read(self) -> dict[str, dict[str, Any]] | None:
+        """The content of the file, parsed only when the file has changed.
+
+        TinyDB calls this for every lookup and changes the rows it gets before it
+        writes them, so it gets copies: a failed write must not change what later
+        reads see. Values inside a row are shared; replace them, never edit them.
+        """
         try:
-            text = self._path.read_text(encoding="utf-8")
+            stat = self._path.stat()
+            stamp = (stat.st_ino, stat.st_mtime_ns, stat.st_size)
+            if stamp != self._stamp:
+                text = self._path.read_text(encoding="utf-8")
+                self._parsed = json.loads(text) if text else None
+                self._stamp = stamp
         except FileNotFoundError:
             return None
-        return json.loads(text) if text else None
+        if self._parsed is None:
+            return None
+        return {
+            table: {row_id: dict(row) for row_id, row in rows.items()}
+            for table, rows in self._parsed.items()
+        }
 
     def write(self, data: dict[str, dict[str, Any]]) -> None:
         try:

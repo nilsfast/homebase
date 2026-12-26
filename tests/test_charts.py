@@ -217,7 +217,11 @@ def _call(url: str, body: dict | None = None) -> tuple[int, str]:
 
 
 def test_start_page_api(base_url: str) -> None:
+    from homebase.core.config import db
+
     url = f"{base_url}/api/graphics"
+    # Without any record the start page is the welcome page, which has no charts.
+    db.table("host").create({"name": "chart-start"})
 
     def shown(text: str) -> list[str]:
         return [block["line"] for block in json.loads(text)["blocks"]]

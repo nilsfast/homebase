@@ -92,6 +92,23 @@ def _client_data(body: dict) -> dict:
     return {k: v for k, v in body.items() if k != "id" and not k.startswith("_")}
 
 
+def _check_links(entity: EntityDef, data: dict, stored: dict) -> None:
+    """Refuse a new link to a record that does not exist.
+
+    Links that were there before may stay: their record can have been deleted.
+    """
+    errors = {}
+    for f in entity.relation_fields:
+        known = {str(v) for v in _refs(stored.get(f.name))}
+        for ref in _refs(data.get(f.name)):
+            if str(ref) in known:
+                continue
+            if _resolve_relation(f.target or "*", ref)[1] is None:
+                errors[f.name] = f"there is no record “{ref}”"
+    if errors:
+        raise HTTPException(422, detail=errors)
+
+
 PAGE_SIZE = 50
 
 
@@ -228,14 +245,16 @@ def api_get_entity(entity_type: str, doc_id: int):
 
 @router.post("/api/inventory/{entity_type}", status_code=201)
 def api_create_entity(entity_type: str, body: dict):
-    _require_entity(entity_type)
+    entity = _require_entity(entity_type)
     try:
         cleaned = schema.validate(entity_type, _client_data(body))
     except ValidationError as e:
         raise HTTPException(422, detail=e.errors)
 
     cleaned["_created"] = cleaned["_updated"] = time.time()
-    doc_id = db.table(entity_type).create(cleaned)
+    with db.lock:
+        _check_links(entity, cleaned, {})
+        doc_id = db.table(entity_type).create(cleaned)
     return {"id": doc_id}
 
 
@@ -264,6 +283,7 @@ def api_update_entity(entity_type: str, doc_id: int, body: dict):
             cleaned = schema.validate(entity_type, data, partial=True)
         except ValidationError as e:
             raise HTTPException(422, detail=e.errors)
+        _check_links(entity, cleaned, stored)
 
         cleaned["_updated"] = time.time()
         db.table(entity_type).update(doc_id, cleaned)

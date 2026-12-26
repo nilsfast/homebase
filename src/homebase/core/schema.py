@@ -463,7 +463,6 @@ class EntityDef:
         "label",
         "plural",
         "list_columns",
-        "sort_default",
         "display_field",
         "junction",
         "color_id",
@@ -489,7 +488,6 @@ class EntityDef:
             raise SchemaError(f"Entity '{name}' has no fields defined")
 
         self.display_field = raw.get("display_field", next(iter(self.fields)))
-        self.sort_default = raw.get("sort_default", self.display_field)
         self.list_columns = raw.get("list_columns") or []
         for fname in [self.display_field, *self.list_columns]:
             if fname not in self.fields:
@@ -568,10 +566,6 @@ class EntityDef:
         }
 
     @property
-    def required_fields(self) -> list[FieldDef]:
-        return [f for f in self.fields.values() if f.required]
-
-    @property
     def relation_fields(self) -> list[FieldDef]:
         return [f for f in self.fields.values() if f.is_relation]
 
@@ -598,7 +592,6 @@ class EntityDef:
             "label": self.label,
             "plural": self.plural,
             "display_field": self.display_field,
-            "sort_default": self.sort_default,
             "list_columns": self.list_columns,
             "fields": {fname: fdef.to_dict() for fname, fdef in self.fields.items()},
             "junction": self.junction,
@@ -720,10 +713,6 @@ class Schema:
             raise SchemaError(f"cannot read {path}: {e.strerror}") from e
         except (ValueError, yaml.YAMLError) as e:
             raise SchemaError(f"{path} is broken: {' '.join(str(e).split())}") from e
-        return cls(data)
-
-    @classmethod
-    def from_dict(cls, data: dict) -> "Schema":
         return cls(data)
 
     # ── Validation ────────────────────────────

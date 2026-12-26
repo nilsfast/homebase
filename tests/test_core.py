@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -112,3 +113,31 @@ def test_deleted_ids_stay_deleted_and_failed_writes_change_nothing(
     with pytest.raises(storage.StorageError):
         table.create({"n": "d"})
     assert path.read_bytes() == before and list(tmp_path.iterdir()) == [path]
+
+
+def test_file_is_parsed_once_until_it_changes(tmp_path, monkeypatch) -> None:
+    from homebase.core import db as storage
+
+    path = tmp_path / "db.json"
+    db = Database(path)
+    doc_id = db.docs.create({"title": "a"})
+    parsed = []
+    loads = json.loads
+
+    def counted(text: str):
+        parsed.append(text)
+        return loads(text)
+
+    monkeypatch.setattr(storage.json, "loads", counted)
+    for _ in range(5):
+        assert db.docs.get(doc_id) == {"id": doc_id, "title": "a"}
+    assert len(parsed) <= 1
+
+    # A failed write must not be visible to later reads.
+    with pytest.raises(TypeError):
+        db.docs.update(doc_id, {"title": object()})
+    assert db.docs.get(doc_id) == {"id": doc_id, "title": "a"}
+
+    # A backup copied over the file is noticed.
+    path.write_text('{"_documents": {"1": {"title": "restored"}}}')
+    assert db.docs.all() == [{"id": 1, "title": "restored"}]

@@ -135,3 +135,19 @@ def test_record_page_offers_empty_fields_instead_of_dashes(base_url: str) -> Non
 
     with urlopen(f"{url}/docs") as response:
         assert response.url == url
+
+
+def test_a_new_link_needs_an_existing_record(base_url: str) -> None:
+    api = f"{base_url}/api/inventory"
+    for link in ({"host": "abc"}, {"host": 999999}, {"depends_on": ["abc"]}):
+        errors = _errors("POST", f"{api}/service", {"name": "link-bad"} | link)
+        assert errors.keys() == link.keys()
+
+    host = _make(base_url, "host", name="link-host")
+    ref = f"homebase://host/{host}"
+    made = _make(base_url, "service", name="link-ok", host=host, depends_on=[ref])
+    assert "host" in _errors("PUT", f"{api}/service/{made}", {"host": 999999})
+    # A link whose record was deleted later does not block saving the rest.
+    _send("DELETE", f"{api}/host/{host}", {})
+    kept = {"host": host, "depends_on": [ref], "port": 1}
+    assert _send("PUT", f"{api}/service/{made}", kept) == {"id": made}
