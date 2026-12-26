@@ -17,6 +17,9 @@ collector ── JSON ───────┘                     └─ Databa
 | `server/static/app.js` | Command palette, pickers, editing a record in place, new record and delete with Undo |
 | `server/static/editor.js` | The document editor, on CodeMirror 6 |
 | `server/blocks.py` | Renders document content, live tables and record fields |
+| `server/graphics.py` | Draws `{{chart}}` items as SVG and HTML; the start page's graphics |
+| `server/static/blockbar.js` | The settings bar of live tables, values and charts, shared by editor and start page |
+| `server/static/graphics.js` | `<hb-graphics>`: changing the start page's graphics |
 | `server/handbook.py`, `server/export.py` | Reader view; print page and PDF |
 | `server/home.py` | Start page and its "needs attention" list |
 | `server/sync.py` | Merges what a collector reports |
@@ -32,7 +35,7 @@ The CLI downloads `/api/schema` and builds its entity commands and flags from it
 
 ## Storage
 
-[TinyDB](https://tinydb.readthedocs.io) stores one table per entity type, plus `_documents` (`db.docs`), `_syncs` (`db.syncs`: the last report per source and host), `_meta` (`db.meta`: the last export) and `_trash` (`db.trash`: deleted rows). Ids are integers, unique within a table.
+[TinyDB](https://tinydb.readthedocs.io) stores one table per entity type, plus `_documents` (`db.docs`), `_syncs` (`db.syncs`: the last report per source and host), `_meta` (`db.meta`: the last export and the start page's graphics) and `_trash` (`db.trash`: deleted rows). Ids are integers, unique within a table.
 
 Every write rewrites the file: to a temporary file, `fsync`, then `os.replace`. A crash leaves the old or the new data. One lock serialises all operations, and code holds `db.lock` around a read followed by a dependent write. The lock covers one process, so the server is the only writer.
 
@@ -70,7 +73,7 @@ A document:
 
 The document page is the editor. The server sends a readable version of the page, and `<hb-document>` replaces it with CodeMirror. Marks such as `**` are hidden unless the cursor is next to them, so the text on screen looks like the result.
 
-- **One text.** `doctext.py` turns the content items into one Markdown text. A `query` or `field` item is a line like `{{table service status=active show:name,host}}` or `{{value host/1 ip}}`. An item that cannot be written that way becomes `{{json {...}}}`, so opening and saving never loses anything. A command that cannot work stays in the text and shows its error.
+- **One text.** `doctext.py` turns the content items into one Markdown text. A `query`, `field` or `chart` item is a line like `{{table service status=active show:name,host}}`, `{{value host/1 ip}}` or `{{chart service by:status}}`. An item that cannot be written that way becomes `{{json {...}}}`, so opening and saving never loses anything. A command that cannot work stays in the text and shows its error.
 - **Saving.** 0.8 seconds after the last key, and when the focus or the page is left. A save sends only the changed parts and the `version` (a hash) it started from. If the document changed elsewhere the answer is 409 with the current document, and the person chooses. Until the server confirms, the text is also in the browser's `localStorage`.
 - **Live tables** come rendered from `GET /api/block`, which also writes the command line when a filter is changed by mouse.
 - **Lists** keep their state in the address: `<field>=<value>`, `q`, `offset`, `_sort=field` or `-field`, `_show=field,field` and `_undocumented=1`. Unknown fields in `_sort` and `_show` are ignored. Cells are `<hb-field>`; `static/list.js` has the filter bar and the arrow keys.
@@ -87,6 +90,10 @@ A `query` item is a saved filter, not a copy of data: it is run each time the do
 `filter_records()` is the only filter implementation, used by list pages, the API, the CLI and live tables.
 
 User text is escaped. `core/markdown.py` renders Markdown, including to-dos (`- [ ]`) and boxes (`> [!warning]`), with raw HTML off and `javascript:`, `file:` and `data:` links refused.
+
+### Charts
+
+A `chart` item is drawn on the server with no JavaScript, so it is the same in the editor, the handbook and the PDF. `validate_block()` checks each option; whether the options fit together is checked when drawing, and a misfit shows as a notice inside the chart so that its settings stay usable. SVG carries plain colour attributes because WeasyPrint does not apply all of `static/graphics.css`, and every figure is also written as text. The start page's list is a list of command lines in `_meta`; without one, `default_lines()` suggests some. The last save wins.
 
 ## Handbook, print and PDF
 
@@ -142,6 +149,7 @@ FastAPI serves interactive API documentation at `/docs`. That page loads its scr
 | `DELETE /api/document/{id}` | Delete a document |
 | `POST /api/document/{id}/restore` | Undo a deletion; 404 if there is nothing to restore |
 | `GET /api/block?line=` or `?item=` | A command as `line`, `item` and `html`; 422 with a readable reason |
+| `GET`, `PUT /api/graphics` | The start page's graphics; `{"lines": [...]}` saves them, `{"lines": null}` returns to the suggestions |
 | `GET /api/links` | Names of all records and documents, for pickers |
 | `GET /api/search?q=` | The same entries, only those containing the text, with `match` saying where |
 | `POST /api/handbook` | Create the handbook from the template, or return its id |

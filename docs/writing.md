@@ -6,7 +6,7 @@ A document page is always editable. Click and type; it saves by itself. The text
 
 | Key | What it does |
 | --- | --- |
-| `/` | Insert something: heading, to-do, box, table, code, live table |
+| `/` | Insert something: heading, to-do, box, table, code, live table, chart |
 | `[[` or `@` | Link to a record or document by name, or create a record |
 | `Ctrl+K` | Jump anywhere. With text selected: turn it into a link |
 | `Ctrl+/` | Menu for the current block: turn into, move, duplicate, delete |
@@ -33,6 +33,46 @@ These show what is in the inventory when the document is opened or printed, so t
 A list page can write the line for you: choose its filters and columns, then **Copy as live table** and paste it into a document. (The button is missing while you search the list or show only what is not described yet, because a table cannot do that.)
 
 Entity types and fields are the names in your `schema.yaml`. If a line cannot work, the page says why.
+
+## Charts
+
+A chart is one more live line: it is drawn from the inventory whenever the page is opened or printed. Insert it with `/` ("Chart of …" or "Lifecycle chart") and change it with the buttons above it, or type it:
+
+```
+{{chart service}}
+{{chart service by:status as:donut}}
+{{chart service by:host status=active sort:name limit:8 title:"Services per host"}}
+{{chart service as:lifecycle}}
+```
+
+| `as:` | Shows |
+| --- | --- |
+| `bar`, `column` | One bar per group. `bar` is the usual one |
+| `donut` | Shares of a whole |
+| `number` | One large figure |
+| `timeline` | Each record on a date, such as a renewal; today is marked |
+| `lifecycle` | One bar per record from a start date to an end date |
+| `map` | What is linked to what, such as the services on each host |
+
+| Word | Meaning |
+| --- | --- |
+| `field=value` | Only these records, as in a live table |
+| `by:` | The field to group by. Dates group by month, or `by:launch_date/year` |
+| `sum:`, `avg:` | Add up or average a number field instead of counting records |
+| `split:` | Divide each bar by a second field |
+| `sort:` | `value` or `name`; on a lifecycle chart `from` (the usual one), `to` or `name` |
+| `limit:` | How many groups or rows; the other groups become "Other" |
+| `title:` | Your own heading, in quotes |
+| `color:` | `blue`, `orange`, `aqua`, `yellow`, `pink`, `green`, `violet` or `red` |
+| `size:` | `small`, `medium` or `large` |
+
+Only the record type is required. Records without an answer are shown as "Not answered".
+
+A **lifecycle chart** takes its dates from `from:` and `to:` (any two date fields) and its colour from `by:` (a choice such as a status). Without them it uses the launch date, retirement date and status of the schema's `lifecycle_status` section, or else the first and last date field. A dashed bar means nobody wrote down the start or the end. It also says when something has ended, ends soon, or ends before it starts.
+
+### On the start page
+
+The start page has the same charts, tables and values. It begins with a few suggestions made from your schema and records. Point at one, or tab into it, to change it with the same buttons; the "…" button moves it, deletes it (with Undo) or lets you edit its line. On a touch screen that button holds everything. "Add graphic" adds one and can go back to the suggestions. The list is stored on the server, so everyone sees the same page.
 
 ## Boxes
 
