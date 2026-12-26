@@ -123,6 +123,8 @@ export async function newRecord(kind, prefill = {}, done) {
             await loadLinks();
             const link = links.get(`homebase://${kind}/${e.detail.id}`);
             if (done) return done(link);
+            // A junction is only a connection: stay where it was made.
+            if (link.junction) { await refreshPage(); return toast("Linked"); }
             navigate(link.url);
             toast(`${link.kind} saved`);
         } catch (error) { toast(error.message); }
@@ -141,7 +143,7 @@ export async function newRecord(kind, prefill = {}, done) {
 }
 
 /** DELETE, then a message with Undo. `after` shows what comes next; without it the page refreshes. */
-export async function deleteWithUndo(apiUrl, name, after) {
+export async function deleteWithUndo(apiUrl, name, after, verb = "deleted") {
     const page = apiUrl.replace(/^\/api/, "");
     const kind = apiUrl.match(/^\/api\/inventory\/([^/]+)/)?.[1];
     const onItsPage = location.pathname.replace(/\/$/, "") === page;
@@ -152,7 +154,7 @@ export async function deleteWithUndo(apiUrl, name, after) {
     if (after) await after();
     else if (onItsPage) navigate(page.replace(/\/\d+$/, "") + (kind ? "" : "/"));
     else await refreshPage();
-    toast(`${name} deleted`, async () => {
+    toast(`${name} ${verb}`, async () => {
         try {
             await api(`${apiUrl}/restore`, { method: "POST" });
         } catch (error) { return toast(`Not restored: ${error.message}`); }
@@ -401,11 +403,27 @@ export async function openPalette(query = "") {
     } catch (error) { toast(error.message); } finally { opening = false; }
 }
 
+/* ── The … menu of a record page ── */
+
+function recordMenu({ kind, id, name, label, warning, next }) {
+    const link = `homebase://${kind}/${id}`;
+    pick({
+        placeholder: `${label}…`,
+        items: [
+            { name: "New document about this", icon: "file-plus", run: () => navigate(`/document/new?related=${encodeURIComponent(link)}`) },
+            { name: "Copy link for documents", icon: "link", run: async () => (await import("./editor.js")).copy(`<${link}>`) },
+            { name: `Delete ${label.toLowerCase()}`, hint: warning, icon: "trash-2", danger: true,
+                run: () => deleteWithUndo(`/api/inventory/${kind}/${id}`, name, () => navigate(next)) },
+        ],
+    });
+}
+
 /* ── Buttons in templates: data-action="…" ── */
 
 export const actions = {
     new: (el) => newRecord(el.dataset.kind, JSON.parse(el.dataset.prefill || "{}")),
-    delete: (el) => deleteWithUndo(el.dataset.url, el.dataset.name, el.dataset.next && (() => navigate(el.dataset.next))),
+    delete: (el) => deleteWithUndo(el.dataset.url, el.dataset.name, el.dataset.next && (() => navigate(el.dataset.next)), el.dataset.verb),
+    "record-menu": (el) => recordMenu(el.dataset),
     palette: (el) => openPalette(el.dataset.query ?? el.value ?? ""),
 };
 // Capturing, so htmx does not also follow a link that has an action.
@@ -659,6 +677,7 @@ export async function refreshPage() {
         if (fresh || region != null) swap(part, fresh);
     }
     lucide.createIcons();
+    document.title = page.querySelector("title")?.textContent.trim() || document.title; // a renamed record
     if (key && document.activeElement === document.body) main.querySelector(key)?.focus({ preventScroll: true });
 }
 

@@ -286,41 +286,6 @@ body {
     margin-bottom: var(--space-16);
 }
 
-/* Page Tab Nav */
-
-.tab-nav {
-    display: flex;
-    gap: 8px;
-    border-bottom: 1px solid var(--line);
-    position: relative;
-    margin-bottom: 24px;
-}
-
-.tab-btn {
-    min-height: 24px;
-    padding: 12px;
-    border: none;
-    background: none;
-    font: inherit;
-    color: var(--text-dim);
-    border-bottom: 2px solid transparent;
-    cursor: pointer;
-    transition: all 0.15s;
-    position: relative;
-    bottom: -1px;
-    text-decoration: none;
-}
-
-.tab-btn:hover {
-    color: var(--text);
-    border-color: var(--accent);
-}
-
-.tab-btn.active {
-    color: var(--text);
-    border-color: var(--accent);
-}
-
 .doc-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(100px, 0.5fr));
@@ -625,45 +590,6 @@ textarea {
     white-space: nowrap;
 }
 
-/* ── Toggle chips on the record form ──── */
-.chip {
-    display: inline-flex;
-    align-items: center;
-    padding: 4px 12px;
-    border-radius: var(--radius-12);
-    border: 1px solid var(--line);
-    background: var(--bg);
-    color: var(--text-dim);
-    font: inherit;
-    font-size: var(--size-12);
-    cursor: pointer;
-    transition: all 0.15s;
-    user-select: none;
-}
-
-.chip:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-}
-
-.chip.selected {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--on-accent);
-    font-weight: 500;
-}
-
-/* ── Tag bar in entity form ───── */
-.form-tag-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 20px;
-    align-items: center;
-    margin-bottom: 24px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--line);
-}
-
 /* ── Sections of a record and its form ── */
 .section {
     margin-top: var(--space-24);
@@ -685,19 +611,105 @@ textarea {
     margin-top: var(--space-12);
 }
 
-.section-title {
-    font-size: var(--size-15);
-    font-weight: 600;
-    margin-bottom: var(--space-8);
-}
-
-.after-list {
-    margin-top: var(--space-12);
-}
-
 .hint {
     color: var(--text-dim);
     font-size: var(--size-12);
+}
+
+/* A record is a .doc page (editor.css); its tables and rows keep the app size. */
+.record :is(.props, .data-table, .add-line, .record-docs, .notice) {
+    font-size: var(--size-13);
+    line-height: 1.5;
+}
+
+.record .doc-title {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-12);
+}
+
+.doc-title > .icon-head {
+    margin-top: var(--space-8);
+}
+
+.doc-title > :is(hb-field, .managed) {
+    flex: 1;
+    min-width: 0;
+}
+
+.record-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    margin-top: var(--space-8);
+}
+
+.record .hint {
+    margin-top: var(--space-4);
+}
+
+.record .notice {
+    margin: var(--space-12) 0 0;
+}
+
+.note {
+    margin-top: var(--space-12);
+}
+
+.note h3 {
+    font-size: var(--size-13);
+    font-weight: 600;
+    color: var(--text-dim);
+    margin-bottom: var(--space-4);
+}
+
+.add-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+    margin-top: var(--space-8);
+    color: var(--text-dim);
+}
+
+.record-docs {
+    list-style: none;
+    margin-bottom: var(--space-4);
+}
+
+.record-docs li {
+    padding: var(--space-4) 0;
+    overflow-wrap: anywhere;
+}
+
+.record a.bar-chip {
+    text-decoration: none;
+}
+
+.record .bar-chip {
+    margin: var(--space-4) 0 0 calc(-1 * var(--space-8));
+}
+
+.record .add-line .bar-chip {
+    margin: 0;
+}
+
+/* The short "new record" dialog (newRecord in app.js) */
+.picker.new-record {
+    padding: var(--space-24);
+    overflow: auto;
+}
+
+.new-record .page-crumbs {
+    display: none;
+}
+
+.new-record .page-head:has(.page-crumbs) h1 {
+    grid-row: 1;
+}
+
+.new-record .form-grid {
+    grid-template-columns: minmax(0, 1fr);
 }
 
 /* ── Property rows ──────────────

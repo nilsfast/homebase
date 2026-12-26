@@ -38,6 +38,15 @@ MANAGED_ERROR = "filled in automatically; change it where the service is deploye
 templates.env.filters["readable_time"] = lambda ts: datetime.fromtimestamp(ts).strftime(
     "%d %B %Y, %H:%M"
 )
+
+
+def _age(ts: float) -> str:
+    """How long ago, so that old collected data shows it."""
+    days = int((time.time() - ts) // 86400)
+    return "today" if days < 1 else "1 day ago" if days == 1 else f"{days} days ago"
+
+
+templates.env.filters["age"] = _age
 templates.env.filters["pretty_json"] = lambda value: json.dumps(
     value, indent=2, ensure_ascii=False
 )
@@ -59,7 +68,7 @@ def _referencing(rel: dict, entity_type: str, doc_id: int) -> list[dict]:
 
 
 def _delete_warning(entity_type: str, doc_id: int) -> str:
-    """Text telling how much links to a record, for the delete confirmation."""
+    """Text telling how much links to a record, shown beside Delete."""
     records = {
         (rel["entity"], r["id"])
         for rel in schema.get_reverse_relations_for(entity_type)
@@ -406,6 +415,7 @@ def html_new(request: Request, entity_type: str):
         if f.name == entity.display_field
         or f.name in prefill
         or (f.required and f.default is None)
+        or (entity.junction and f.is_relation)  # what it connects
     ]
     return templates.TemplateResponse(
         request,
@@ -450,7 +460,7 @@ def html_detail(request: Request, entity_type: str, doc_id: int):
             "entity": entity,
             "item": item,
             "related": related,
-            "active_tab": "details",
+            "docs": documents_about(f"homebase://{entity_type}/{doc_id}"),
         },
     )
 

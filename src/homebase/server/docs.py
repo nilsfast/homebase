@@ -12,10 +12,8 @@ from homebase.server.doctext import parse_command, to_command, to_items, to_text
 from homebase.server.helpers import (
     UNTITLED,
     _base_context,
-    _require_doc,
-    _require_entity,
     document_entry,
-    documents_about,
+    page_href,
     record_entry,
 )
 
@@ -54,21 +52,10 @@ def _for_editor(doc: dict) -> dict:
 # --- Pages ---
 
 
-@router.get("/inventory/{entity_type}/{doc_id}/docs", response_class=HTMLResponse)
-def html_entity_docs(request: Request, entity_type: str, doc_id: int):
-    entity = _require_entity(entity_type)
-    item = _require_doc(entity_type, doc_id)
-    return templates.TemplateResponse(
-        request,
-        "entity_docs.html",
-        {
-            **_base_context(entity_type, request),
-            "entity": entity,
-            "item": item,
-            "docs": documents_about(f"homebase://{entity_type}/{doc_id}"),
-            "active_tab": "docs",
-        },
-    )
+@router.get("/inventory/{entity_type}/{doc_id}/docs")
+def old_docs_page(entity_type: str, doc_id: int):
+    """The record page lists its documents now."""
+    return RedirectResponse(page_href(entity_type, doc_id) or "/", 301)
 
 
 @router.get("/document/", response_class=HTMLResponse)

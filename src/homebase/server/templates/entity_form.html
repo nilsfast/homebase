@@ -84,23 +84,24 @@
 </fieldset>
 {% endmacro %}
 
-{% call page_head('New ' ~ entity.label | lower, [(entity.plural, "/inventory/" ~ entity.name)]) %}
-<a class="btn btn-ghost" {{ nav("/inventory/" ~ entity.name) }}>Cancel</a>
-{% endcall %}
+{{ page_head('New ' ~ entity.label | lower, [] if entity.junction else [(entity.plural, "/inventory/" ~ entity.name)]) }}
 
-<div id="form-errors" class="form-error" role="alert" hidden></div>
+<form onsubmit="submitForm(); return false" novalidate>
+    <div id="form-errors" class="form-error" role="alert" hidden></div>
 
-<div class="form-grid">
-    {% for fdef in form_fields %}
-    {{ field_input(fdef.name, fdef, item, relation_options) }}
-    {% endfor %}
-</div>
+    <div class="form-grid">
+        {% for fdef in form_fields %}
+        {{ field_input(fdef.name, fdef, item, relation_options) }}
+        {% endfor %}
+    </div>
 
-<div class="form-actions">
-    <button class="btn btn-primary" onclick="submitForm()">
-        <i data-lucide="check"></i> New {{ entity.label | lower }}
-    </button>
-</div>
+    <div class="form-actions">
+        <button class="btn btn-primary">
+            <i data-lucide="check"></i> New {{ entity.label | lower }}
+        </button>
+        <a class="btn btn-ghost" {{ nav("/" if entity.junction else "/inventory/" ~ entity.name) }}>Cancel</a>
+    </div>
+</form>
 
 <script>
     function hasValue(el) {

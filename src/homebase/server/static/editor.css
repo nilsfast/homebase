@@ -159,6 +159,29 @@ hb-field:hover .field-edit, .field-edit:focus-visible { opacity: 1; }
 .field-editor .cm-content { min-height: 60px; }
 .field-editor .cm-handle { display: none; }
 
+/* On a record page */
+.record-menu { margin-left: auto; }
+.record .field-editor .cm-editor { margin-left: 0; padding-left: 0; }
+.record .note .field-editor { padding: 0; border: 0; background: none; font-size: inherit; }
+.record .note .field-editor .cm-content { min-height: 3.3em; }
+.doc-title hb-field { margin: 0 -8px; padding: 0 8px !important; }
+.doc-title hb-field input { font: inherit; letter-spacing: inherit; width: 100%; padding: 0; border: 0; background: none; }
+.doc-title .field-edit { display: none; }
+.data-table hb-field { margin: -6px -8px; padding-right: 30px !important; }
+.add-line hb-field { display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 2px 8px !important; min-height: 26px; cursor: pointer; font-size: var(--size-12); }
+.add-line hb-field .icon { width: 14px; height: 14px; }
+/* An opened chip becomes a property row above the others. */
+.add-line hb-field:has(input, textarea, .field-editor) { order: -1; display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 0 12px; align-items: start; flex-basis: 100%; padding: 0 !important; font-size: var(--size-13); color: var(--text); cursor: text; }
+.add-line hb-field:has(input, textarea, .field-editor)::before { content: attr(data-label); grid-row: 1; color: var(--text-dim); padding-top: 4px; }
+.add-line hb-field:has(input, textarea, .field-editor) > * { grid-column: 2; }
+.add-line hb-field:has(.field-editor) { grid-template-columns: minmax(0, 1fr); }
+.add-line hb-field:has(.field-editor) > * { grid-column: 1; grid-row: auto; }
+@media (max-width: 768px) {
+    .add-line hb-field:has(input, textarea, .field-editor) { grid-template-columns: minmax(0, 1fr); }
+    .add-line hb-field:has(input, textarea) > * { grid-column: 1; grid-row: auto; }
+    .add-line hb-field:has(input, textarea)::before { grid-row: auto; }
+}
+
 /* ── To-dos and callouts in rendered Markdown ─── */
 .markdown .task { list-style: none; margin-left: -1.4em; }
 .markdown .callout { --tone: var(--accent); padding: 10px 14px; border-left-color: var(--tone); background: color-mix(in srgb, var(--tone) 8%, var(--bg)); color: var(--text); }
@@ -184,7 +207,7 @@ hb-field > a { display: inline-block; max-width: 100%; }
 
 /* ── Touch: everything that can be tapped is 44px. Last, so it wins. ── */
 @media (pointer: coarse) {
-    :is(.btn, .chip, .tab-btn, .nav-item, .bar-chip, .bar-filter button, .icon-button, .doc-chip .icon-button, .field-edit, .palette-button, .toast button, .picker [role="option"], select, textarea, input:not([type="checkbox"], [type="radio"]), hb-field) { min-height: 44px; }
+    :is(.btn, .nav-item, .bar-chip, .bar-filter button, .icon-button, .doc-chip .icon-button, .field-edit, .palette-button, .toast button, .picker [role="option"], select, textarea, input:not([type="checkbox"], [type="radio"]), hb-field) { min-height: 44px; }
     :is(.icon-button, .doc-chip .icon-button, .field-edit, .bar-filter button) { min-width: 44px; }
     :is(.data-table td, .props dd, .doc-related, .home-list, .search-results, .page-crumbs) a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; }
     hb-field { align-content: center; }

@@ -183,7 +183,7 @@ const livePreview = ViewPlugin.fromClass(class {
 
 const namesLoaded = StateEffect.define();
 
-async function copy(text) {
+export async function copy(text) {
     try { await navigator.clipboard.writeText(text); toast("Copied"); } catch {
         // The clipboard API needs https or localhost; homelabs are often plain http.
         const before = document.activeElement;
