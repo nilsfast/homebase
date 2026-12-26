@@ -516,7 +516,9 @@ customElements.define("hb-field", class extends HTMLElement {
             const [schema, record] = await Promise.all([getSchema(), api(this.url)]);
             this.def = schema.entities[this.dataset.entity].fields[this.dataset.name];
             this.old = record[this.dataset.name] ?? null;
-            await this[{ boolean: "editChoice", enum: "editChoice", relation: "editRelation", markdown: "editMarkdown" }[this.def.type] || "editText"](schema);
+            // data-short: one line is enough here (the work list of the start page).
+            const full = this.def.type === "markdown" && !("short" in this.dataset) && "editMarkdown";
+            await this[full || { boolean: "editChoice", enum: "editChoice", relation: "editRelation" }[this.def.type] || "editText"](schema);
         } catch (error) {
             this.stop();
             toast(error.message);
@@ -541,7 +543,12 @@ customElements.define("hb-field", class extends HTMLElement {
     async save(value, undo = true) {
         const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
         const old = this.old;
-        if (same(value, old)) { this.stop(); return true; }
+        if (same(value, old)) {
+            const had = this.contains(document.activeElement);
+            this.stop();
+            if (had) this.focus({ preventScroll: true });
+            return true;
+        }
         // A page may word the message itself, e.g. when the row leaves a filtered list.
         const saving = new CustomEvent("hb:saving", { bubbles: true, detail: {} });
         this.dispatchEvent(saving);
