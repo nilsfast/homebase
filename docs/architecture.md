@@ -42,7 +42,7 @@ Every write rewrites the file: to a temporary file, `fsync`, then `os.replace`. 
 
 An update merges into the stored record. A key set to `None` removes it.
 
-A deleted record or document is kept in `_trash` for 30 days and can be restored with the same id, so links to it work again. It appears nowhere else: not in lists, links, search, counts or exports. Expired rows are removed at the next deletion. A restored handbook stops being the handbook if another one was made meanwhile.
+A deleted record or document is kept in `_trash` for 30 days and can be restored with the same id, so links to it work again. It appears nowhere else: not in lists, links, search, counts or exports. Expired rows are removed at the next deletion. The page `/deleted` (`server/trash.py`) lists what can still be restored and can remove it for good; an id stays used up either way. A restored handbook stops being the handbook if another one was made meanwhile.
 
 Record keys starting with `_` are set by the server only; the API drops them from requests. `_created` and `_updated` are timestamps. Collected records also have:
 
@@ -128,6 +128,7 @@ Page templates extend `base_template`, which `_base_context()` sets to `base.htm
 `app.js` is the contract between templates and behaviour:
 
 - `[data-refresh]` regions and `<hb-field>` elements are fetched again after a save (`refreshPage`).
+- `data-action="restore"`, `"purge"` and `"empty-trash"` are the buttons of `/deleted` (`list.js`). Purging is the only action that asks first.
 - `data-action="new"` (`data-kind`, `data-prefill` as JSON), `"delete"` (`data-url`, `data-name`, `data-next`) and `"palette"` on a button or link; pages add their own to `actions`.
 - The new-record dialog is `/inventory/{type}/new` loaded as a fragment. The form announces success with a cancelable `hb:created` event.
 
@@ -149,6 +150,8 @@ FastAPI serves interactive API documentation at `/docs`. That page loads its scr
 | `PUT /api/document/{id}` | Save the given parts, JSON; 409 if `version` is outdated |
 | `DELETE /api/document/{id}` | Delete a document |
 | `POST /api/document/{id}/restore` | Undo a deletion; 404 if there is nothing to restore |
+| `DELETE /api/deleted/{table}/{id}` | Remove one deleted entry for good (`table` is the type, or `_documents`) |
+| `DELETE /api/deleted?before=` | Remove for good everything deleted up to that timestamp |
 | `GET /api/block?line=` or `?item=` | A command as `line`, `item` and `html`; 422 with a readable reason |
 | `GET`, `PUT /api/graphics` | The start page's graphics; `{"lines": [...]}` saves them, `{"lines": null}` returns to the suggestions |
 | `GET /api/links` | Names of all records and documents, for pickers |

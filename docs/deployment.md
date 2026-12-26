@@ -133,6 +133,11 @@ docker compose run --rm -T homebase sh -c 'cat > /data/db.json' < /path/to/backu
 docker compose start
 ```
 
+Deleted records and documents stay in the database, and so in its backups, for
+30 days (longer if nothing else is deleted after that). "Delete for good" on the
+page "Recently deleted" removes them from the database at once; copies made
+earlier still contain them.
+
 ## A PDF of the handbook, every week
 
 **A PDF that only exists on this server is lost together with the server.** It
