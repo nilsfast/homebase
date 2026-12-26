@@ -158,6 +158,7 @@
     {% if recent %}
     <section>
         <h2 class="section-label">Recently changed</h2>
+        <p class="home-hint">Updates and notes are in <a {{ nav("/timeline") }}>What changed?</a></p>
         <ul class="home-list">
             {% for row in recent %}
             <li>

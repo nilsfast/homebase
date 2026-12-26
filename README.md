@@ -16,6 +16,7 @@ homebase keeps track of what runs in your homelab and how to look after it. You 
 - **Ctrl+K** jumps to any record, document or action.
 - **A family handbook** for the people close to you, readable on screen, on paper and as a PDF.
 - **Facts that update themselves.** A [collector](docs/collector.md) reads the Docker containers on your hosts.
+- **What changed?** A timeline of new, vanished and updated containers, with your own notes from the web page or the terminal.
 - **A start page** that shows what needs attention: undescribed or vanished services, a silent collector, an old PDF copy, renewal dates.
 - **Web interface, JSON API and command line.** All use the same data.
 
@@ -103,6 +104,8 @@ homebase service update 1 --status ""            # clear a field
 homebase service delete 1
 homebase sync docker --dry-run                   # show this machine's containers
 homebase sync docker                             # send them to the server
+homebase note pve1 "moved DNS to the Pi"         # write down what you changed
+homebase timeline pve1                           # what changed there, newest first
 ```
 
 For a server on another machine, set `HOMEBASE_API_URL=http://server:8000/api` or pass `--api` before the command. `homebase host create --help` lists the fields.

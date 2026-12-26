@@ -105,6 +105,34 @@ sent at all, so if it already has a record, that record is shown as missing.
   what it is for: all the `documentation` fields below are empty. Fill one in,
   by label or by hand.
 
+## What changed?
+
+Each run adds what it noticed to the page **What changed?**, and to the pages of
+the record and its host: containers that appeared, went missing or came back, and
+changed facts with the old and new value, or for a list, such as ports, what was
+added and removed. An unchanged run adds nothing, and the first run of a host adds
+a single line. A fact you add to `schema.yaml` later is filled in without an entry.
+
+Good to know:
+
+- **An update behind a tag such as `:latest` is not noticed.** The image name stays
+  the same, and that is all the collector sends. Use version tags, or write a note.
+- Starting and stopping is not listed. Nightly backups and crash loops would bury
+  everything else; use a monitoring tool for that.
+- homebase sees the difference between two runs, not what happened in between.
+- A container without a fixed host port gets a new one at each start, and each
+  one is listed as a change.
+- Changes to a field you filled in by hand are not noticed.
+- The newest 1000 entries are kept. Notes you write are never removed.
+
+Add what a collector cannot know from any terminal:
+
+```sh
+homebase note nas "moved DNS to the Pi"
+homebase note "power cut at noon"      # about no record in particular
+homebase timeline nas                  # read it
+```
+
 ## Which fields are filled: `schema.yaml`
 
 The server's `schema.yaml` decides where the facts go:

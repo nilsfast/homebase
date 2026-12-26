@@ -24,6 +24,7 @@ from homebase.server.home import ago, plural
 router = APIRouter()
 
 DOCUMENTS = BUILTIN_TABLES["docs"]
+NOTES = BUILTIN_TABLES["events"]  # only notes can be deleted
 DAY = 86400
 SOON = 3 * DAY
 
@@ -96,6 +97,11 @@ def _entry(row: dict, now: float) -> dict:
         except AttributeError, TypeError:  # damaged content
             hint = ""
         api, page = f"/api/document/{doc_id}", f"/document/{doc_id}"
+    elif table == NOTES:
+        kind, icon = "Note", "pencil"
+        name = _scalar(record.get("text"))[:200]
+        hint = ", ".join(r["name"] for r in record.get("records", []))
+        api, page = f"/api/note/{doc_id}", "/timeline"
     elif entity:
         kind, icon, color = entity.label, entity.icon, entity.color_id
         name = _record_name(entity, doc_id, record)

@@ -60,7 +60,7 @@ Older schemas can put `fields` directly under the entity type instead. Such a ty
 
 Field names must be unique within an entity type, across all its sections. If two sections use the same name, the later one replaces the earlier one.
 
-Some names are taken, and homebase refuses to start if you use them: fields called `id`, `q`, `limit` or `offset` or starting with `_`; entity types called `document`, starting with `_`, or containing anything but letters, digits, `-` and `_`; tags called `name` or `description`. An entity type called `serve`, `schema`, `sync` or `export` gets no commands of its own.
+Some names are taken, and homebase refuses to start if you use them: fields called `id`, `q`, `limit` or `offset` or starting with `_`; entity types called `document`, starting with `_`, or containing anything but letters, digits, `-` and `_`; tags called `name` or `description`. An entity type called `serve`, `schema`, `sync`, `export`, `note` or `timeline` gets no commands of its own.
 
 ### Ready-made sections
 

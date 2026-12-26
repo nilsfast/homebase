@@ -223,9 +223,13 @@ body {
     background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 
-.nav-deleted {
-    margin-top: var(--space-12);
+/* The pages below the sections, as one group */
+.nav-quiet {
     color: var(--text-dim);
+}
+
+.nav-section + .nav-quiet {
+    margin-top: var(--space-12);
 }
 
 .nav-item-name {
@@ -1486,6 +1490,15 @@ a.home-start:hover { background: color-mix(in srgb, var(--accent) 12%, var(--bg)
 .home-welcome h3 { margin: 0 0 var(--space-4); font-size: var(--size-15); color: var(--text); }
 .home-welcome h3::before { content: counter(step) ". "; }
 .home-welcome li > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin-top: var(--space-8); }
+
+/* What changed: on the page of a record and on its own */
+.timeline { font-size: var(--size-13); line-height: 1.5; }
+.timeline p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.timeline details { display: inline-block; }
+.timeline summary { cursor: pointer; }
+.note-form { display: flex; gap: var(--space-8); margin: var(--space-8) 0; }
+.note-form input { flex: 1; min-width: 0; }
+.timeline-page { max-width: 820px; }
 
 /* The side bar lists the record types; a phone has none. */
 .home-types { display: none; flex-wrap: wrap; gap: var(--space-8); }

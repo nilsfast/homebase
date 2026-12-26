@@ -387,6 +387,9 @@ def _sort_key(fdef: FieldDef, value) -> tuple | None:
             value = float(value)
         except ValueError:
             pass
+    if fdef.type == FieldType.ENUM:  # as in the schema, then what is not in it
+        known = value in fdef.options
+        return (0, fdef.options.index(value)) if known else (1, _natural(str(value)))
     if isinstance(value, (int, float)):
         return None if value != value else (0, value)  # NaN counts as empty
     return (1, _natural(str(value)))

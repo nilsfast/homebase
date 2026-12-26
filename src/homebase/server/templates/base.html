@@ -80,8 +80,12 @@
                     </a>
                 </div>
             </details>
+            <a class="nav-item nav-quiet" data-page {{ nav("/timeline") }} {{ current("/timeline") }}>
+                <i data-lucide="history" class="icon" aria-hidden="true"></i>
+                <span class="nav-item-name">What changed?</span>
+            </a>
             {% if deleted_count is defined %}
-            <a class="nav-item nav-deleted" {{ nav("/deleted") }} {{ current("/deleted") }}>
+            <a class="nav-item nav-quiet" data-page {{ nav("/deleted") }} {{ current("/deleted") }}>
                 <i data-lucide="trash-2" class="icon" aria-hidden="true"></i>
                 <span class="nav-item-name">Recently deleted</span>
                 <span class="nav-count" id="count-_trash" data-refresh="count-_trash">{{ deleted_count() or "" }}</span>

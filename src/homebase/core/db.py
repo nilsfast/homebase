@@ -23,6 +23,7 @@ BUILTIN_TABLES = {
     "syncs": "_syncs",
     "meta": "_meta",
     "trash": "_trash",
+    "events": "_events",
 }
 
 TRASH_SECONDS = 30 * 24 * 3600  # how long a deleted row can be restored
@@ -111,7 +112,14 @@ class TableService:
         return [d for d in self.all() if predicate(d)]
 
     def create(self, doc: dict) -> int:
-        doc = {k: v for k, v in doc.items() if v is not None and k != "id"}
+        return self.create_many([doc])[0]
+
+    def create_many(self, docs: list[dict]) -> list[int]:
+        """Like create() for several records, with a single write of the file."""
+        docs = [
+            {k: v for k, v in doc.items() if v is not None and k != "id"}
+            for doc in docs
+        ]
         with self._lock:
             table = self._db.table(self._entity_type)
             # TinyDB continues from the highest id in the file, so after a restart
@@ -119,8 +127,9 @@ class TableService:
             # point to the new record.
             if mark := self._deleted_mark():
                 highest = max((d.doc_id for d in table.all()), default=0)
-                doc = Document(doc, doc_id=max(mark["last_id"], highest) + 1)
-            return table.insert(doc)
+                start = max(mark["last_id"], highest) + 1
+                docs = [Document(d, doc_id=i) for i, d in enumerate(docs, start)]
+            return table.insert_multiple(docs)
 
     def _deleted_mark(self) -> Document | None:
         """The _meta row with the highest id ever deleted from this table."""
@@ -166,6 +175,12 @@ class TableService:
                 meta.update(row, doc_ids=[mark.doc_id])
             table.remove(doc_ids=[doc_id])
 
+    def remove_many(self, doc_ids: list[int]) -> None:
+        """Remove for good, without the trash. Not the newest: ids are reused then."""
+        if doc_ids:
+            with self._lock:
+                self._db.table(self._entity_type).remove(doc_ids=doc_ids)
+
     def _keep(self, doc_id: int, record: dict) -> None:
         """Copy a row into the trash, dropping what expired. Hold the lock."""
         trash = self._db.table(BUILTIN_TABLES["trash"])
@@ -210,6 +225,7 @@ class Database:
     syncs: TableService
     meta: TableService
     trash: TableService  # deleted rows, see TableService.restore
+    events: TableService  # the timeline, see server/timeline.py
 
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)

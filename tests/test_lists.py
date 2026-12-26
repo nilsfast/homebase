@@ -196,3 +196,16 @@ def test_documents_list(base_url: str) -> None:
         assert "#999999 (deleted)" in page
     finally:
         _send(f"{base_url}/api/document/{doc}", method="DELETE")
+
+
+def test_choices_sort_in_the_order_of_the_schema(base_url: str) -> None:
+    from homebase.core.config import schema
+    from homebase.server.inventory import _sorted
+
+    status = schema.get_entity("service").fields["status"]
+    assert status.options and status.options != sorted(status.options)
+    values = ["unknown", None, *sorted(status.options)]
+    found = [
+        r["status"] for r in _sorted([{"status": v} for v in values], status, False)
+    ]
+    assert found == [*status.options, "unknown", None]

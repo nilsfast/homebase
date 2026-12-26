@@ -18,6 +18,7 @@ from homebase.core.schema import (
     ValidationError,
     parse_text,
 )
+from homebase.server.timeline import fact_changes, log_sync
 
 
 router = APIRouter()
@@ -220,6 +221,14 @@ def api_sync(source: str, report: Report):
                     "so these records are not linked to it"
                 )
 
+        previous = db.syncs.search(
+            lambda r: r["source"] == source and r["host"] == host
+        )
+        known = set(previous[0].get("fields", [])) if previous else set()
+        # For the timeline
+        seen: dict[str, list[dict]] = {"appeared": [], "missing": [], "returned": []}
+        changed: list[tuple[dict, list[str]]] = []
+
         updates: dict[int, dict] = {}
         created = updated = missing = 0
         for item in report.items:
@@ -267,10 +276,18 @@ def api_sync(source: str, report: Report):
                     )
                     continue
                 # ponytail: one file write per new record; only the first run
-                table.create(new | {"_source": meta, "_created": now, "_updated": now})
+                new |= {"_source": meta, "_created": now, "_updated": now}
+                seen["appeared"].append(new | {"id": table.create(new)})
                 created += 1
                 continue
 
+            if adopted:
+                seen["appeared"].append(record)
+            else:
+                if record["_source"].get("missing_since"):
+                    seen["returned"].append(record)
+                if found := fact_changes(collector, record, changes, known):
+                    changed.append((record | changes, found))
             if changes:
                 changes["_updated"] = now
             updated += bool(changes) or adopted
@@ -282,8 +299,10 @@ def api_sync(source: str, report: Report):
                 updates[record["id"]] = {
                     "_source": record["_source"] | {"missing_since": now}
                 }
+                seen["missing"].append(record)
                 missing += 1
         table.update_many(updates)
+        log_sync(collector, host, host_id, now, not previous, seen, changed)
 
         row = {
             "source": source,
@@ -291,10 +310,15 @@ def api_sync(source: str, report: Report):
             "last_synced": now,
             "count": len(report.items),
             "warnings": warnings,
+            # Every field this host has reported so far, see fact_changes()
+            "fields": sorted(
+                known.union(
+                    fname
+                    for fact, fname in collector.fields.items()
+                    if any(fact in item.facts for item in report.items)
+                )
+            ),
         }
-        previous = db.syncs.search(
-            lambda r: r["source"] == source and r["host"] == host
-        )
         if previous:
             db.syncs.update(previous[0]["id"], row)
         else:

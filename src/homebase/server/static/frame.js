@@ -1,5 +1,5 @@
 // The frame around every page: side bar and the phone's bottom bar.
-import { actions, getSchema, keys, navigate, newRecord, pick } from "./app.js";
+import { actions, getSchema, keys, navigate, newRecord, pick, sidebarPages } from "./app.js";
 
 function toggleSidebar() {
     const root = document.documentElement;
@@ -34,7 +34,7 @@ Object.assign(actions, {
                 run: () => navigate(`/inventory/${e.name}`),
             })),
             { name: "Family handbook", icon: "heart-handshake", color: 1, run: () => navigate("/handbook") },
-            { name: "Recently deleted", icon: "trash-2", run: () => navigate("/deleted") },
+            ...sidebarPages(),
         ],
     }), home),
 });

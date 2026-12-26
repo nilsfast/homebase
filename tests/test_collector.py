@@ -152,3 +152,37 @@ def test_plain_container_without_restart_policy_needs_a_label() -> None:
         [container("a", restart="no"), container("b", restart="no", labels=labels)]
     )
     assert [i["key"] for i in items] == ["b"]
+
+
+def test_nothing_else_leaves_the_machine() -> None:
+    labels = compose(
+        "app",
+        **{
+            "com.docker.compose.project.config_files": "/srv/SECRET.yaml",
+            "com.docker.compose.project.working_dir": "/srv/SECRET",
+            "traefik.auth": "SECRET",
+            "homebase.description": "Photos",
+        },
+    )
+    raw = container("app-1", labels=labels, ports={"80/tcp": [bind("80")]})
+    raw["Id"] = raw["Image"] = "sha256:SECRET"
+    raw["Config"]["Env"] = ["PASSWORD=SECRET"]
+    raw["Config"]["Cmd"] = ["--password=SECRET"]
+    raw["HostConfig"]["Binds"] = ["/srv/SECRET:/data"]
+    raw["Mounts"] = [
+        {"Type": "bind", "Source": "/srv/SECRET", "Destination": "/data"},
+        {"Type": "volume", "Name": "SECRET", "Destination": "/db"},
+    ]
+    assert parse_containers([raw]) == [
+        {
+            "key": "media/app",
+            "facts": {
+                "name": "app",
+                "project": "media",
+                "image": "img:1",
+                "ports": ["80:80/tcp"],
+                "state": "running",
+            },
+            "labels": {"description": "Photos"},
+        }
+    ]

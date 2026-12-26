@@ -61,7 +61,7 @@ export const pickable = () => [...links.values()].filter((l) => !l.junction);
 
 /** Open a page of the app like a click on a link would. */
 export function navigate(url) {
-    if (/^\/(inventory|document|search|deleted)\b|^\/$/.test(url)) {
+    if (/^\/(inventory|document|search|deleted|timeline)\b|^\/$/.test(url)) {
         const a = h("a", { href: url, "hx-get": url, "hx-target": "#main-content", "hx-swap": "innerHTML", "hx-push-url": "true", hidden: true });
         document.body.append(a);
         htmx.process(a);
@@ -69,6 +69,13 @@ export function navigate(url) {
         a.remove();
     } else location.href = url;
 }
+
+/** The side bar rows marked data-page, for the lists that also lead there. */
+export const sidebarPages = () => [...document.querySelectorAll(".sidebar [data-page]")].map((a) => ({
+    name: a.querySelector(".nav-item-name").textContent,
+    icon: a.querySelector("[data-lucide]").dataset.lucide,
+    run: () => navigate(a.getAttribute("href")),
+}));
 
 /** Makes a record from its name. If the schema wants more, the short dialog asks. */
 export async function createRecord(kind, name) {
@@ -416,7 +423,7 @@ export async function openPalette(query = "") {
                 { name: "Start page", icon: "house", group: "Go to", run: go("/") },
                 { name: "Documents", icon: "book-open", color: 8, group: "Go to", run: go("/document/") },
                 { name: "Family handbook", icon: "heart-handshake", color: 1, group: "Go to", run: go("/handbook") },
-                { name: "Recently deleted", icon: "trash-2", group: "Go to", run: go("/deleted") },
+                ...sidebarPages().map((p) => ({ ...p, group: "Go to" })),
                 ...kinds.map((e) => ({ name: e.plural, icon: e.icon, color: e.color_id, group: "Go to", run: go(`/inventory/${e.name}`) })),
                 ...linkItems().map((l) => ({ ...l, group: "Records and documents", run: go(l.url) })),
             ],
@@ -479,6 +486,23 @@ document.addEventListener("keydown", (e) => {
     openPalette(e.key);
 });
 document.querySelectorAll("[data-keys]").forEach((el) => { el.textContent = keys(el.dataset.keys); });
+
+// Adding a note to a timeline (parts/timeline.html).
+document.addEventListener("submit", async (e) => {
+    const form = e.target;
+    if (!form.matches(".note-form")) return;
+    e.preventDefault();
+    const input = form.querySelector("input");
+    const text = input.value.trim();
+    if (!text || input.readOnly) return;
+    input.readOnly = true; // a second Enter must not add it twice
+    try {
+        await api("/api/note", { method: "POST", body: { text, record: form.dataset.record } });
+        form.reset();
+        toast("Note added");
+        await refreshPage();
+    } catch (error) { toast(`Not saved: ${error.message}`); } finally { input.readOnly = false; }
+});
 
 /* ── Record fields, edited where they are shown ── */
 

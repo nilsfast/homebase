@@ -24,6 +24,7 @@ collector ── JSON ───────┘                     └─ Databa
 | `server/home.py` | Start page and its "needs attention" list |
 | `server/static/home.js` | `<hb-todo>`: keeps the keyboard on the next row of that list; the Copy buttons |
 | `server/sync.py` | Merges what a collector reports |
+| `server/timeline.py` | "What changed?": events from syncs, the owner's notes |
 | `server/helpers.py` | Filtering, references, page context |
 | `collector.py` | Reads Docker on a host; used by the CLI only |
 | `cli/cli.py` | `serve`, and an HTTP client for everything else |
@@ -36,7 +37,7 @@ The CLI downloads `/api/schema` and builds its entity commands and flags from it
 
 ## Storage
 
-[TinyDB](https://tinydb.readthedocs.io) stores one table per entity type, plus `_documents` (`db.docs`), `_syncs` (`db.syncs`: the last report per source and host), `_meta` (`db.meta`: the last export and the start page's graphics) and `_trash` (`db.trash`: deleted rows). Ids are integers, unique within a table.
+[TinyDB](https://tinydb.readthedocs.io) stores one table per entity type, plus `_documents` (`db.docs`), `_syncs` (`db.syncs`: the last report per source and host), `_meta` (`db.meta`: the last export and the start page's graphics), `_trash` (`db.trash`: deleted rows) and `_events` (`db.events`: the timeline). Ids are integers, unique within a table.
 
 The file is parsed again only when it has changed. Values inside a record are shared between reads: replace a list, never edit it in place.
 
@@ -121,6 +122,15 @@ There is no login, so the browser must not be usable by other websites. Requests
 
 Hosts push, homebase does not pull: access to a Docker socket amounts to root, and homebase has no login. Only `homebase.*` labels are sent, because other labels and environment variables often hold secrets.
 
+## Timeline
+
+A sync compares what it is about to write with what is stored, and adds events to `_events` in one write: at most one each for what appeared, went missing or came back, and one per record with changed facts. The first sync of a host is a single event.
+
+- **Not recorded:** run-state, which flaps; the host link; edits by hand; and fields a host has not reported before (`fields` in its `_syncs` row), because a fact added to the mapping is no change on the host.
+- **Not noticed:** an update behind an unchanged tag such as `:latest`. The collector sends the image name only.
+- **Limits:** the newest 1000 automatic events are kept (`KEEP`), since every save writes the whole file. Notes never expire. A deleted note goes to `_trash` like everything else.
+- **Names** of records are copied into the event, so it can be read after the record is deleted. The host is stored too: a host's timeline includes what happened to records on it at the time.
+
 ## Pages
 
 Page templates extend `base_template`, which `_base_context()` sets to `base.html` for a normal request and `_shell.html` for an htmx request, so one URL works as a link and as a fragment.
@@ -131,6 +141,7 @@ Page templates extend `base_template`, which `_base_context()` sets to `base.htm
 
 - `[data-refresh]` regions and `<hb-field>` elements are fetched again after a save (`refreshPage`).
 - `data-action="restore"`, `"purge"` and `"empty-trash"` are the buttons of `/deleted` (`list.js`). Purging is the only action that asks first.
+- Side bar rows with `data-page` are also listed by Ctrl+K and the phone's More menu (`sidebarPages`).
 - `data-action="new"` (`data-kind`, `data-prefill` as JSON), `"delete"` (`data-url`, `data-name`, `data-next`) and `"palette"` on a button or link; pages add their own to `actions`.
 - The new-record dialog is `/inventory/{type}/new` loaded as a fragment. The form announces success with a cancelable `hb:created` event.
 
@@ -147,6 +158,9 @@ FastAPI serves interactive API documentation at `/docs`. That page loads its scr
 | `POST /api/inventory/{type}/{id}/restore` | Undo a deletion; 404 if there is nothing to restore |
 | `GET /api/inventory/{type}/{id}/related/{type}` | Linked records, both directions |
 | `POST /api/sync/{source}` | `{"host", "items"}` from a collector; returns counts and warnings |
+| `GET /api/timeline?record=&limit=` | What changed, newest first; `record` is a title, `host/1` or a `homebase://` link |
+| `POST /api/note` | `{"text", "record"}`; `record` is optional; 404 or 409 if not exactly one record has that title |
+| `DELETE /api/note/{id}`, `POST /api/note/{id}/restore` | Delete a note, and undo that |
 | `POST /api/document` | Create a document, form fields; `markdown` is the text |
 | `GET /api/document/{id}` | Title, description, `markdown`, `related`, `version` |
 | `PUT /api/document/{id}` | Save the given parts, JSON; 409 if `version` is outdated |

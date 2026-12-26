@@ -25,7 +25,7 @@ _DEFAULT_API_URL = os.environ.get(
     "HOMEBASE_API_URL", f"http://localhost:{_DEFAULT_PORT}/api"
 )
 
-_STATIC_COMMANDS = {"serve", "schema", "sync", "export"}
+_STATIC_COMMANDS = {"serve", "schema", "sync", "export", "note", "timeline"}
 # Query parameters of the list endpoint that are not field filters
 _PAGING_PARAMS = ("q", "limit", "offset")
 _OUTPUT_FORMATS = ("wide", "json", "yaml", "name")
@@ -636,6 +636,40 @@ def _add_export_parser(sub: argparse._SubParsersAction) -> None:
     )
 
 
+def cmd_note(args: argparse.Namespace) -> None:
+    body = {"text": args.text, "record": args.record}
+    result = _api_request("POST", f"{args.api.rstrip('/')}/note", body)
+    about = f"on {result['record']}" if result.get("record") else "without a record"
+    _console.print(Text(f"note added {_safe(about)}"), soft_wrap=True)
+
+
+def cmd_timeline(args: argparse.Namespace) -> None:
+    query: dict[str, object] = {"limit": args.limit}
+    if args.record is not None:
+        query["record"] = args.record
+    url = f"{args.api.rstrip('/')}/timeline?{urlencode(query)}"
+    for row in _api_request("GET", url).get("items", []):
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(row["at"]))
+        details = [
+            ", ".join(r["name"] for r in row["records"]),
+            row["text"],
+            *row["changes"],
+            f"({row['on']})" if row["on"] else "",
+        ]
+        line = "  ".join([when, row["title"], *filter(None, details)])
+        _console.print(Text(_safe(line)), soft_wrap=True)
+
+
+def _add_timeline_parsers(sub: argparse._SubParsersAction) -> None:
+    about = 'Title of a record, or e.g. "host/1".'
+    p = sub.add_parser("note", help="Write down what you changed.")
+    p.add_argument("record", nargs="?", metavar="RECORD", help=about + " Optional.")
+    p.add_argument("text", metavar="TEXT", help="The note, in quotes.")
+    p = sub.add_parser("timeline", help="Show what changed, newest first.")
+    p.add_argument("record", nargs="?", metavar="RECORD", help=about + " Optional.")
+    p.add_argument("--limit", type=int, default=20, help="Entries (default: 20).")
+
+
 # Entry point
 
 
@@ -696,6 +730,7 @@ def _run() -> None:
     _add_schema_parser(sub)
     _add_sync_parser(sub)
     _add_export_parser(sub)
+    _add_timeline_parsers(sub)
 
     schema_data: dict = {}
 
@@ -716,5 +751,9 @@ def _run() -> None:
         cmd_sync(args)
     elif args.command == "export":
         cmd_export(args)
+    elif args.command == "note":
+        cmd_note(args)
+    elif args.command == "timeline":
+        cmd_timeline(args)
     else:
         cmd_entity(args.api, schema_data, args)

@@ -2,6 +2,7 @@
 {# A record is a page like a document: click anything to change it. #}
 
 {% from "components.html" import nav, value, link_chip, notice with context %}
+{% from "parts/timeline.html" import note_form, events %}
 
 {% block title %}{{ item.get(entity.display_field) or 'Untitled' }} — homebase{% endblock %}
 
@@ -201,6 +202,17 @@
         </ul>
         {% endif %}
         <a class="bar-chip" {{ nav("/document/new?related=homebase://" ~ entity.name ~ "/" ~ item.id) }}><i data-lucide="plus" class="icon"></i> New document about this</a>
+    </section>
+
+    <section class="section">
+        {% set link = "homebase://" ~ entity.name ~ "/" ~ item.id %}
+        <h2 class="section-label">What changed?</h2>
+        {{ note_form(link) }}
+        <div data-refresh=":timeline">
+            {% set timeline = record_timeline(link) %}
+            {{ events(timeline.rows) }}
+            {% if timeline.total > timeline.rows | length %}<a class="bar-chip" {{ nav("/timeline?record=" ~ link) }}>Show all {{ timeline.total }}</a>{% endif %}
+        </div>
     </section>
 </article>
 {% endblock %}
