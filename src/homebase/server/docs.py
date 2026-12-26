@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -15,6 +16,7 @@ from homebase.server.helpers import (
     document_entry,
     page_href,
     record_entry,
+    resolve_reference,
 )
 
 router = APIRouter()
@@ -49,6 +51,32 @@ def _for_editor(doc: dict) -> dict:
     }
 
 
+def _excerpt(doc: dict) -> str:
+    """The description, else the first line of the text without Markdown marks."""
+    if description := str(doc.get("description") or "").strip():
+        return description
+    for item in doc.get("content") or []:
+        if item.get("type") not in ("text", "markdown"):
+            continue
+        for line in str(item.get("text") or item.get("content") or "").splitlines():
+            line = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", line)
+            line = re.sub(
+                r"^\s*(?:[#>]+|[-*+]|\d+[.)])\s+|\[[ xX!\w]*\]|[*_`~|]+|^>", "", line
+            )
+            if re.search(r"\w", line):
+                return " ".join(line.split())[:200]
+    return ""
+
+
+def _chip(link: str) -> tuple:
+    """Arguments of the link_chip macro for one homebase:// link."""
+    name, url = resolve_reference(link)
+    kind = link.removeprefix("homebase://").partition("/")[0]
+    if entity := schema.entities.get(kind):
+        return url, name, entity.icon, entity.color_id
+    return url, name, "book-open", 8
+
+
 # --- Pages ---
 
 
@@ -66,7 +94,10 @@ def html_get_docs(request: Request):
         "docs_list.html",
         {
             **_base_context(request=request),
-            "docs": docs,
+            "docs": [
+                (d, _excerpt(d), [_chip(x) for x in d.get("related_entities") or []])
+                for d in docs
+            ],
             "has_handbook": any(d.get("handbook") is True for d in docs),
         },
     )

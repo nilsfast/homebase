@@ -1,4 +1,5 @@
 import json
+import re
 import time
 from datetime import date, datetime
 from urllib.parse import urlencode
@@ -162,10 +163,17 @@ def html_search(request: Request, q: str = ""):
             **_base_context(request=request),
             "q": q,
             "results": [
-                (entity, found[:SEARCH_PER_KIND], len(found))
+                (
+                    entity,
+                    [
+                        (r, _where_found(entity, r, q.lower()))
+                        for r in found[:SEARCH_PER_KIND]
+                    ],
+                    len(found),
+                )
                 for entity, found in records
             ],
-            "documents": [doc for doc, _ in documents],
+            "documents": documents,
         },
     )
 
@@ -315,6 +323,44 @@ def _shown(fdef: FieldDef, raw: str) -> str:
     return raw
 
 
+def _natural(text: str) -> list:
+    """So that "host9" comes before "host10", and IP addresses sort by number."""
+    parts = re.split(r"(\d+)", text.casefold())
+    # Numbers are compared as (length, digits): no limit on how long they are.
+    return [
+        (len(p.lstrip("0")), p.lstrip("0")) if i % 2 else p for i, p in enumerate(parts)
+    ]
+
+
+def _sort_key(fdef: FieldDef, value) -> tuple | None:
+    """What a column is sorted by; None for empty. Stored types may be mixed."""
+    if value is None or value == "" or value == [] or value == {}:
+        return None
+    if fdef.is_relation:
+        value = [_resolve_relation(fdef.target or "*", v)[0] for v in _refs(value)]
+    if isinstance(value, list):
+        value = ", ".join(map(str, value))
+    if fdef.type == FieldType.NUMBER and isinstance(value, str):
+        try:
+            value = float(value)
+        except ValueError:
+            pass
+    if isinstance(value, (int, float)):
+        return None if value != value else (0, value)  # NaN counts as empty
+    return (1, _natural(str(value)))
+
+
+def _sorted(records: list[dict], fdef: FieldDef, descending: bool) -> list[dict]:
+    """Sorted by one field; empty values come last in both directions."""
+    keyed = [(_sort_key(fdef, r.get(fdef.name)), r) for r in records]
+    filled = sorted(
+        ((k, r) for k, r in keyed if k is not None),
+        key=lambda pair: pair[0],
+        reverse=descending,
+    )
+    return [r for _, r in filled] + [r for k, r in keyed if k is None]
+
+
 @router.get("/inventory/{entity_type}", response_class=HTMLResponse)
 def html_list(request: Request, entity_type: str):
     entity = _require_entity(entity_type)
@@ -326,9 +372,6 @@ def html_list(request: Request, entity_type: str):
 
     params = request.query_params
     q = params.get("q", "")
-    filter_fields = [
-        f for f in entity.fields.values() if f.type.value in ("enum", "boolean")
-    ]
     # These names belong to the page itself, not to a field of the same name.
     where = {
         name: params[name]
@@ -343,12 +386,33 @@ def html_list(request: Request, entity_type: str):
     if undocumented:
         records = [r for r in records if record_status(entity_type, r)["undocumented"]]
 
+    # Unknown names are ignored: an old link still shows the list.
+    sort = params.get("_sort", "")
+    sort_field = entity.fields.get(sort.removeprefix("-"))
+    if sort_field:
+        records = _sorted(records, sort_field, sort.startswith("-"))
+    else:
+        sort = ""
+    chosen = [
+        c
+        for c in dict.fromkeys(params.get("_show", "").split(","))
+        if c in entity.fields
+    ]
+    columns = chosen or [c for c in entity.list_columns if c in entity.fields]
+    name = entity.display_field
+    if name in entity.fields and name not in columns:
+        columns = [name, *columns]  # the name is the link to the record
+
     total = len(records)
     raw_offset = params.get("offset", "")
     offset = int(raw_offset) if raw_offset.isdecimal() else 0
     if offset >= total:  # e.g. an old bookmark after records were deleted
         offset = max(total - 1, 0) // PAGE_SIZE * PAGE_SIZE
 
+    view = {
+        **({"_sort": sort} if sort else {}),
+        **({"_show": ",".join(columns)} if chosen else {}),
+    }
     active = {**({"q": q} if q else {}), **where}
     if undocumented:
         active["_undocumented"] = "1"
@@ -357,14 +421,31 @@ def html_list(request: Request, entity_type: str):
         text = urlencode(query)
         return f"/inventory/{entity_type}" + (f"?{text}" if text else "")
 
+    def without(key: str) -> dict:
+        return {k: v for k, v in {**active, **view}.items() if k != key}
+
     def page_url(start: int) -> str:
-        return url({**active, **({"offset": start} if start else {})})
+        return url({**active, **view, **({"offset": start} if start else {})})
+
+    def heading(column: str) -> tuple[str, str | None]:
+        """(link, aria-sort): a click goes ascending, descending, unsorted."""
+        rest = without("_sort")
+        if sort == column:
+            return url({**rest, "_sort": f"-{column}"}), "ascending"
+        if sort == f"-{column}":
+            return url(rest), "descending"
+        return url({**rest, "_sort": column}), None
 
     # A table in a document cannot search, so no line while the list does.
     live_table = None
     if not q and not undocumented:
         line = to_command(
-            {"type": "query", "entity": entity.name, "where": where, "columns": []}
+            {
+                "type": "query",
+                "entity": entity.name,
+                "where": where,
+                "columns": columns if chosen else [],
+            }
         )
         # An impossible value has no command, only the {{json}} fallback.
         live_table = None if line.startswith("{{json") else line
@@ -376,6 +457,8 @@ def html_list(request: Request, entity_type: str):
             **_base_context(entity_type, request),
             "entity": entity,
             "items": records[offset : offset + PAGE_SIZE],
+            "columns": columns,
+            "headings": {c: heading(c) for c in columns},
             "total": total,
             "offset": offset,
             "prev_url": page_url(max(offset - PAGE_SIZE, 0)) if offset else None,
@@ -383,18 +466,38 @@ def html_list(request: Request, entity_type: str):
             if offset + PAGE_SIZE < total
             else None,
             "list_q": q,
-            "filter_fields": filter_fields,
-            "selected": active,
+            "where": where,
+            # Kept by the search form while typing
+            "hidden": {k: v for k, v in {**active, **view}.items() if k != "q"},
             "active": [
                 (
-                    entity.fields[name],
-                    _shown(entity.fields[name], value),
-                    url({k: v for k, v in active.items() if k != name}),
+                    entity.fields[field],
+                    _shown(entity.fields[field], value),
+                    url(without(field)),
                 )
-                for name, value in where.items()
+                for field, value in where.items()
             ],
-            "live_table": live_table,
+            "filtering": bool(active),
+            "all_url": url(view),
+            # Plain links for choosing a filter without JavaScript
+            "choices": [
+                (f, value, label, url({**active, **view, f.name: value}))
+                for f in entity.fields.values()
+                if f.type in (FieldType.ENUM, FieldType.BOOLEAN) and f.name not in where
+                for value, label in (
+                    [("true", "Yes"), ("false", "No")]
+                    if f.type == FieldType.BOOLEAN
+                    else [(o, o) for o in f.options or []]
+                )
+            ],
             "collected": collected,
+            "undocumented": undocumented,
+            "undocumented_url": url(
+                without("_undocumented")
+                if undocumented
+                else {**active, **view, "_undocumented": "1"}
+            ),
+            "live_table": live_table,
             "day": lambda ts: date.fromtimestamp(ts).isoformat(),
         },
     )

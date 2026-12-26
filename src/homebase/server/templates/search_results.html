@@ -1,48 +1,47 @@
 {% extends base_template %} {% block title %}Search — homebase{% endblock %}
 
-{% from "components.html" import nav, page_head, empty %}
+{% from "components.html" import nav, link_chip, page_head, empty %}
 
 {% block content %}
-{{ page_head('Results for ' ~ q if q else 'Search') }}
+{{ page_head('Search') }}
 
+<form class="filter-bar" method="get" action="/search" hx-get="/search" hx-target="#search-results" hx-select="#search-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-trigger="input delay:300ms, submit" hx-on::after-request="this.querySelectorAll('input').forEach(i => i.defaultValue = i.value)">
+    <div class="filter-search">
+        <input type="search" name="q" aria-label="Search everything" placeholder="Search everything…" value="{{ q }}" />
+    </div>
+    <noscript><button class="btn" type="submit">Search</button></noscript>
+</form>
+
+<div id="search-results" class="search-results">
 {% for entity, items, count in results %}
-<h2 class="search-heading">
-    <i data-lucide="{{ entity.icon }}" class="icon"></i>
-    {{ entity.plural }}
-</h2>
-<div class="search-results">
-    <ul>
-        {% for item in items %}
-        <li>
-            <a class="search-result-item" {{ nav("/inventory/" ~ entity.name ~ "/" ~ item.id) }}>{{ item.get(entity.display_field, 'Untitled') }}</a>
-        </li>
-        {% endfor %}
-        {% if count > items | length and not entity.junction %}
-        <li>
-            <a class="search-result-item" {{ nav("/inventory/" ~ entity.name ~ "?q=" ~ q | urlencode) }}>See all {{ count }} {{ entity.plural | lower }}</a>
-        </li>
-        {% endif %}
-    </ul>
-</div>
+<h2 class="search-heading">{{ entity.plural }}</h2>
+<ul>
+    {% for item, match in items %}
+    <li>
+        {{ link_chip("/inventory/" ~ entity.name ~ "/" ~ item.id, item.get(entity.display_field) or '#' ~ item.id, entity.icon, entity.color_id) }}
+        {% if match %}<span class="match">{{ match }}</span>{% endif %}
+    </li>
+    {% endfor %}
+    {% if count > items | length and not entity.junction %}
+    <li><a {{ nav("/inventory/" ~ entity.name ~ "?q=" ~ q | urlencode) }}>See all {{ count }} {{ entity.plural | lower }}</a></li>
+    {% endif %}
+</ul>
 {% endfor %}
 
 {% if documents %}
-<h2 class="search-heading">
-    <i data-lucide="book-open" class="icon"></i>
-    Documents
-</h2>
-<div class="search-results">
-    <ul>
-        {% for doc in documents %}
-        <li>
-            <a class="search-result-item" {{ nav("/document/" ~ doc.id) }}>{{ doc.title or 'Untitled' }}</a>
-        </li>
-        {% endfor %}
-    </ul>
-</div>
+<h2 class="search-heading">Documents</h2>
+<ul>
+    {% for doc, match in documents %}
+    <li>
+        {{ link_chip("/document/" ~ doc.id, doc.title or 'Untitled', "book-open", 8) }}
+        {% if match %}<span class="match">{{ match }}</span>{% endif %}
+    </li>
+    {% endfor %}
+</ul>
 {% endif %}
 
 {% if not results and not documents %}
-{{ empty("search", "Nothing found. Try a shorter word." if q else "Type a word in the search box to find records and documents.") }}
+{{ empty("search", "Nothing found. Try a shorter word." if q else "Type a word to find records and documents.") }}
 {% endif %}
+</div>
 {% endblock %}

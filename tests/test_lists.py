@@ -1,6 +1,7 @@
 """Filters, paging and search on the list and search pages."""
 
 import json
+import re
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -51,7 +52,7 @@ def _check_filters_and_paging(base_url: str) -> None:
     html = f"{base_url}/inventory/service"
     page = _page(f"{html}?{query}&nonsense=1")
     assert "zz-page-on" in page and "zz-page-off" not in page
-    assert '<option value="active" selected>' in page
+    assert ">Status: active</button>" in page
 
     first = _page(f"{html}?q=zz-page&criticality=false")
     assert "1–50 of 57" in first and "zz-page-50" not in first
@@ -136,3 +137,62 @@ def test_list_filters_on_any_field(base_url: str) -> None:
                 _page(f"{html}?{urlencode({name: value})}")
     finally:
         _send(f"{api}/{service}", method="DELETE")
+
+
+def test_list_columns_and_sorting(base_url: str) -> None:
+    api = f"{base_url}/api/inventory/service"
+    ids = [
+        _send(api, {"name": name, "category": "zz-sort", **extra})["id"]
+        for name, extra in (
+            ("zz-sort9", {"port": 90}),
+            ("zz-sort10", {"port": 1000}),
+            ("zz-sort-none", {}),
+        )
+    ]
+    html = f"{base_url}/inventory/service?category=zz-sort"
+
+    def names(query: str) -> list[str]:
+        page = _page(f"{html}&{query}")
+        return re.findall(r'data-row-name="(zz-sort[^"]*)"', page)
+
+    try:
+        assert names("_sort=port") == ["zz-sort9", "zz-sort10", "zz-sort-none"]
+        assert names("_sort=-port") == ["zz-sort10", "zz-sort9", "zz-sort-none"]
+        assert names("_sort=-name") == ["zz-sort-none", "zz-sort10", "zz-sort9"]
+        assert names("_sort=name") == ["zz-sort9", "zz-sort10", "zz-sort-none"]
+        # Columns come from the address, with the name always there.
+        page = _page(f"{html}&_show=port,nonsense")
+        assert 'id="sort-port"' in page and 'id="sort-name"' in page
+        assert 'id="sort-status"' not in page and "nonsense" not in page
+        assert "{{table service category=zz-sort show:name,port}}" in page
+        # What cannot be is ignored.
+        assert names("_sort=nonsense") == names("_sort=&_show=,,")
+    finally:
+        for service in ids:
+            _send(f"{api}/{service}", method="DELETE")
+
+
+def test_sort_with_mixed_stored_values() -> None:
+    from homebase.core.config import schema
+    from homebase.server.inventory import _sorted
+
+    port = schema.get_entity("service").fields["port"]
+    values = ["x", 3, None, "2", float("nan"), "", 10**400, True, ["a"]]
+    found = [r["port"] for r in _sorted([{"port": v} for v in values], port, False)]
+    assert found[:6] == [True, "2", 3, 10**400, ["a"], "x"]
+
+
+def test_documents_list(base_url: str) -> None:
+    text = {
+        "title": "zz-rows",
+        "markdown": "{{table service}}\n\n# [zz heading](homebase://host/1) **bold**",
+        "related_entities": "homebase://host/999999",
+    }
+    doc = json.load(urlopen(f"{base_url}/api/document", urlencode(text).encode()))["id"]
+    try:
+        page = _page(f"{base_url}/document/")
+        assert "<p>zz heading bold</p>" in page
+        assert f'data-url="/api/document/{doc}"' in page
+        assert "#999999 (deleted)" in page
+    finally:
+        _send(f"{base_url}/api/document/{doc}", method="DELETE")

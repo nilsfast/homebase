@@ -5,8 +5,6 @@
 .icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 4px; border: 0; border-radius: var(--radius-6); background: none; color: var(--text-dim); cursor: pointer; }
 .icon-button:hover { background: var(--hover); color: var(--text); }
 kbd { font: 500 var(--size-12)/1 var(--font); padding: 3px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: var(--radius-4); background: var(--bg); color: var(--text-dim); white-space: nowrap; }
-.palette-button { min-height: 24px; border: 0; background: none; padding: 4px; margin-left: -60px; cursor: pointer; border-radius: var(--radius-6); }
-.menubar-search input { padding-right: 60px; }
 
 .link-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 0 7px 0 4px; border-radius: var(--radius-6); background: var(--hover); color: var(--text); font-size: inherit; line-height: 1.55; text-decoration: none; vertical-align: bottom; margin-bottom: 1px; cursor: pointer; text-indent: 0; }
 .link-chip:hover { background: color-mix(in srgb, var(--text) 10%, var(--bg)); }
@@ -81,10 +79,12 @@ kbd { font: 500 var(--size-12)/1 var(--font); padding: 3px 6px; border: 1px soli
 .cm-block:is(:hover, :focus-within, .open) .cm-block-bar { opacity: 1; }
 .bar-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 2px 8px; border: 0; border-radius: var(--radius-6); background: none; color: var(--text-dim); font: 500 var(--size-12)/1.4 var(--font); cursor: pointer; }
 .bar-chip:hover { background: var(--hover); color: var(--text); }
-.bar-chip[aria-pressed="true"] { color: var(--accent); }
+:is(a, button).bar-chip { text-decoration: none; }
+.bar-chip:is([aria-pressed="true"], [aria-current="true"]) { color: var(--accent); }
 .bar-chip .icon { width: 14px; height: 14px; }
 .bar-filter { display: inline-flex; border-radius: var(--radius-6); background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
-.bar-filter button { border: 0; background: none; padding: 2px 6px; color: var(--accent); cursor: pointer; }
+.bar-filter :is(button, a) { display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; padding: 2px 6px; color: var(--accent); cursor: pointer; }
+.bar-filter .bar-chip { color: var(--accent); }
 .bar-filter .icon { width: 12px; height: 12px; }
 .cm-block-body, .cm-table { font-size: var(--size-13); line-height: 1.5; }
 .cm-block-body .block-field { padding: 2px 8px; font-size: var(--size-15); }
@@ -199,8 +199,6 @@ hb-field.badge { display: inline-flex; align-items: center; margin: 0; padding: 
     .doc .cm-editor { margin-left: 0; padding-left: 0; }
     .doc .cm-handle { left: auto; right: 0; background: var(--bg); border-radius: var(--radius-6); box-shadow: 0 1px 5px color-mix(in srgb, var(--shade) 15%, transparent); padding: 0; }
     .doc .cm-drop { left: 0; }
-    .palette-button { display: none; }
-    .menubar-search input { padding-right: 10px; }
     .shortcuts dl > div { flex-direction: column; gap: 4px; }
     .shortcuts dt { flex-basis: auto; }
 }
@@ -209,8 +207,8 @@ hb-field > a { display: inline-block; max-width: 100%; }
 
 /* ── Touch: everything that can be tapped is 44px. Last, so it wins. ── */
 @media (pointer: coarse) {
-    :is(.btn, .nav-item, .bar-chip, .bar-filter button, .icon-button, .doc-chip .icon-button, .field-edit, .palette-button, .toast button, .picker [role="option"], select, textarea, input:not([type="checkbox"], [type="radio"]), hb-field) { min-height: 44px; }
-    :is(.icon-button, .doc-chip .icon-button, .field-edit, .bar-filter button) { min-width: 44px; }
+    :is(.btn, .nav-item, .bar-chip, .bar-filter button, .icon-button, .doc-chip .icon-button, .field-edit, .search-field, .bar-filter a, .toast button, .picker [role="option"], select, textarea, input:not([type="checkbox"], [type="radio"]), hb-field) { min-height: 44px; }
+    :is(.icon-button, .doc-chip .icon-button, .field-edit, .bar-filter :is(button, a)) { min-width: 44px; }
     :is(.data-table td, .props dd, .doc-related, .home-list, .search-results, .page-crumbs) a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; }
     hb-field { align-content: center; }
     /* The block handle lies over the text of its line. */

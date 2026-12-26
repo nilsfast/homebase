@@ -10,6 +10,7 @@
     <script src="/static/htmx.min.js"></script>
     <script src="/static/lucide.min.js"></script>
     <script type="module" src="/static/app.js"></script>
+    <script type="module" src="/static/list.js"></script>
     <link rel="stylesheet" href="/static/style.css" />
     <link rel="stylesheet" href="/static/editor.css" />
     {% block head %}{% endblock %}
@@ -23,8 +24,11 @@
         </a>
 
         <div class="menubar-search">
-            <input type="search" name="q" placeholder="Search everything…" value="{{ q or '' }}" hx-get="/search" hx-target="#main-content" hx-swap="innerHTML" hx-trigger="input changed delay:300ms, search" hx-push-url="false" />
-            <button type="button" id="palette-button" class="palette-button" title="Jump to anything" aria-label="Jump to anything"><kbd data-keys="Ctrl+K">Ctrl+K</kbd></button>
+            <a class="search-field" href="/search" data-action="palette">
+                <i data-lucide="search" class="icon" aria-hidden="true"></i>
+                <span>Search everything…</span>
+                <kbd data-keys="Ctrl+K">Ctrl+K</kbd>
+            </a>
         </div>
     </nav>
 

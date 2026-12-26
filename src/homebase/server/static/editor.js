@@ -10,7 +10,7 @@ import {
 } from "./codemirror.js";
 import {
     api, button, createItems, createRecord, deleteWithUndo, getSchema, h, icon, keys, linkItems, links, loadLinks, navigate, pick,
-    pickColumns, pickFilter, pickFilterValue, pickValue, pickable, rank, shown, toast,
+    pickColumns, pickFilter, pickFilterValue, pickValue, pickable, rank, shown, toast, copy,
 } from "./app.js";
 
 const COMMAND = /^\{\{\s*\w+\s+.*\}\}\s*$/;
@@ -182,21 +182,6 @@ const livePreview = ViewPlugin.fromClass(class {
 });
 
 const namesLoaded = StateEffect.define();
-
-export async function copy(text) {
-    try { await navigator.clipboard.writeText(text); toast("Copied"); } catch {
-        // The clipboard API needs https or localhost; homelabs are often plain http.
-        const before = document.activeElement;
-        const area = h("textarea", { style: "position:fixed;opacity:0" });
-        area.value = text;
-        document.body.append(area);
-        area.select();
-        const done = document.execCommand("copy");
-        area.remove();
-        before?.focus({ preventScroll: true });
-        toast(done ? "Copied" : "The browser did not allow copying");
-    }
-}
 
 /* ── Blocks: Markdown tables, live tables and values ── */
 

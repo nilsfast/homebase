@@ -1,11 +1,21 @@
 {% extends base_template %}
 {% block title %}Documents — homebase{% endblock %}
-{% from "components.html" import nav, page_head, notice, empty %}
+{% from "components.html" import nav, link_chip, page_head, notice, empty %}
 {% block content %}
 {% call page_head("Documents") %}
 <a class="btn btn-primary" {{ nav("/document/new") }}><i data-lucide="plus"></i> New document</a>
 {% endcall %}
 
+{# Rows are hidden while typing by static/list.js. #}
+{% if docs | length > 8 %}
+<div class="filter-bar doc-filter needs-js">
+    <div class="filter-search">
+        <input type="search" id="doc-filter" aria-label="Filter documents" placeholder="Filter documents…" />
+    </div>
+</div>
+{% endif %}
+
+<div data-refresh="documents">
 {% if not has_handbook %}
 {% call notice("tip", "There is no family handbook yet") %}
 <p>One page that tells your relatives what to do.</p>
@@ -16,22 +26,23 @@
 {% endif %}
 
 {% if docs %}
-<div class="doc-grid">
-    {% for doc in docs %}
-    <div class="doc-item">
-        <h3>
-            <a {{ nav("/document/" ~ doc.id) }}>
-                {{ doc.title }}
-            </a>
-        </h3>
-        {% if doc.handbook %}<a class="badge" href="/handbook">Family handbook</a>{% endif %}
-        {% if doc.description %}<p>{{ doc.description }}</p>{% endif %}
-    </div>
+<ul class="doc-list">
+    {% for doc, excerpt, chips in docs %}
+    <li class="doc-row">
+        <div class="doc-row-head">
+            <a class="doc-row-title" {{ nav("/document/" ~ doc.id) }}>{{ doc.title or 'Untitled' }}</a>
+            {% if doc.handbook %}<a class="badge" href="/handbook">Family handbook</a>{% endif %}
+        </div>
+        {% if excerpt %}<p>{{ excerpt }}</p>{% endif %}
+        {% if chips %}<span class="chips">{% for url, name, icon, color in chips %}{{ link_chip(url, name, icon, color) }}{% endfor %}</span>{% endif %}
+        <button type="button" class="icon-button row-delete needs-js" data-action="delete-row" data-url="/api/document/{{ doc.id }}" data-name="{{ doc.title or 'Untitled' }}" aria-label="Delete {{ doc.title or 'Untitled' }}" title="Delete"><i data-lucide="trash-2" class="icon" aria-hidden="true"></i></button>
+    </li>
     {% endfor %}
-</div>
+</ul>
 {% else %}
 {% call empty("book-open", "No documents yet. Write down how something works or what to do when it breaks.") %}
 <a class="btn" {{ nav("/document/new") }}><i data-lucide="plus"></i> New document</a>
 {% endcall %}
 {% endif %}
+</div>
 {% endblock %}

@@ -164,6 +164,21 @@ export async function deleteWithUndo(apiUrl, name, after, verb = "deleted") {
     });
 }
 
+export async function copy(text, done = "Copied") {
+    try { await navigator.clipboard.writeText(text); toast(done); } catch {
+        // The clipboard API needs https or localhost; homelabs are often plain http.
+        const before = document.activeElement;
+        const area = h("textarea", { class: "visually-hidden" });
+        area.value = text;
+        document.body.append(area);
+        area.select();
+        const copied = document.execCommand("copy");
+        area.remove();
+        before?.focus({ preventScroll: true });
+        toast(copied ? done : "The browser did not allow copying");
+    }
+}
+
 /* ── Picker: one keyboard-friendly list for every choice in the app ── */
 
 /** Best matches first: names that start with the text, then words that do, then the rest. */
@@ -376,6 +391,15 @@ let opening = false;
 export async function openPalette(query = "") {
     if (opening || document.querySelector("dialog[open]")) return;
     opening = true;
+    // Typing does not wait for the names to arrive.
+    const early = (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key.length === 1) query += e.key;
+        else if (e.key === "Backspace") query = query.slice(0, -1);
+        else return;
+        e.preventDefault();
+    };
+    document.addEventListener("keydown", early, true);
     try {
         const [schema] = await Promise.all([getSchema(), loadLinks()]);
         const kinds = Object.values(schema.entities).filter((e) => !e.junction);
@@ -400,7 +424,10 @@ export async function openPalette(query = "") {
                 ...createItems(schema, q, (link) => navigate(link.url)),
             ] : [],
         });
-    } catch (error) { toast(error.message); } finally { opening = false; }
+    } catch (error) { toast(error.message); } finally {
+        opening = false;
+        document.removeEventListener("keydown", early, true);
+    }
 }
 
 /* ── The … menu of a record page ── */
@@ -441,7 +468,12 @@ document.addEventListener("keydown", (e) => {
         openPalette();
     }
 });
-document.getElementById("palette-button")?.addEventListener("click", () => openPalette());
+// The search field in the top bar: typing on it opens the palette with that text.
+document.addEventListener("keydown", (e) => {
+    if (e.key.length !== 1 || e.key === " " || e.ctrlKey || e.metaKey || e.altKey || !e.target.matches?.(".search-field")) return;
+    e.preventDefault();
+    openPalette(e.key);
+});
 document.querySelectorAll("[data-keys]").forEach((el) => { el.textContent = keys(el.dataset.keys); });
 
 /* ── Record fields, edited where they are shown ── */
@@ -510,6 +542,9 @@ customElements.define("hb-field", class extends HTMLElement {
         const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
         const old = this.old;
         if (same(value, old)) { this.stop(); return true; }
+        // A page may word the message itself, e.g. when the row leaves a filtered list.
+        const saving = new CustomEvent("hb:saving", { bubbles: true, detail: {} });
+        this.dispatchEvent(saving);
         this.saving = true;
         try {
             await api(this.url, { method: "PUT", body: { [this.dataset.name]: value } });
@@ -523,7 +558,7 @@ customElements.define("hb-field", class extends HTMLElement {
         this.stop();
         if (focused) this.focus({ preventScroll: true });
         await refreshPage();
-        toast(`${this.def.label} saved`, undo && (() => { this.old = value; this.save(old, false); }));
+        toast(saving.detail.message?.() || `${this.def.label} saved`, undo && (() => { this.old = value; this.save(old, false); }));
         return true;
     }
 
@@ -679,6 +714,7 @@ export async function refreshPage() {
     lucide.createIcons();
     document.title = page.querySelector("title")?.textContent.trim() || document.title; // a renamed record
     if (key && document.activeElement === document.body) main.querySelector(key)?.focus({ preventScroll: true });
+    document.dispatchEvent(new CustomEvent("hb:refreshed"));
 }
 
 /* ── The document page loads the editor only when needed ── */
