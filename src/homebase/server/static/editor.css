@@ -175,6 +175,7 @@ hb-field:hover .field-edit, .field-edit:focus-visible { opacity: 1; }
 .add-line hb-field:has(input, textarea, .field-editor)::before { content: attr(data-label); grid-row: 1; color: var(--text-dim); padding-top: 4px; }
 .add-line hb-field:has(input, textarea, .field-editor) > * { grid-column: 2; }
 .add-line hb-field:has(.field-editor) { grid-template-columns: minmax(0, 1fr); }
+.add-line hb-field:has(.field-editor)::before { font-weight: 600; }
 .add-line hb-field:has(.field-editor) > * { grid-column: 1; grid-row: auto; }
 @media (max-width: 768px) {
     .add-line hb-field:has(input, textarea, .field-editor) { grid-template-columns: minmax(0, 1fr); }

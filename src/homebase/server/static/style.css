@@ -637,6 +637,16 @@ textarea {
     min-width: 0;
 }
 
+/* The title of a connection is the record it connects */
+.doc-title .link-chip {
+    background: none;
+    padding: 0;
+}
+
+.record .doc-bar > span {
+    padding: 2px 8px;
+}
+
 .record-tags {
     display: flex;
     flex-wrap: wrap;
