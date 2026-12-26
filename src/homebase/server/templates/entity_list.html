@@ -9,7 +9,7 @@
 {% set new_attrs %}href="{{ new_url }}" data-action="new" data-kind="{{ entity.name }}" data-prefill='{{ where | tojson }}'{% endset %}
 <div data-refresh="list-head">
 {% call page_head(entity.plural) %}
-<a class="btn btn-primary" {{ new_attrs | safe }}><i data-lucide="plus"></i> New {{ entity.label | lower }}</a>
+<a class="btn btn-primary" {{ new_attrs }}><i data-lucide="plus"></i> New {{ entity.label | lower }}</a>
 {% endcall %}
 </div>
 
@@ -107,7 +107,7 @@
 {% endcall %}
 {% else %}
 {% call empty("inbox", "No " ~ entity.plural | lower ~ " yet.") %}
-<a class="btn" {{ new_attrs | safe }}><i data-lucide="plus"></i> New {{ entity.label | lower }}</a>
+<a class="btn" {{ new_attrs }}><i data-lucide="plus"></i> New {{ entity.label | lower }}</a>
 {% endcall %}
 {% endif %}
 {% endif %}

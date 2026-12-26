@@ -438,7 +438,7 @@ function recordMenu({ kind, id, name, label, warning, next }) {
         placeholder: `${label}…`,
         items: [
             { name: "New document about this", icon: "file-plus", run: () => navigate(`/document/new?related=${encodeURIComponent(link)}`) },
-            { name: "Copy link for documents", icon: "link", run: async () => (await import("./editor.js")).copy(`<${link}>`) },
+            { name: "Copy link for documents", icon: "link", run: () => copy(`<${link}>`) },
             { name: `Delete ${label.toLowerCase()}`, hint: warning, icon: "trash-2", danger: true,
                 run: () => deleteWithUndo(`/api/inventory/${kind}/${id}`, name, () => navigate(next)) },
         ],

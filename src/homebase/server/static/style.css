@@ -321,11 +321,6 @@ body {
     margin-bottom: var(--space-16);
 }
 
-.doc-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(100px, 0.5fr));
-    gap: 16px;
-}
 
 .doc-item {
     padding: 16px;
@@ -378,16 +373,7 @@ body {
     color: var(--on-accent);
 }
 
-.btn-danger {
-    border-color: var(--bad);
-    color: var(--bad);
-}
 
-.btn-danger:hover {
-    background: var(--bad);
-    border-color: var(--bad);
-    color: var(--bg);
-}
 
 .btn-sm {
     min-height: 24px;
@@ -407,10 +393,6 @@ body {
     color: var(--text);
 }
 
-.btn-ghost.btn-danger:hover {
-    background: color-mix(in srgb, var(--bad) 10%, var(--bg));
-    color: var(--bad);
-}
 
 /* ── Table ────────────────────── */
 .table-wrap {
