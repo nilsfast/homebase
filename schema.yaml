@@ -9,6 +9,7 @@ entities:
     service:
         icon: server
         label: Service
+        list_columns: [name, project, host, state, status]
         # Information Section will now include name, decription, and criticality by default.
         # Additional fields can be speicified
         information:
@@ -20,6 +21,8 @@ entities:
             - lifecycle_status
             # Dependencies will include diagrams and lists of related services and hosts, as well as impact analysis tools
             - dependencies
+            # Plain-language answers for relatives
+            - handover
         # Custom sections can also be defined for more specific needs. They do not have to be enabled
         sections:
             hosting_information:
@@ -33,6 +36,13 @@ entities:
                             target: host,
                             related_name: "Hosted Services",
                         }
+            container:
+                label: Container
+                fields:
+                    project: { type: string, label: "Project" }
+                    image: { type: string, label: "Image" }
+                    ports: { type: tags, label: "Published Ports" }
+                    state: { type: string, label: "State" }
 
     host:
         icon: hard-drive
@@ -43,6 +53,8 @@ entities:
         enabled_sections:
             - lifecycle_status
             - dependencies
+            # Plain-language answers for relatives
+            - handover
         sections:
             network_information:
                 label: Network Information
@@ -51,3 +63,17 @@ entities:
                     os: { type: string, label: "Operating System" }
                     specs: { type: json, label: "Specifications" }
                     location: { type: string, label: "Physical Location" }
+
+# What `homebase sync docker` fills in. Left: what it finds. Right: your field.
+collector:
+    docker:
+        entity: service
+        host_field: host
+        fields:
+            name: name
+            project: project # tells apart services with the same name
+            image: image
+            ports: ports
+            state: state
+        # A collected service is "undocumented" while all of these are empty
+        documentation: [description, purpose, if_off]

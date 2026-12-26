@@ -1,0 +1,72 @@
+import re
+from collections.abc import Callable
+
+from markdown_it import MarkdownIt
+from markdown_it.token import Token
+from markupsafe import Markup
+
+# js-default: tables on, raw HTML escaped, javascript:/file:/data: links refused.
+# breaks: a line break stays a line break, as in the editor.
+_md = MarkdownIt("js-default", {"breaks": True})
+
+_TASK = re.compile(r"\[([ xX])\] ")
+_CALLOUT = re.compile(r"\[!(\w+)\][ \t]*")
+CALLOUTS = ("note", "tip", "important", "warning", "caution")
+
+
+def _tasks_and_callouts(tokens: list[Token]) -> None:
+    """- [ ] to do, - [x] done, and > [!warning] Title."""
+    for outer, paragraph, inline in zip(tokens, tokens[1:], tokens[2:]):
+        if paragraph.type != "paragraph_open" or not inline.children:
+            continue
+        children = inline.children
+        first = children[0]
+        if outer.type == "list_item_open" and (task := _TASK.match(first.content)):
+            outer.attrSet("class", "task")
+            mark = "☐" if task[1] == " " else "☑"
+            first.content = f"{mark} {first.content[task.end() :]}"
+        elif outer.type == "blockquote_open" and (
+            callout := _CALLOUT.match(first.content)
+        ):
+            kind = callout[1].lower()
+            style = kind if kind in CALLOUTS else "note"
+            outer.attrSet("class", f"callout callout-{style}")
+            first.content = first.content[callout.end() :]
+            end = next(
+                (i for i, c in enumerate(children) if c.type.endswith("break")),
+                len(children),
+            )
+            if end == 1 and not first.content:
+                first.content = kind.capitalize()
+            children.insert(end, Token("strong_close", "strong", -1))
+            children.insert(0, Token("strong_open", "strong", 1))
+
+
+def render_markdown(
+    text: str, resolve: Callable[[str], tuple[str, str | None]]
+) -> Markup:
+    """Render untrusted Markdown to safe HTML.
+
+    `resolve` turns a homebase:// link into (current name, URL or None).
+    <homebase://host/1> shows the record's current name; [text](homebase://host/1)
+    keeps its own text. Without a URL the name is shown as plain text.
+    """
+    tokens = _md.parse(text or "")
+    for token in tokens:
+        plain = False
+        children = token.children or []
+        for i, child in enumerate(children):
+            if child.type == "link_open":
+                link = str(child.attrs.get("href", ""))
+                if not link.startswith("homebase://"):
+                    continue
+                name, url = resolve(link)
+                if child.markup == "autolink":
+                    children[i + 1].content = name
+                plain = url is None
+                child.attrs = {} if url is None else {"href": url}
+                child.tag = "span" if plain else "a"
+            elif child.type == "link_close" and plain:
+                child.tag, plain = "span", False
+    _tasks_and_callouts(tokens)
+    return Markup(_md.renderer.render(tokens, _md.options, {}))

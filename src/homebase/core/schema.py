@@ -10,6 +10,11 @@ import yaml
 # CONSTANTS
 
 MAX_COLORS = 12  # for auto-assigning entity colors
+# Entity names end up in URLs, table names and homebase:// links; "_..." tables
+# and homebase://document/<id> are the app's own.
+_ENTITY_NAME = re.compile(r"(?!_)[\w-]+")
+# Used by the list pages and the API; "_..." keys are written by the server only.
+_RESERVED_FIELDS = {"id", "q", "limit", "offset"}
 
 # Predefined section templates activated via enabled_sections
 _PREDEFINED_SECTIONS: dict[str, dict] = {
@@ -34,6 +39,19 @@ _PREDEFINED_SECTIONS: dict[str, dict] = {
                 "target": "*",
                 "many": True,
             },
+        },
+    },
+    # Written for relatives, not for the owner: plain language only.
+    "handover": {
+        "label": "For the family",
+        "fields": {
+            "purpose": {"type": "markdown", "label": "What is this for?"},
+            "if_off": {
+                "type": "markdown",
+                "label": "What happens if it is switched off?",
+            },
+            "who_knows": {"type": "string", "label": "Who else knows about it?"},
+            "renewal_date": {"type": "date", "label": "Renews on"},
         },
     },
 }
@@ -146,7 +164,7 @@ def _validate_email(value: Any, _: dict) -> tuple[bool, Any]:
 def _validate_enum(value: Any, field_def: dict) -> tuple[bool, Any]:
     options = field_def.get("options", [])
     if value not in options:
-        return False, f"must be one of {options}"
+        return False, f"must be one of: {', '.join(options)}"
     return True, value
 
 
@@ -228,6 +246,39 @@ _VALIDATORS: dict[str, Any] = {
 }
 
 
+def is_id(text: str) -> bool:
+    """Whether text can be a record number. int() raises on enormous ones."""
+    return text.isdecimal() and len(text) <= 18
+
+
+def parse_text(ftype: str, raw: str, *, many: bool = False) -> Any:
+    """Turn text (CLI flag, query string, container label) into a field value.
+
+    Does not validate: text that does not fit the type is returned unchanged, so
+    the validator can report it.
+    """
+    if ftype in ("tags", "list") or (ftype == "relation" and many):
+        if raw.lstrip().startswith("["):
+            try:
+                return json.loads(raw)
+            except ValueError:
+                return raw
+        parts = [p.strip() for p in raw.split(",") if p.strip()]
+        if ftype == "relation":
+            return [parse_text("relation", p) for p in parts]
+        return parts
+    if ftype == "relation":
+        return int(raw) if is_id(raw.strip()) else raw
+    if ftype == "boolean":
+        return {"true": True, "false": False}.get(raw.strip().lower(), raw)
+    if ftype in ("number", "json"):
+        try:
+            return json.loads(raw)
+        except ValueError:
+            return raw
+    return raw
+
+
 # Schema loader & manager
 
 
@@ -263,9 +314,21 @@ class FieldDef:
     )
 
     def __init__(self, name: str, raw: dict):
+        if not isinstance(name, str):
+            raise SchemaError(f"field name '{name}' is not text, put it in quotes")
+        if name in _RESERVED_FIELDS or name.startswith("_"):
+            raise SchemaError(
+                f"field '{name}': this name is used by homebase, rename the field"
+            )
         self.name = name
         self.raw = raw
-        self.type = FieldType(raw.get("type", "string"))
+        try:
+            self.type = FieldType(raw.get("type", "string"))
+        except ValueError:
+            raise SchemaError(
+                f"field '{name}': unknown type '{raw['type']}'. "
+                f"Types: {', '.join(t.value for t in FieldType)}"
+            ) from None
         self.required = raw.get("required", False)
         self.default = raw.get("default")
         self.many = raw.get("many", False)
@@ -274,8 +337,31 @@ class FieldDef:
         self.options = raw.get("options", [])  # enum options
         self.searchable = raw.get("searchable", True)
         self.hidden = raw.get("hidden", False)  # hide from list views
-        self.label = raw.get("label", name.replace("_", " ").title())
+        self.label = str(raw.get("label", name.replace("_", " ").title()))
         self.display = raw.get("display")  # UI display hint, e.g. "chips"
+        self._check()
+
+    def _check(self) -> None:
+        """Fail at startup for what would otherwise fail on every save."""
+        where = f"field '{self.name}'"
+        if self.type == FieldType.ENUM and (
+            not self.options or not all(isinstance(o, str) for o in self.options)
+        ):
+            # Forms and filters send text; YAML reads yes/no/on/off as true/false
+            raise SchemaError(
+                f"{where}: enum needs 'options' that are text, put numbers and "
+                "yes/no/on/off in quotes"
+            )
+        if pattern := self.raw.get("pattern"):
+            try:
+                re.compile(pattern)
+            except (re.error, TypeError) as e:
+                raise SchemaError(f"{where}: invalid pattern: {e}") from None
+        if self.default is not None:
+            ok, result = _VALIDATORS[self.type](self.default, self.raw)
+            if not ok:
+                raise SchemaError(f"{where}: invalid default: {result}")
+            self.default = result  # e.g. an unquoted YAML date becomes text
 
     @property
     def is_relation(self) -> bool:
@@ -331,7 +417,7 @@ class TagDef:
 
     def __init__(self, name: str, raw: dict):
         self.name = name
-        self.label = raw.get("label", name.replace("_", " ").title())
+        self.label = str(raw.get("label", name.replace("_", " ").title()))
 
     def to_field_raw(self) -> dict:
         """Return a field definition dict suitable for use in an entity section."""
@@ -350,7 +436,7 @@ class SectionDef:
         self.name = name
         self.predefined = predefined
         self.label = raw.get("label", name.replace("_", " ").title())
-        raw_fields = raw.get("fields", {})
+        raw_fields = raw.get("fields") or {}
         self.fields: dict[str, FieldDef] = {
             fname: FieldDef(fname, fdef if isinstance(fdef, dict) else {"type": fdef})
             for fname, fdef in raw_fields.items()
@@ -387,11 +473,12 @@ class EntityDef:
         self.name = name
         self.raw = raw
         self.icon = raw.get("icon", "box")
-        self.label = raw.get("label", name.replace("_", " ").title())
-        self.plural = raw.get("plural", self.label + "s")
+        self.label = str(raw.get("label", name.replace("_", " ").title()))
+        self.plural = str(raw.get("plural", self.label + "s"))
         self.junction = raw.get("junction", None)
         self.color_id = raw.get("color_id", None)
         self.sections: dict[str, SectionDef] = {}
+        self.fields: dict[str, FieldDef] = {}
 
         if "information" in raw or "enabled_sections" in raw or "sections" in raw:
             self._build_from_sections(raw, tags or {})
@@ -403,7 +490,13 @@ class EntityDef:
 
         self.display_field = raw.get("display_field", next(iter(self.fields)))
         self.sort_default = raw.get("sort_default", self.display_field)
-        self.list_columns = raw.get("list_columns", [])
+        self.list_columns = raw.get("list_columns") or []
+        for fname in [self.display_field, *self.list_columns]:
+            if fname not in self.fields:
+                raise SchemaError(
+                    f"Entity '{name}': display_field or list_columns names "
+                    f"unknown field '{fname}'"
+                )
 
         if not self.list_columns:
             self.list_columns = [
@@ -412,8 +505,11 @@ class EntityDef:
                     self.fields.values(),
                     key=lambda f: (not f.required, f.name),
                 )
-                if not f.hidden
-            ][:5]
+                if not f.hidden and f.name != self.display_field
+            ][:4]
+        # The title column links to the record, so every list needs it
+        if self.display_field not in self.list_columns:
+            self.list_columns = [self.display_field, *self.list_columns]
 
         if self.junction:
             if not isinstance(self.junction, dict):
@@ -428,18 +524,23 @@ class EntityDef:
     def _build_from_sections(self, raw: dict, tags: dict[str, TagDef]) -> None:
         """Build fields and sections from v2 schema layout."""
         # 1. Information section — default fields + injected tags + additional_fields
-        info_raw = raw.get("information", {})
+        info_raw = raw.get("information") or {}
         info_fields: dict[str, dict] = dict(_DEFAULT_INFO_FIELDS)
         for tag_name, tag_def in tags.items():
+            if tag_name in _DEFAULT_INFO_FIELDS:
+                raise SchemaError(
+                    f"tag '{tag_name}': every record has a field of that name, "
+                    "rename the tag"
+                )
             info_fields[tag_name] = tag_def.to_field_raw()
-        for fname, fdef in info_raw.get("additional_fields", {}).items():
+        for fname, fdef in (info_raw.get("additional_fields") or {}).items():
             info_fields[fname] = fdef if isinstance(fdef, dict) else {"type": fdef}
         self.sections["information"] = SectionDef(
             "information", {"label": "Information", "fields": info_fields}
         )
 
         # 2. Predefined sections activated by enabled_sections
-        for section_key in raw.get("enabled_sections", []):
+        for section_key in raw.get("enabled_sections") or []:
             if section_key not in _PREDEFINED_SECTIONS:
                 raise SchemaError(
                     f"Entity '{self.name}': unknown predefined section '{section_key}'"
@@ -449,20 +550,19 @@ class EntityDef:
             )
 
         # 3. Custom sections
-        for sname, sdef in raw.get("sections", {}).items():
+        for sname, sdef in (raw.get("sections") or {}).items():
             self.sections[sname] = SectionDef(sname, sdef)
 
         # Flatten all section fields for validation
-        self.fields: dict[str, FieldDef] = {}
         for section in self.sections.values():
             self.fields.update(section.fields)
 
     def _build_from_flat_fields(self, raw: dict) -> None:
         """Build fields from legacy flat fields layout."""
-        raw_fields = raw.get("fields", {})
+        raw_fields = raw.get("fields") or {}
         if not raw_fields:
             raise SchemaError(f"Entity '{self.name}' has no fields defined")
-        self.fields: dict[str, FieldDef] = {
+        self.fields = {
             fname: FieldDef(fname, fdef if isinstance(fdef, dict) else {"type": fdef})
             for fname, fdef in raw_fields.items()
         }
@@ -511,6 +611,40 @@ class EntityDef:
         return d
 
 
+class CollectorDef:
+    """Which records and fields a collector source (e.g. docker) fills."""
+
+    __slots__ = ("source", "entity", "fields", "host_field", "documentation")
+
+    def __init__(self, source: str, raw: dict, entities: dict[str, EntityDef]):
+        self.source = source
+        self.entity: str = raw.get("entity", "")
+        if self.entity not in entities:
+            raise SchemaError(f"collector '{source}': unknown entity '{self.entity}'")
+        known = entities[self.entity].fields
+        # Collected fact -> field name, e.g. {"image": "container_image"}
+        self.fields: dict[str, str] = raw.get("fields", {})
+        # Relation field that points to the record of the reporting host
+        self.host_field: str | None = raw.get("host_field")
+        # A collected record counts as undocumented while all of these are empty
+        self.documentation: list[str] = raw.get(
+            "documentation", ["description"] if "description" in known else []
+        )
+        for fname in [*self.fields.values(), *self.documentation]:
+            if fname not in known:
+                raise SchemaError(f"collector '{source}': unknown field '{fname}'")
+        if self.host_field and (
+            self.host_field not in known
+            or not known[self.host_field].is_relation
+            or known[self.host_field].many
+            or known[self.host_field].target == "*"
+        ):
+            raise SchemaError(
+                f"collector '{source}': host_field must be a single relation "
+                "with a fixed target"
+            )
+
+
 class Schema:
     """
     The main schema manager.
@@ -522,22 +656,46 @@ class Schema:
     """
 
     def __init__(self, raw: dict):
-        raw_entities = raw.get("entities", {})
-        if not raw_entities:
+        raw_entities = raw.get("entities") if isinstance(raw, dict) else None
+        if not raw_entities or not isinstance(raw_entities, dict):
             raise SchemaError(
                 "Schema must define at least one entity under 'entities:'"
             )
 
-        self.meta: dict = raw.get("meta", {})
-        self.globals: dict = raw.get("globals", {})
+        self.meta: dict = raw.get("meta") or {}
+        self.globals: dict = raw.get("globals") or {}
 
         self.tags: dict[str, TagDef] = {
-            tname: TagDef(tname, tdef) for tname, tdef in raw.get("tags", {}).items()
+            tname: TagDef(tname, tdef or {})
+            for tname, tdef in (raw.get("tags") or {}).items()
         }
 
         self.entities: dict[str, EntityDef] = {}
         for ename, edef in raw_entities.items():
-            self.entities[ename] = EntityDef(ename, edef, self.tags)
+            if (
+                not isinstance(ename, str)
+                or not _ENTITY_NAME.fullmatch(ename)
+                or ename == "document"
+            ):
+                raise SchemaError(
+                    f"Entity '{ename}': rename it. Use letters, digits, '-' and '_', "
+                    "not starting with '_', and not 'document'"
+                )
+            try:
+                self.entities[ename] = EntityDef(ename, edef or {}, self.tags)
+            except SchemaError as e:
+                if str(e).startswith("Entity "):
+                    raise
+                raise SchemaError(f"Entity '{ename}', {e}") from None
+            except (AttributeError, TypeError) as e:  # e.g. a list for a mapping
+                raise SchemaError(
+                    f"Entity '{ename}' is not laid out as expected: {e}"
+                ) from e
+
+        self.collectors: dict[str, CollectorDef] = {
+            source: CollectorDef(source, cdef or {}, self.entities)
+            for source, cdef in (raw.get("collector") or {}).items()
+        }
 
         self._validate_relations()
         self._build_reverse_relations()
@@ -552,17 +710,16 @@ class Schema:
     @classmethod
     def from_file(cls, path: str | Path) -> "Schema":
         path = Path(path)
-        text = path.read_text(encoding="utf-8")
-        if path.suffix in (".yaml", ".yml"):
-            data = yaml.safe_load(text)
-        elif path.suffix == ".json":
-            data = json.loads(text)
-        else:
-            # Try YAML first, fall back to JSON.
-            try:
-                data = yaml.safe_load(text)
-            except yaml.YAMLError:
+        try:
+            text = path.read_text(encoding="utf-8")
+            if path.suffix == ".json":
                 data = json.loads(text)
+            else:  # YAML also reads JSON
+                data = yaml.safe_load(text)
+        except OSError as e:
+            raise SchemaError(f"cannot read {path}: {e.strerror}") from e
+        except (ValueError, yaml.YAMLError) as e:
+            raise SchemaError(f"{path} is broken: {' '.join(str(e).split())}") from e
         return cls(data)
 
     @classmethod
@@ -584,7 +741,8 @@ class Schema:
         Args:
             entity_type: Key from schema.yaml entities.
             doc:         The document (dict) to validate.
-            partial:     If True, skip required-field checks (for PATCH updates).
+            partial:     For updates. Omitted fields are left alone, and a field
+                         sent as None stays None, which removes it from the record.
 
         Returns:
             Cleaned document with defaults applied and values coerced.
@@ -599,13 +757,18 @@ class Schema:
 
         for fname, fdef in entity.fields.items():
             value = doc.get(fname)
+            if value is None and not partial:
+                value = fdef.default
 
-            # Handle missing fields.
+            # Handle missing fields. A blank text does not count as filled in.
+            if fdef.required and isinstance(value, str) and not value.strip():
+                value = None
             if value is None:
-                if fdef.required and not partial:
+                if fdef.required and (not partial or fname in doc):
                     errors[fname] = "required"
-                elif fdef.default is not None:
-                    cleaned[fname] = fdef.default
+                elif partial:
+                    if fname in doc:
+                        cleaned[fname] = None
                 # else: field simply absent — fine.
                 continue
 
@@ -627,6 +790,13 @@ class Schema:
             for key, val in doc.items():
                 if key not in entity.fields and key not in cleaned:
                     cleaned[key] = val
+
+        # NaN, Infinity and half a surrogate pair would break every later page.
+        for key, value in cleaned.items():
+            try:
+                json.dumps(value, allow_nan=False, ensure_ascii=False).encode()
+            except TypeError, ValueError:
+                errors[key] = "contains a number or character that cannot be saved"
 
         if errors:
             raise ValidationError(errors)
@@ -702,13 +872,15 @@ class Schema:
         }
         for ename, edef in self.entities.items():
             for fdef in edef.relation_fields:
-                if fdef.target == "*":
-                    continue  # skip wildcard targets
-                self._reverse_relations[fdef.target].append(  # type: ignore
-                    {
-                        "entity": ename,
-                        "field": fdef.name,
-                        "many": fdef.many,
-                        "related_name": fdef.related_name,
-                    }
-                )
+                wildcard = fdef.target == "*"
+                for target in self.entities if wildcard else [fdef.target]:
+                    self._reverse_relations[target].append(  # type: ignore
+                        {
+                            "entity": ename,
+                            "field": fdef.name,
+                            "many": fdef.many,
+                            "related_name": fdef.related_name,
+                            # Stored as homebase:// links instead of bare ids
+                            "wildcard": wildcard,
+                        }
+                    )

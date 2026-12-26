@@ -4,3 +4,6 @@ dist/
 **.pyc
 __pycache__/
 *.egg-info/
+.tmp/
+.venv/
+node_modules/
