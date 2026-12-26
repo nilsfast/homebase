@@ -134,7 +134,7 @@ def test_every_page_works_with_an_unusual_schema(tmp_path: Path):
             seen.add(url)
             page = call(url)  # raises for 404 and 500
             links = re.findall(r'(?:href|hx-get)="(/(?!static)[^"#]*)', page)
-            queue |= set(links) - seen
+            queue |= set(links) - seen - {"/handbook.pdf"}  # not text
     finally:
         server.terminate()
         server.wait()

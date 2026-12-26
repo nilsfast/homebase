@@ -8,7 +8,11 @@ from fastapi.responses import HTMLResponse
 
 from homebase.core.config import db, schema, templates
 from homebase.core.schema import FieldType
-from homebase.server.helpers import _base_context, record_status
+from homebase.server.helpers import (
+    _base_context,
+    _resolve_relation,
+    record_status,
+)
 
 router = APIRouter()
 
@@ -42,30 +46,53 @@ def _noun(entity_type: str, n: int) -> str:
     return plural(n, entity.label.lower(), entity.plural.lower())
 
 
-def _record_entry(icon: str, text: str, entity_type: str, records: list[dict]) -> dict:
+def _row(entity_type: str, record: dict, **extra) -> dict:
+    entity = schema.get_entity(entity_type)
     return {
-        "icon": icon,
-        "text": text,
-        "href": f"/inventory/{entity_type}",
-        "details": [
-            (_name(entity_type, r), f"/inventory/{entity_type}/{r['id']}")
-            for r in records[:SHOW_NAMES]
-        ],
-        "more": max(len(records) - SHOW_NAMES, 0),
+        "entity": entity_type,
+        "id": record["id"],
+        "name": _name(entity_type, record),
+        "href": f"/inventory/{entity_type}/{record['id']}",
+        "icon": entity.icon,
+        "color": entity.color_id,
+        **extra,
     }
 
 
-def _entry(icon: str, text: str, href: str | None = None, details=()) -> dict:
-    return {"icon": icon, "text": text, "href": href, "details": details, "more": 0}
-
-
-def _upcoming_dates(records: dict[str, list[dict]], now: float) -> list[dict]:
-    today = date.fromtimestamp(now)
+def _known(entity_type: str, record: dict) -> str:
+    """Two things the collector found, to tell what a nameless container is."""
+    collector = schema.collectors[record["_source"]["source"]]
+    entity = schema.get_entity(entity_type)
     found = []
+    for name in (collector.host_field, *collector.fields.values()):
+        value = record.get(name or "")
+        if not value or name == entity.display_field or name not in entity.fields:
+            continue
+        if entity.fields[name].type == FieldType.RELATION:
+            value = _resolve_relation(entity.fields[name].target or "*", value)[0]
+        if isinstance(value, str):
+            found.append(value)
+    return " · ".join(found[:2])
+
+
+def _dates(records: dict[str, list[dict]], now: float) -> tuple[list, list]:
+    """Handover dates that are near or past, and date fields only partly filled in."""
+    today = date.fromtimestamp(now)
+    soon, undated = [], []
     for entity_type, items in records.items():
         section = schema.get_entity(entity_type).sections.get("handover")
         fields = section.fields.values() if section else []
         for field in (f for f in fields if f.type == FieldType.DATE):
+            empty = [r for r in items if not r.get(field.name)]
+            if empty and len(empty) < len(items):
+                undated.append(
+                    {
+                        "things": _noun(entity_type, len(empty)),
+                        "verb": "has" if len(empty) == 1 else "have",
+                        "label": field.label,
+                        "href": f"/inventory/{entity_type}?_show={field.name}",
+                    }
+                )
             for r in items:
                 try:
                     days = (date.fromisoformat(str(r.get(field.name))) - today).days
@@ -80,10 +107,18 @@ def _upcoming_dates(records: dict[str, list[dict]], now: float) -> list[dict]:
                     if days > 0
                     else f"overdue by {plural(-days, 'day')}"
                 )
-                text = f"{_name(entity_type, r)}: {field.label} {r[field.name]}, {when}"
-                href = f"/inventory/{entity_type}/{r['id']}"
-                found.append((days, _entry("calendar-clock", text, href)))
-    return [entry for _, entry in sorted(found, key=lambda pair: pair[0])]
+                row = _row(
+                    entity_type,
+                    r,
+                    days=days,
+                    when=when,
+                    field=field.name,
+                    label=field.label,
+                    value=r[field.name],
+                    managed=field.name in record_status(entity_type, r)["managed"],
+                )
+                soon.append(row)
+    return sorted(soon, key=lambda row: row["days"]), undated
 
 
 def attention(
@@ -91,50 +126,110 @@ def attention(
     syncs: list[dict],
     last_export: float | None,
     now: float,
-    export_href: str | None = None,
-) -> list[dict]:
-    """Everything the owner should look at. `records` maps entity type to records."""
-    entries = []
+    has_handbook: bool = False,
+) -> dict[str, list[dict]]:
+    """Everything the owner should look at. `records` maps entity type to records.
+
+    The keys are in the order of the page; `undated` is a hint, not a task.
+    """
+    dates, undated = _dates(records, now)
+    describe: list[dict] = []
+    missing: list[dict] = []
+    house: list[dict] = []
     for entity_type in dict.fromkeys(c.entity for c in schema.collectors.values()):
         items = records.get(entity_type, [])
         status = [(r, record_status(entity_type, r)) for r in items]
+        entity = schema.get_entity(entity_type)
         if found := [r for r, s in status if s["undocumented"]]:
-            text = f"{_noun(entity_type, len(found))} not described yet"
-            entry = _record_entry("pencil", text, entity_type, found)
-            entry["href"] += "?_undocumented=1"
-            entries.append(entry)
-        if found := [r for r, s in status if s["missing_since"]]:
-            text = f"{_noun(entity_type, len(found))} missing since the last sync"
-            entries.append(_record_entry("circle-help", text, entity_type, found))
+            rows = []
+            for r in found[:SHOW_NAMES]:
+                # The first field that counts as "described" for its collector
+                field = schema.collectors[r["_source"]["source"]].documentation[0]
+                rows.append(
+                    _row(
+                        entity_type,
+                        r,
+                        known=_known(entity_type, r),
+                        field=field,
+                        label=entity.fields[field].label,
+                    )
+                )
+            describe.append(
+                {
+                    "total": _noun(entity_type, len(found)),
+                    "rows": rows,
+                    "more": max(len(found) - SHOW_NAMES, 0),
+                    "href": f"/inventory/{entity_type}?_undocumented=1",
+                }
+            )
+        gone = [(r, s["missing_since"]) for r, s in status if s["missing_since"]]
+        missing += [
+            _row(entity_type, r, when=ago(since, now)) for r, since in gone[:SHOW_NAMES]
+        ]
+        if len(gone) > SHOW_NAMES:
+            text = f"Missing as well: {_noun(entity_type, len(gone) - SHOW_NAMES)}"
+            house.append(
+                {
+                    "icon": "circle-help",
+                    "text": text,
+                    "href": f"/inventory/{entity_type}",
+                }
+            )
 
     if schema.collectors and not syncs:
-        entries.append(
-            _entry(
-                "refresh-cw",
-                "Nothing has been synced yet. "
-                f"Run: homebase sync {next(iter(schema.collectors))}",
-            )
+        house.append(
+            {
+                "icon": "refresh-cw",
+                "text": "Nothing has been synced yet. Run this on a Docker host:",
+                "command": f"homebase sync {next(iter(schema.collectors))}",
+            }
         )
     for row in syncs:
         collector = schema.collectors.get(row["source"])
         href = f"/inventory/{collector.entity}" if collector else None
         who = f"{row['host']} ({row['source']})"
         if now - row["last_synced"] > SYNC_STALE:
-            text = f"{who} was last heard from {ago(row['last_synced'], now)}"
-            entries.append(_entry("unplug", text, href))
+            heard = ago(row["last_synced"], now)
+            house.append(
+                {
+                    "icon": "unplug",
+                    "text": f"{who} was last heard from {heard}. "
+                    f"Run this on {row['host']}:",
+                    "href": href,
+                    "command": f"homebase sync {row['source']}",
+                }
+            )
         if warnings := row.get("warnings"):
             text = f"{who}: {plural(len(warnings), 'warning')} in the last sync"
-            details = [(w, None) for w in warnings]
-            entries.append(_entry("triangle-alert", text, href, details))
+            house.append(
+                {
+                    "icon": "triangle-alert",
+                    "text": text,
+                    "href": href,
+                    "details": warnings,
+                }
+            )
 
     if last_export is None or now - last_export > EXPORT_STALE:
         when = "never been made" if last_export is None else "not been made lately"
         if last_export is not None:
             when += f" (last one {ago(last_export, now)})"
-        text = f"A PDF copy has {when}. Run: homebase export handbook.pdf"
-        entries.append(_entry("file-down", text, export_href))
+        house.append(
+            {
+                "icon": "file-down",
+                "text": f"A PDF copy has {when}.",
+                "command": "homebase export handbook.pdf",
+                "pdf": has_handbook,
+            }
+        )
 
-    return entries + _upcoming_dates(records, now)
+    return {
+        "dates": dates,
+        "describe": describe,
+        "missing": missing,
+        "house": house,
+        "undated": undated,
+    }
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -146,7 +241,8 @@ def index(request: Request):
     last_export = max(
         (r["at"] for r in db.meta.all() if r.get("key") == "last_export"), default=None
     )
-    has_handbook = any(d.get("handbook") for d in db.docs.all())
+    docs = db.docs.all()
+    has_handbook = any(d.get("handbook") for d in docs)
 
     status = []
     for row in syncs:
@@ -169,31 +265,26 @@ def index(request: Request):
         reverse=True,
     )[:SHOW_NAMES]
 
-    entries = attention(
-        records,
-        syncs,
-        last_export,
-        now,
-        export_href="/handbook/print" if has_handbook else None,
-    )
-    up_to_date = None
-    if not entries and syncs and last_export is not None:
-        newest = max(r["last_synced"] for r in syncs)
-        up_to_date = (
-            f"Last sync {ago(newest, now)}, last PDF export {ago(last_export, now)}."
-        )
+    todo = attention(records, syncs, last_export, now, has_handbook)
+    since = []
+    if syncs:
+        since.append(f"last sync {ago(max(r['last_synced'] for r in syncs), now)}")
+    if last_export is not None:
+        since.append(f"last PDF export {ago(last_export, now)}")
+    up_to_date = ", ".join(since)
 
     return templates.TemplateResponse(
         request,
         "home.html",
         {
             **context,
+            "first_start": not (docs or syncs or any(records.values())),
+            "collectors": list(schema.collectors),
             "has_handbook": has_handbook,
-            "entries": entries,
-            "up_to_date": up_to_date,
+            "todo": todo,
+            "open": any(todo[k] for k in ("dates", "describe", "missing", "house")),
+            "up_to_date": up_to_date[:1].upper() + up_to_date[1:],
             "status": status,
-            "recent": [
-                (_name(name, r), name, r["id"], ago(ts, now)) for ts, name, r in recent
-            ],
+            "recent": [_row(name, r, when=ago(ts, now)) for ts, name, r in recent],
         },
     )

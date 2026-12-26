@@ -1,109 +1,183 @@
 {% extends base_template %}
 
-{% from "components.html" import nav %}
+{% from "components.html" import nav, link_chip, notice %}
+
+{% macro command(text) -%}
+<code>{{ text }}</code> <button type="button" class="btn btn-ghost btn-sm needs-js" data-action="copy" data-text="{{ text }}" aria-label="Copy {{ text }}">Copy</button>
+{%- endmacro %}
+
+{# The action is in app.js; the plain form does the same without JavaScript. #}
+{% macro handbook_button() -%}
+<span class="needs-js"><button type="button" class="btn btn-primary" data-action="handbook">New family handbook</button></span>
+<noscript><form method="post" action="/handbook"><button class="btn btn-primary">New family handbook</button></form></noscript>
+{%- endmacro %}
 
 {% block content %}
+<script type="module" src="/static/home.js"></script>
 <div class="home">
+    <h1 class="visually-hidden">Start page</h1>
+
+    {% if first_start %}
+    <section class="home-welcome">
+        <h2>Welcome to homebase</h2>
+        <p>Write down what runs in your home, so that you, and your family when you cannot be asked, know what it is and what to do.</p>
+        <ol>
+            <li>
+                <h3>Add a record</h3>
+                Start with something you would miss.
+                <div>{% for ename, edef in sidebar_entities.items() %}<a class="btn" href="/inventory/{{ ename }}/new" data-action="new" data-kind="{{ ename }}">New {{ edef.label | lower }}</a>{% endfor %}</div>
+            </li>
+            {% for source in collectors %}
+            <li>
+                <h3>Connect {{ source | title }}</h3>
+                Run this on a host, and what runs there is filled in automatically.
+                <div>{{ command("homebase sync " ~ source) }}</div>
+            </li>
+            {% endfor %}
+            <li>
+                <h3>Write the family handbook</h3>
+                It tells your family what to do and whom to call.
+                <div>{{ handbook_button() }}</div>
+            </li>
+        </ol>
+    </section>
+    {% else %}
+
     {% if has_handbook %}
     {# The handbook has its own layout, so this is a normal link, not htmx. #}
     <a class="home-start" href="/handbook">
-        <i data-lucide="book-open"></i>
+        <i data-lucide="book-open" aria-hidden="true"></i>
         <span>
             <strong>Start here: family handbook</strong>
-            <span>If you are looking for help with the computers and devices in this home, open this first.</span>
+            If you are looking for help with the computers and devices in this home, open this first.
         </span>
+        <i data-lucide="arrow-right" aria-hidden="true"></i>
     </a>
     {% else %}
-    <div class="home-start home-start-missing">
-        <i data-lucide="book-open"></i>
-        <span>
-            <strong>There is no family handbook yet</strong>
-            <span>It tells your family what to do and whom to call when you cannot be asked.</span>
-        </span>
-        <button type="button" class="btn btn-primary" onclick="createHandbook(this)">New family handbook</button>
-    </div>
-    <script>
-        async function createHandbook(button) {
-            button.disabled = true;
-            try {
-                const res = await fetch("/api/handbook", { method: "POST" });
-                if (!res.ok) throw new Error(res.status);
-                window.location.href = "/document/" + (await res.json()).id;
-            } catch (_) {
-                button.disabled = false;
-                showToast("The handbook was not made. Try again.");
-            }
-        }
-    </script>
+    {% call notice("warning", "There is no family handbook yet") %}
+    <p>It tells your family what to do and whom to call when you cannot be asked.</p>
+    {{ handbook_button() }}
+    {% endcall %}
     {% endif %}
 
-    {% if entries %}
-    <section>
-        <h2>Needs attention</h2>
+    <nav class="home-types" aria-label="Inventory" data-refresh="home:types">
+        {% for ename, edef in sidebar_entities.items() %}
+        <a class="btn" {{ nav("/inventory/" ~ ename) }}><i data-lucide="{{ edef.icon }}" class="icon icon-box bg-rb-{{ edef.color_id }}" aria-hidden="true"></i>{{ edef.plural }} <strong>{{ counts.get(ename, 0) }}</strong></a>
+        {% endfor %}
+    </nav>
+
+    <hb-todo>
+    <section data-refresh="home:attention">
+        {% if open %}
+        <h2 class="section-label">Needs attention</h2>
+
+        {% if todo.dates %}
+        <h3>Coming up</h3>
         <ul class="home-list">
-            {% for entry in entries %}
-            <li>
-                <i data-lucide="{{ entry.icon }}"></i>
-                <div>
-                    {% if entry.href %}<a {{ nav(entry.href) }}>{{ entry.text }}</a>{% else %}{{ entry.text }}{% endif %}
-                    {% if entry.details %}
-                    <div class="home-details">
-                        {% for text, href in entry.details -%}
-                        {% if href %}<a {{ nav(href) }}>{{ text }}</a>{% else %}<span>{{ text }}</span>{% endif %}{% if not loop.last %}, {% endif %}
-                        {%- endfor %}
-                        {% if entry.more %} and {{ entry.more }} more{% endif %}
-                    </div>
+            {% for row in todo.dates %}
+            <li class="todo todo-date">
+                <div class="todo-what">
+                    {{ link_chip(row.href, row.name, row.icon, row.color) }}
+                    <span>{{ row.label }}</span>
+                </div>
+                <div class="todo-do">
+                    <span class="{{ 'overdue' if row.days < 0 else 'soon' }}">{{ row.when }}</span>
+                    {% if row.managed %}
+                    <span title="Filled in automatically">{{ row.value }}</span>
+                    {% else %}
+                    <hb-field data-entity="{{ row.entity }}" data-id="{{ row.id }}" data-name="{{ row.field }}" role="group" aria-label="{{ row.label }} of {{ row.name }}" data-message="{{ row.name }}: {{ row.label }} saved">{{ row.value }}</hb-field>
                     {% endif %}
                 </div>
             </li>
             {% endfor %}
         </ul>
+        {% endif %}
+
+        {% for group in todo.describe %}
+        <h3>{{ group.total }} not described yet</h3>
+        <ul class="home-list">
+            {% for row in group.rows %}
+            <li class="todo">
+                <div class="todo-what">
+                    {{ link_chip(row.href, row.name, row.icon, row.color) }}
+                    <span class="dim">{{ row.known }}</span>
+                </div>
+                <div class="todo-do">
+                    <hb-field data-entity="{{ row.entity }}" data-id="{{ row.id }}" data-name="{{ row.field }}" data-short role="group" aria-label="{{ row.label }} of {{ row.name }}" data-message="{{ row.name }} described"><span class="empty-value">Write what it is for…</span></hb-field>
+                </div>
+            </li>
+            {% endfor %}
+            {% if group.more %}
+            <li><a {{ nav(group.href) }}>… and {{ group.more }} more</a></li>
+            {% endif %}
+        </ul>
+        {% endfor %}
+
+        {% if todo.missing or todo.house %}
+        <h3>Housekeeping</h3>
+        <ul class="home-list">
+            {% for row in todo.missing %}
+            <li class="todo">
+                <div class="todo-what">{{ link_chip(row.href, row.name, row.icon, row.color) }}</div>
+                <div class="todo-do">
+                    <span class="home-main">Missing since a sync {{ row.when }}</span>
+                    <button type="button" class="btn btn-ghost btn-sm needs-js" data-action="delete" data-url="/api/inventory/{{ row.entity }}/{{ row.id }}" data-name="{{ row.name }}" aria-label="Delete {{ row.name }}">Delete</button>
+                </div>
+            </li>
+            {% endfor %}
+            {% for entry in todo.house %}
+            <li>
+                <i data-lucide="{{ entry.icon }}" class="icon" aria-hidden="true"></i>
+                <div class="home-main">
+                    {% if entry.href %}<a {{ nav(entry.href) }}>{{ entry.text }}</a>{% else %}{{ entry.text }}{% endif %}
+                    {% if entry.command %}{{ command(entry.command) }}{% endif %}
+                    {% if entry.pdf %}<a href="/handbook.pdf">Download the PDF</a>{% endif %}
+                    {% if entry.details %}<ul>{% for line in entry.details %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% else %}
+        <p class="home-done" tabindex="-1">
+            <i data-lucide="circle-check" aria-hidden="true"></i>
+            <span><strong>Everything looks up to date</strong>{% if up_to_date %}<br><span class="hint">{{ up_to_date }}.</span>{% endif %}</span>
+        </p>
+        {% endif %}
+
+        {% for hint in todo.undated %}
+        <p class="home-hint">{{ hint.things }} {{ hint.verb }} no date for “{{ hint.label }}”. <a {{ nav(hint.href) }}>Show the list</a></p>
+        {% endfor %}
     </section>
-    {% elif up_to_date %}
-    <section>
-        <h2><i data-lucide="circle-check"></i> Everything looks up to date</h2>
-        <p>{{ up_to_date }}</p>
-    </section>
-    {% endif %}
+    </hb-todo>
 
     {% include "parts/graphics.html" %}
 
-    {% if status %}
-    <section>
-        <h2>Last syncs</h2>
-        <ul class="home-list">
-            {% for line in status %}
-            <li><i data-lucide="refresh-cw"></i><div>{{ line }}</div></li>
-            {% endfor %}
-        </ul>
-    </section>
-    {% endif %}
-
-    <section>
-        <h2>Inventory</h2>
-        <div class="home-tiles">
-            {% for ename, edef in sidebar_entities.items() %}
-            <a class="doc-item" {{ nav("/inventory/" ~ ename) }}>
-                <i data-lucide="{{ edef.icon }}" class="nav-item-icon bg-rb-{{ edef.color_id }}" aria-hidden="true"></i>
-                <span>{{ edef.plural }}</span>
-                <strong>{{ counts.get(ename, 0) }}</strong>
-            </a>
-            {% endfor %}
-        </div>
-    </section>
-
+    <div data-refresh="home:recent">
     {% if recent %}
     <section>
-        <h2>Recently changed</h2>
+        <h2 class="section-label">Recently changed</h2>
         <ul class="home-list">
-            {% for name, ename, id, when in recent %}
+            {% for row in recent %}
             <li>
-                <i data-lucide="{{ entities[ename].icon }}"></i>
-                <div><a {{ nav("/inventory/%s/%s" % (ename, id)) }}>{{ name }}</a> <span class="home-details">{{ when }}</span></div>
+                {{ link_chip(row.href, row.name, row.icon, row.color) }}
+                <span class="dim home-end">{{ row.when }}</span>
             </li>
             {% endfor %}
         </ul>
     </section>
+    {% endif %}
+    </div>
+
+    {% if status %}
+    <section>
+        <h2 class="section-label">Last syncs</h2>
+        {% for line in status %}
+        <p class="home-hint">{{ line }}</p>
+        {% endfor %}
+    </section>
+    {% endif %}
     {% endif %}
 </div>
 {% endblock %}

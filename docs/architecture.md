@@ -22,6 +22,7 @@ collector ── JSON ───────┘                     └─ Databa
 | `server/static/graphics.js` | `<hb-graphics>`: changing the start page's graphics |
 | `server/handbook.py`, `server/export.py` | Reader view; print page and PDF |
 | `server/home.py` | Start page and its "needs attention" list |
+| `server/static/home.js` | `<hb-todo>`: keeps the keyboard on the next row of that list; the Copy buttons |
 | `server/sync.py` | Merges what a collector reports |
 | `server/helpers.py` | Filtering, references, page context |
 | `collector.py` | Reads Docker on a host; used by the CLI only |
