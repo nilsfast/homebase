@@ -17,6 +17,7 @@ from homebase.server.graphics import router as graphics_router
 from homebase.server.handbook import router as handbook_router
 from homebase.server.home import router as home_router
 from homebase.server.sync import router as sync_router
+from homebase.server.trash import router as trash_router
 
 
 app = FastAPI(title="homebase", version=version("homebase-server"))
@@ -70,6 +71,7 @@ app.include_router(handbook_router)
 app.include_router(export_router)
 app.include_router(sync_router)
 app.include_router(graphics_router)
+app.include_router(trash_router)
 
 
 @app.get("/api/schema")

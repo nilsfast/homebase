@@ -27,7 +27,7 @@ export function icon(name, color) {
 export const button = (label, iconName, onclick, props = {}) =>
     h("button", { type: "button", class: "icon-button", title: label, "aria-label": label, onclick, ...props }, icon(iconName));
 
-export const toast = (message, undo) => window.showToast(message, undo);
+export const toast = (message, undo, label) => window.showToast(message, undo, label);
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 export const keys = (text) => (isMac ? text.replace("Ctrl", "⌘").replace("Alt", "⌥").replaceAll("+", " ") : text);
 
@@ -61,7 +61,7 @@ export const pickable = () => [...links.values()].filter((l) => !l.junction);
 
 /** Open a page of the app like a click on a link would. */
 export function navigate(url) {
-    if (/^\/(inventory|document|search)\b|^\/$/.test(url)) {
+    if (/^\/(inventory|document|search|deleted)\b|^\/$/.test(url)) {
         const a = h("a", { href: url, "hx-get": url, "hx-target": "#main-content", "hx-swap": "innerHTML", "hx-push-url": "true", hidden: true });
         document.body.append(a);
         htmx.process(a);
@@ -84,9 +84,10 @@ export async function createRecord(kind, name) {
 }
 
 /** The side bar is not part of the page htmx swaps, so its number is kept here. */
-function count(kind, by) {
+export function count(kind, by) {
     const el = document.getElementById(`count-${kind}`);
-    if (el) el.textContent = Number(el.textContent) + by;
+    // "Recently deleted" (_trash) shows no number when there is nothing in it.
+    if (el) el.textContent = Number(el.textContent) + by || (kind === "_trash" ? "" : 0);
 }
 
 /** The short "new record" dialog: the form of /inventory/<kind>/new. `done` gets the new link. */
@@ -151,6 +152,7 @@ export async function deleteWithUndo(apiUrl, name, after, verb = "deleted") {
         await api(apiUrl, { method: "DELETE" });
     } catch (error) { return toast(`Not deleted: ${error.message}`); }
     count(kind, -1);
+    count("_trash", 1);
     if (after) await after();
     else if (onItsPage) navigate(page.replace(/\/\d+$/, "") + (kind ? "" : "/"));
     else await refreshPage();
@@ -159,6 +161,7 @@ export async function deleteWithUndo(apiUrl, name, after, verb = "deleted") {
             await api(`${apiUrl}/restore`, { method: "POST" });
         } catch (error) { return toast(`Not restored: ${error.message}`); }
         count(kind, 1);
+        count("_trash", -1);
         if (onItsPage) navigate(page);
         else refreshPage();
     });
@@ -413,6 +416,7 @@ export async function openPalette(query = "") {
                 { name: "Start page", icon: "house", group: "Go to", run: go("/") },
                 { name: "Documents", icon: "book-open", color: 8, group: "Go to", run: go("/document/") },
                 { name: "Family handbook", icon: "heart-handshake", color: 1, group: "Go to", run: go("/handbook") },
+                { name: "Recently deleted", icon: "trash-2", group: "Go to", run: go("/deleted") },
                 ...kinds.map((e) => ({ name: e.plural, icon: e.icon, color: e.color_id, group: "Go to", run: go(`/inventory/${e.name}`) })),
                 ...linkItems().map((l) => ({ ...l, group: "Records and documents", run: go(l.url) })),
             ],

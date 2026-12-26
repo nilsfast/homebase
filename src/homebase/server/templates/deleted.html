@@ -1,0 +1,35 @@
+{% extends base_template %}
+{% block title %}Recently deleted — homebase{% endblock %}
+{% from "components.html" import page_head, empty %}
+{% block content %}
+{# Buttons are handled in static/list.js. #}
+<div data-refresh="deleted">
+{% call page_head("Recently deleted") %}
+{% if entries %}<button type="button" class="btn btn-ghost needs-js" data-action="empty-trash" data-before="{{ newest }}">Empty</button>{% endif %}
+{% endcall %}
+
+<p class="deleted-note">Deleted things are still stored on the server, and can be restored for {{ days }} days. “Delete for good” removes them now. Backups made earlier still contain them.</p>
+
+{% if entries %}
+<ul class="doc-list">
+    {% for e in entries %}
+    <li class="doc-row deleted-row">
+        <div class="doc-row-head">
+            <i data-lucide="{{ e.icon }}" class="icon{% if e.color %} icon-box bg-rb-{{ e.color }}{% endif %}" aria-hidden="true"></i>
+            <span class="doc-row-title">{{ e.name }}</span>
+            <span class="deleted-kind">{{ e.kind }}</span>
+        </div>
+        {% if e.hint %}<p>{{ e.hint }}</p>{% endif %}
+        <p class="deleted-when">Deleted {{ e.ago }} · <span{% if e.soon %} class="soon"{% endif %}>{{ "Only " if e.soon }}{{ e.left }}</span>{% if e.problem %}<br />{{ e.problem }}{% endif %}</p>
+        <div class="row-actions needs-js">
+            {% if e.api %}<button type="button" class="btn" data-action="restore" data-url="{{ e.api }}" data-open="{{ e.page }}" data-kind="{{ e.table }}" data-name="{{ e.name }}" aria-label="Restore {{ e.name }}">Restore</button>{% endif %}
+            <button type="button" class="btn btn-ghost" data-action="purge" data-url="{{ e.purge }}" data-type="{{ e.kind | lower }}" data-name="{{ e.name }}" aria-label="Delete {{ e.name }} for good">Delete for good</button>
+        </div>
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+{{ empty("trash-2", "Nothing was deleted lately.") }}
+{% endif %}
+</div>
+{% endblock %}

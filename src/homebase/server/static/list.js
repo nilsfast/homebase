@@ -1,5 +1,5 @@
-// List pages: the filter bar, moving between cells, and deleting a row.
-import { actions, copy, deleteWithUndo, getSchema, navigate, pickColumns, pickFilter, pickFilterValue, refreshPage, toast } from "./app.js";
+// List pages: the filter bar, moving between cells, deleting a row, "Recently deleted".
+import { actions, api, copy, count, deleteWithUndo, getSchema, h, navigate, pickColumns, pickFilter, pickFilterValue, refreshPage, toast } from "./app.js";
 
 /* ── Filter bar: the state is the address, so Back works ── */
 
@@ -107,3 +107,71 @@ function filterDocuments() {
 }
 document.addEventListener("input", (e) => { if (e.target.id === "doc-filter") filterDocuments(); });
 document.addEventListener("hb:refreshed", filterDocuments);
+
+/* ── Recently deleted ────────────────────── */
+
+/** Show the page again and put the focus where the row at `at` was. */
+async function afterRemoval(at) {
+    await refreshPage();
+    const rows = document.querySelectorAll(".deleted-row");
+    const next = rows[Math.min(at, rows.length - 1)]?.querySelector("button");
+    (next || document.getElementById("main-content")).focus();
+}
+const rowIndex = (el) => [...document.querySelectorAll(".deleted-row")].indexOf(el.closest(".deleted-row"));
+
+/** The one question in the app: this cannot be undone. The safe answer has the focus. */
+function askForGood(title, text, yes) {
+    const before = document.activeElement;
+    const dialog = h("dialog", { class: "picker confirm", "aria-label": title },
+        h("form", { method: "dialog" },
+            h("h2", {}, title),
+            h("p", {}, text),
+            h("div", { class: "confirm-actions" },
+                h("button", { class: "btn", autofocus: true }, "Keep"),
+                h("button", { class: "btn btn-danger", value: "yes" }, "Delete for good"))));
+    dialog.addEventListener("close", () => {
+        dialog.remove();
+        before?.isConnected && before.focus({ preventScroll: true });
+        if (dialog.returnValue === "yes") yes();
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+}
+
+async function purge(url, at, message) {
+    try {
+        const { purged } = await api(url, { method: "DELETE" });
+        count("_trash", -purged);
+        toast(message);
+    } catch (error) { toast(`Not deleted: ${error.message}`); }
+    await afterRemoval(at);
+}
+
+Object.assign(actions, {
+    restore: async (el) => {
+        const { url, name, kind, open } = el.dataset;
+        const at = rowIndex(el);
+        if (el.disabled) return;
+        el.disabled = true;
+        try {
+            await api(`${url}/restore`, { method: "POST" });
+            count(kind, 1);
+            count("_trash", -1);
+            toast(`${name} restored`, () => navigate(open), "Open");
+        } catch (error) { toast(`Not restored: ${error.message}`); }
+        await afterRemoval(at);
+    },
+    purge: (el) => {
+        const { url, name, type } = el.dataset;
+        const at = rowIndex(el);
+        askForGood(`Delete ${name} for good?`, `The ${type} “${name}” is removed from the server. This cannot be undone.`,
+            () => purge(url, at, `${name} deleted for good`));
+    },
+    "empty-trash": (el) => {
+        const names = [...document.querySelectorAll(".deleted-row .doc-row-title")].map((n) => n.textContent);
+        const lost = names.slice(0, 6).join(", ") + (names.length > 6 ? ` and ${names.length - 6} more` : "");
+        const things = names.length === 1 ? "1 thing" : `${names.length} things`;
+        askForGood(`Delete ${things} for good?`, `${lost}. This cannot be undone.`,
+            () => purge(`/api/deleted?before=${el.dataset.before}`, 0, `${things} deleted for good`));
+    },
+});

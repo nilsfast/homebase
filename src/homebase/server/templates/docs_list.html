@@ -42,6 +42,7 @@
 {% else %}
 {% call empty("book-open", "No documents yet. Write down how something works or what to do when it breaks.") %}
 <a class="btn" {{ nav("/document/new") }}><i data-lucide="plus"></i> New document</a>
+{% if deleted_count() %}<a class="btn btn-ghost" {{ nav("/deleted") }}>Recently deleted</a>{% endif %}
 {% endcall %}
 {% endif %}
 </div>

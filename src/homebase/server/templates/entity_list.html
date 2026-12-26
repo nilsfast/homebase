@@ -108,6 +108,7 @@
 {% else %}
 {% call empty("inbox", "No " ~ entity.plural | lower ~ " yet.") %}
 <a class="btn" {{ new_attrs }}><i data-lucide="plus"></i> New {{ entity.label | lower }}</a>
+{% if deleted_count() %}<a class="btn btn-ghost" {{ nav("/deleted") }}>Recently deleted</a>{% endif %}
 {% endcall %}
 {% endif %}
 {% endif %}

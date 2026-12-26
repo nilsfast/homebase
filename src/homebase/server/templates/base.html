@@ -80,6 +80,13 @@
                     </a>
                 </div>
             </details>
+            {% if deleted_count is defined %}
+            <a class="nav-item nav-deleted" {{ nav("/deleted") }} {{ current("/deleted") }}>
+                <i data-lucide="trash-2" class="icon" aria-hidden="true"></i>
+                <span class="nav-item-name">Recently deleted</span>
+                <span class="nav-count" id="count-_trash" data-refresh="count-_trash">{{ deleted_count() or "" }}</span>
+            </a>
+            {% endif %}
         </div>
     </nav>
     <script>
@@ -150,13 +157,13 @@
 
         // Toast helper with persistence support.
         let toastTimer;
-        function showToast(msg, undo) {
+        function showToast(msg, undo, label = "Undo") {
             const t = document.getElementById("toast");
             t.textContent = msg;
             if (undo) {
                 const b = document.createElement("button");
                 b.type = "button";
-                b.textContent = "Undo";
+                b.textContent = label;
                 b.onclick = () => { t.classList.remove("show"); undo(); };
                 t.append(b);
             }

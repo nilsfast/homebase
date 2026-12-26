@@ -34,6 +34,7 @@ Object.assign(actions, {
                 run: () => navigate(`/inventory/${e.name}`),
             })),
             { name: "Family handbook", icon: "heart-handshake", color: 1, run: () => navigate("/handbook") },
+            { name: "Recently deleted", icon: "trash-2", run: () => navigate("/deleted") },
         ],
     }), home),
 });

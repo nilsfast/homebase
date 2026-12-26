@@ -223,6 +223,11 @@ body {
     background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 
+.nav-deleted {
+    margin-top: var(--space-12);
+    color: var(--text-dim);
+}
+
 .nav-item-name {
     flex: 1;
     min-width: 0;
@@ -714,6 +719,75 @@ td a:not(.link-chip, .btn):hover {
         min-height: 44px;
         align-items: center;
     }
+}
+
+/* Recently deleted: the same rows as the documents */
+.deleted-note {
+    max-width: 820px;
+    margin-bottom: var(--space-12);
+    color: var(--text-dim);
+}
+
+/* Not a link, so no tap target's height. */
+.doc-row.deleted-row .doc-row-title {
+    min-height: 24px;
+}
+
+.deleted-row .doc-row-head .icon {
+    flex: none;
+}
+
+.deleted-kind,
+.deleted-when {
+    color: var(--text-dim);
+    font-size: var(--size-12);
+}
+
+.doc-row p.deleted-when {
+    white-space: normal;
+}
+
+.deleted-when .soon {
+    color: var(--warn);
+    font-weight: 600;
+}
+
+.doc-row > .row-actions {
+    grid-area: 1 / 2 / span 3;
+    display: flex;
+    gap: var(--space-4);
+}
+
+@media (max-width: 600px) {
+    .doc-row > .row-actions {
+        grid-area: auto / 1;
+        flex-wrap: wrap;
+        margin-top: var(--space-8);
+    }
+}
+
+.picker.confirm {
+    width: min(420px, calc(100vw - 24px));
+    padding: var(--space-24);
+    overflow-wrap: anywhere;
+}
+
+.confirm h2 {
+    margin-bottom: var(--space-8);
+    font-size: var(--size-18);
+}
+
+.confirm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-8);
+    margin-top: var(--space-16);
+}
+
+.btn.btn-danger {
+    color: var(--bad);
+    border-color: var(--bad);
 }
 
 .pager {
