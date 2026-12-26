@@ -10,8 +10,9 @@ import {
 } from "./codemirror.js";
 import {
     api, button, createItems, createRecord, deleteWithUndo, getSchema, h, icon, keys, linkItems, links, loadLinks, navigate, pick,
-    pickColumns, pickFilter, pickFilterValue, pickValue, pickable, rank, shown, toast, copy,
+    pickValue, pickable, rank, toast, copy,
 } from "./app.js";
+import { blockBar, entityItems } from "./blockbar.js";
 
 const COMMAND = /^\{\{\s*\w+\s+.*\}\}\s*$/;
 const LIST = /^(\s*)([-*+]|\d+[.)])\s+(\[[ xX]\]\s)?/;
@@ -303,54 +304,25 @@ class CommandWidget extends WidgetType {
         const body = h("div", { class: "cm-block-body" });
         body.innerHTML = answer.html; // rendered and escaped by the server
         body.querySelectorAll('a[href^="http"]').forEach((a) => { a.target = "_blank"; a.rel = "noopener"; });
-        dom.replaceChildren(this.bar(dom, view, answer.item), body);
+        dom.replaceChildren(this.bar(dom, view, answer.item, { ...body.querySelector(".chart")?.dataset }), body);
         if (focused) dom.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus();
         view.requestMeasure();
     }
 
-    bar(dom, view, item) {
-        const bar = h("div", { class: "cm-block-bar", role: "group", "aria-label": "Settings" });
-        const change = async (next) => {
-            try {
-                const answer = await askBlock({ item: JSON.stringify(next) });
-                replaceBlock(view, dom, answer.line);
-            } catch (error) { toast(error.message); }
-        };
-        const chipButton = (id, label, onclick, iconName, props = {}) =>
-            h("button", { type: "button", class: "bar-chip", "data-id": id, onclick, ...props }, iconName && icon(iconName), label);
-        getSchema().then((schema) => {
-            const source = chipButton("source", "", () => editSource(view, dom), "code-xml", { title: "Edit as text", "aria-label": "Edit as text" });
-            if (item.type === "field") {
-                bar.append(chipButton("record", "Change", () => pickValue((line) => replaceBlock(view, dom, line)), "arrow-left-right"), source);
-                return;
-            }
-            const entity = schema.entities[item.entity];
-            if (!entity) return bar.append(source);
-            const { where, columns } = item;
-            const label = (name) => entity.fields[name]?.label || name;
-            bar.append(
-                chipButton("entity", entity.plural, () => pick({
-                    placeholder: "What should the table list?", items: entityItems(schema),
-                    onPick: (i) => change({ type: "query", entity: i.entity, where: {}, columns: [] }),
-                }), entity.icon),
-                ...Object.entries(where).map(([name, value]) => h("span", { class: "bar-filter" },
-                    chipButton(`filter-${name}`, `${label(name)}: ${shown(entity.fields[name], value)}`, () => pickFilterValue(entity, name, (v) => change({ ...item, where: { ...where, [name]: v } }))),
-                    h("button", { type: "button", "aria-label": `Remove filter ${label(name)}`, "data-id": `remove-${name}`, onclick: () => {
-                        const { [name]: _, ...rest } = where;
-                        change({ ...item, where: rest });
-                    } }, icon("x")))),
-                chipButton("filter", "Filter", () => pickFilter(entity, (name, v) => change({ ...item, where: { ...where, [name]: v } }), Object.keys(where)), "list-filter"),
-                chipButton("columns", "Columns", () => pickColumns(entity, columns, (c) => change({ ...item, columns: c })), "columns-3"),
-                chipButton("filled", "Hide empty", () => change({ ...item, filled_only: !item.filled_only }), item.filled_only ? "eye-off" : "eye", { "aria-pressed": String(!!item.filled_only), title: "Leave out records with nothing in these columns" }),
-                source,
-            );
-        }, () => {});
-        return bar;
+    bar(dom, view, item, as) {
+        return blockBar(item, {
+            as,
+            change: async (next) => {
+                try {
+                    const answer = await askBlock({ item: JSON.stringify(next) });
+                    replaceBlock(view, dom, answer.line);
+                } catch (error) { toast(error.message); }
+            },
+            record: () => pickValue((line) => replaceBlock(view, dom, line)),
+            source: () => editSource(view, dom),
+        });
     }
 }
-
-const entityItems = (schema) => Object.values(schema.entities).filter((e) => !e.junction)
-    .map((e) => ({ name: e.plural, icon: e.icon, color: e.color_id, entity: e.name }));
 
 function blockOf(view, dom) {
     const pos = view.posAtDOM(dom);
@@ -715,6 +687,7 @@ const slashSource = (withBlocks) => async (context) => {
             const schema = await getSchema();
             options.push(
                 option("Value of a record", "tag", (v) => pickValue((line) => insertBlock(v, line)), { section: live, words: "field live" }),
+                ...entityItems(schema).map((e) => option(`Chart of ${e.name.toLowerCase()}`, "chart-column", (v) => insertBlock(v, `{{chart ${e.entity}}}`), { section: live, words: "live graph diagram", color: e.color })),
                 ...entityItems(schema).map((e) => option(`Table of ${e.name.toLowerCase()}`, e.icon, (v) => insertBlock(v, `{{table ${e.entity}}}`), { section: live, words: "live list", color: e.color })),
             );
         } catch { /* offline: the other commands still work */ }
@@ -1106,7 +1079,7 @@ const SHORTCUTS = [
     ["Ctrl+K", "Jump anywhere; with text selected: make a link"], ["Ctrl+/", "Menu for this block"],
     ["Ctrl+B   Ctrl+I   Ctrl+E", "Bold, italic, code"], ["Alt+↑   Alt+↓", "Move the block"],
     ["Ctrl+Enter", "Tick or untick a to-do"], ["Ctrl+Z", "Undo"], ["# ,  - ,  1. ,  [] ,  > ,  ```", "Markdown works as you type"],
-    ["{{table service status=active}}", "A live table, typed by hand"],
+    ["{{table service status=active}}", "A live table, typed by hand"], ["{{chart service by:status}}", "A live chart"],
 ];
 
 function showShortcuts() {

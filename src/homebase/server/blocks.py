@@ -29,6 +29,15 @@ from homebase.server.helpers import (
 
 _TEXT_KEYS = {"text": "text", "markdown": "content"}
 
+CHART_FORMS = ("bar", "column", "donut", "number", "timeline", "map")
+CHART_COLORS = ("blue", "orange", "aqua", "yellow", "pink", "green", "violet", "red")
+CHART_CHOICES = {
+    "form": CHART_FORMS,
+    "sort": ("value", "name"),
+    "color": CHART_COLORS,
+    "size": ("small", "medium", "large"),
+}
+
 
 def _entity(name: object) -> EntityDef:
     if not isinstance(name, str) or name not in schema.entities:
@@ -62,6 +71,60 @@ def _clean_where(entity: EntityDef, where: object) -> dict:
     return cleaned
 
 
+def _chart_field(entity: EntityDef, spec: object) -> str:
+    """A field to group by; dates may say how: "launch_date/year"."""
+    name, slash, period = str(spec).partition("/")
+    fdef = _field(entity, name)
+    if fdef.type in (FieldType.MARKDOWN, FieldType.JSON):
+        raise ValueError(f"A chart cannot group by {fdef.label}: it is free text.")
+    if slash and (
+        fdef.type not in (FieldType.DATE, FieldType.DATETIME)
+        or period not in ("month", "year")
+    ):
+        raise ValueError("Only dates can be grouped, by /month or /year.")
+    return str(spec)
+
+
+def _chart(item: dict) -> dict:
+    """Checks each option. Whether they fit together is checked when rendering,
+    so that the settings bar stays usable to put it right."""
+    entity = _entity(item.get("entity"))
+    cleaned: dict = {
+        "type": "chart",
+        "entity": entity.name,
+        "where": _clean_where(entity, item.get("where") or {}),
+    }
+    for key in ("by", "split"):
+        if item.get(key):
+            cleaned[key] = _chart_field(entity, item[key])
+    for key in ("sum", "avg"):
+        if item.get(key):
+            fdef = _field(entity, item[key])
+            if fdef.type != FieldType.NUMBER:
+                raise ValueError(
+                    f"{fdef.label} is not a number, so {key}: cannot use it."
+                )
+            cleaned[key] = fdef.name
+    if "sum" in cleaned and "avg" in cleaned:
+        raise ValueError("Use either sum: or avg:, not both.")
+    for key, choices in CHART_CHOICES.items():
+        if value := item.get(key):
+            if value not in choices:
+                word = "as" if key == "form" else key
+                raise ValueError(f"{word}: must be one of {', '.join(choices)}.")
+            cleaned[key] = value
+    if (limit := item.get("limit")) not in (None, ""):
+        if not str(limit).isdecimal() or not 1 <= int(str(limit)[:4]) <= 200:
+            raise ValueError("limit: must be a number from 1 to 200.")
+        cleaned["limit"] = int(limit)
+    if title := item.get("title"):
+        if not isinstance(title, str) or len(title) > 120:
+            raise ValueError("The title must be a short line of text.")
+        if title := " ".join(title.split()):
+            cleaned["title"] = title
+    return cleaned
+
+
 def validate_block(item: dict) -> dict:
     """The item with only the keys its type knows. ValueError if it cannot work.
 
@@ -91,6 +154,8 @@ def validate_block(item: dict) -> dict:
         }
         # Leaves out records where every column but the name is empty
         return cleaned | ({"filled_only": True} if item.get("filled_only") else {})
+    if kind == "chart":
+        return _chart(item)
     if kind == "field":
         ref = item.get("ref")
         name, _, id_text = str(ref).removeprefix("homebase://").partition("/")
@@ -237,6 +302,11 @@ def render_block(item: dict, href: Href = page_href) -> Markup:
             return _table(item, href)
         if item["type"] == "field":
             return _field_line(item, href)
+        if item["type"] == "chart":
+            # Imported here: graphics.py builds on this module.
+            from homebase.server.graphics import chart_html
+
+            return chart_html(item, href)
         return Markup('<div class="block-text">{}</div>').format(item["text"])
     except ValueError as error:
         return _notice(str(error))

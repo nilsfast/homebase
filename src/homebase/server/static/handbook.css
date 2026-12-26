@@ -67,3 +67,6 @@ td .markdown > :last-child { margin-bottom: 0; }
 /* To-dos and callouts */
 .task { list-style: none; margin-left: -1.2em; }
 .callout { border: 2px solid var(--line); border-left-width: 8px; padding: 0.25rem 1rem; color: var(--text); }
+
+/* Charts, see graphics.css: large print for relatives. */
+.chart { --chart-font: 1rem; }

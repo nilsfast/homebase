@@ -13,6 +13,7 @@ from homebase.core.db import StorageError
 from homebase.server.inventory import router as inventory_router
 from homebase.server.docs import router as document_router
 from homebase.server.export import router as export_router
+from homebase.server.graphics import router as graphics_router
 from homebase.server.handbook import router as handbook_router
 from homebase.server.home import router as home_router
 from homebase.server.sync import router as sync_router
@@ -68,6 +69,7 @@ app.include_router(home_router)
 app.include_router(handbook_router)
 app.include_router(export_router)
 app.include_router(sync_router)
+app.include_router(graphics_router)
 
 
 @app.get("/api/schema")

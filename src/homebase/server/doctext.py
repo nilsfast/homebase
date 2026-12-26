@@ -5,6 +5,7 @@ table or value is a line of its own:
 
     {{table service status=active show:name,host only:filled}}
     {{value host/1 ip}}
+    {{chart service by:status as:donut}}
 
 An item that cannot be written like that becomes {{json {...}}}, so opening and
 saving a document never loses anything.
@@ -19,6 +20,12 @@ from homebase.server.blocks import validate_block
 
 _COMMAND = re.compile(r"\{\{\s*(\w+)\s+(.*?)\s*\}\}\s*")
 _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
+# Word in a {{chart}} line -> key of the item, in the order they are written.
+_CHART = {
+    **{k: k for k in ("by", "split", "sum", "avg")},
+    "as": "form",
+    **{k: k for k in ("sort", "limit", "title", "color", "size")},
+}
 
 
 def _fence_after(line: str, fence: str) -> str:
@@ -60,8 +67,10 @@ def parse_command(line: str) -> dict | None:
         if not isinstance(item, dict):
             raise ValueError("This is not a content item.")
         return item
-    if name not in ("table", "value"):
-        raise ValueError(f"There is no command “{name}”. Try “table” or “value”.")
+    if name not in ("table", "value", "chart"):
+        raise ValueError(
+            f"There is no command “{name}”. Try “table”, “value” or “chart”."
+        )
     try:
         first, *words = shlex.split(rest)
     except ValueError as error:
@@ -72,6 +81,22 @@ def parse_command(line: str) -> dict | None:
             raise ValueError("Write it like this: {{value type/number field}}")
         ref = f"homebase://{_entity_name(kind)}/{number}"
         return validate_block({"type": "field", "ref": ref, "field": words[0]})
+    if name == "chart":
+        chart = {"type": "chart", "entity": _entity_name(first), "where": {}}
+        for word in words:
+            key, colon, value = word.partition(":")
+            if colon and key in _CHART:
+                chart[_CHART[key]] = value
+            elif "=" in word:
+                field, _, value = word.partition("=")
+                chart["where"][field] = value
+            else:
+                options = ", ".join(f"{k}:" for k in _CHART)
+                raise ValueError(
+                    f"“{word}” is not part of a chart. "
+                    f"Use field=value or one of {options}"
+                )
+        return validate_block(chart)
     item = {"type": "query", "entity": _entity_name(first), "where": {}, "columns": []}
     for word in words:
         if word == "only:filled":
@@ -101,18 +126,27 @@ def _quote(text: str) -> str:
 
 
 def to_command(item: dict) -> str:
-    """The line for a table or value. Parsing it gives the same item again."""
+    """The line for a table, value or chart. Parsing it gives the same item again."""
     try:
         valid = validate_block(item)
         if valid["type"] == "field":
             ref = valid["ref"].removeprefix("homebase://")
             line = f"{{{{value {_quote(ref)} {_quote(valid['field'])}}}}}"
         else:
-            words = [_quote(valid["entity"])]
-            words += [
+            filters = [
                 f"{_quote(field)}={_quote(_as_text(value))}"
                 for field, value in valid["where"].items()
             ]
+        if valid["type"] == "chart":
+            words = [_quote(valid["entity"])]
+            for word, key in _CHART.items():
+                if word == "sort":
+                    words += filters
+                if key in valid:
+                    words.append(f"{word}:{_quote(str(valid[key]))}")
+            line = f"{{{{chart {' '.join(words)}}}}}"
+        elif valid["type"] == "query":
+            words = [_quote(valid["entity"]), *filters]
             if valid["columns"]:
                 words.append("show:" + _quote(",".join(valid["columns"])))
             if valid.get("filled_only"):

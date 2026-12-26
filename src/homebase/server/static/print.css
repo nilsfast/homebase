@@ -73,3 +73,7 @@ td .markdown > :last-child { margin-bottom: 0; }
 .task { list-style: none; margin-left: -1.2em; }
 .callout { border: 1pt solid #555; border-left-width: 4pt; padding: .4em .8em; break-inside: avoid; }
 .callout > p { margin: .2em 0; }
+
+/* Charts, see graphics.css */
+.chart { --chart-font: 10pt; max-width: none; break-inside: avoid; }
+.chart-tree, .chart-columns { break-inside: auto; }

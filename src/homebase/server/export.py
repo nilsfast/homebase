@@ -24,7 +24,7 @@ from homebase.server.handbook import count_todos, get_handbook
 
 router = APIRouter()
 
-_CSS = Path(__file__).parent / "static" / "print.css"
+_STATIC = Path(__file__).parent / "static"
 _REFERENCE = re.compile(r"homebase://([\w-]+)/(\d{1,18})(?!\d)")
 _STALE_AFTER = 2 * 24 * 3600
 
@@ -193,7 +193,13 @@ def render_print_html() -> str | None:
 
     now = time.time()
     page = templates.env.get_template("handbook/print.html").render(
-        css=Markup(_CSS.read_text(encoding="utf-8")),
+        css=Markup(
+            # Chart styles first, so that print.css can adjust them.
+            "".join(
+                (_STATIC / name).read_text(encoding="utf-8")
+                for name in ("graphics.css", "print.css")
+            )
+        ),
         exported=long_date(datetime.fromtimestamp(now)),
         handbook=handbook,
         body=body,

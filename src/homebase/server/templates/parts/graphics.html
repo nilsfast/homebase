@@ -1,0 +1,14 @@
+{# The charts of the start page. static/graphics.js adds the settings bar; without
+   JavaScript they are still shown. #}
+<script type="module" src="/static/graphics.js"></script>
+{% set graphics = start_graphics() %}
+<hb-graphics class="graphics" {% if graphics.custom %}custom{% endif %}>
+    <h2>Overview</h2>
+    <div class="graphics-grid">
+        {% for g in graphics.blocks %}
+        <section class="graphic cm-block size-{{ g.size }}" data-line="{{ g.line }}" data-item="{{ g.item | tojson | forceescape }}">
+            <div class="cm-block-body">{{ g.html }}</div>
+        </section>
+        {% endfor %}
+    </div>
+</hb-graphics>
