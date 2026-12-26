@@ -70,6 +70,8 @@ Some names are taken, and homebase refuses to start if you use them: fields call
 | `dependencies` | `depends_on`: links to any number of records of any type |
 | `handover` | Questions for relatives: `purpose` ("What is this for?"), `if_off` ("What happens if it is switched off?"), `who_knows` ("Who else knows about it?"), `renewal_date` ("Renews on") |
 
+The [graph page](architecture.md#graph) draws `depends_on` and other relations as arrows, and marks records in the last stage of `lifecycle_status` as retired.
+
 The family handbook shows the `handover` fields first. The start page lists `renewal_date` and other `handover` dates that are less than 60 days away or past, and a new date can be entered right there. If only some records of a type have such a date, one line links to the list with that column.
 
 Records a collector found show up there too, as long as all its `documentation` fields are empty. The first of them is the one written on the start page, as a single line; give a text field first place.

@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="/static/style.css" />
     <link rel="stylesheet" href="/static/editor.css" />
     <link rel="stylesheet" href="/static/graphics.css" />
+    <link rel="stylesheet" href="/static/graph.css" />
     {% block head %}{% endblock %}
 </head>
 
@@ -61,6 +62,10 @@
                     </a>
                 </div>
                 {% endfor %}
+                <a class="nav-item" data-page {{ nav("/graph") }} {{ current("/graph") }}>
+                    <i data-lucide="waypoints" class="icon" aria-hidden="true"></i>
+                    <span class="nav-item-name">Graph</span>
+                </a>
             </details>
             {% endif %}
             <details class="nav-section" data-section="documentation" open>

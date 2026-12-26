@@ -6,7 +6,7 @@ from pathlib import Path
 SERVER = Path(__file__).parent.parent / "src" / "homebase" / "server"
 CSS = {
     name: re.sub(r"/\*.*?\*/", "", (SERVER / "static" / name).read_text(), flags=re.S)
-    for name in ("style.css", "editor.css", "graphics.css")
+    for name in ("style.css", "editor.css", "graphics.css", "graph.css")
 }
 TOKENS = re.search(r":root \{(.*?)\n\}", CSS["style.css"], re.S)
 assert TOKENS

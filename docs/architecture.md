@@ -19,6 +19,8 @@ collector ── JSON ───────┘                     └─ Databa
 | `server/blocks.py` | Renders document content, live tables and record fields |
 | `server/graphics.py` | Draws `{{chart}}` items as SVG and HTML; the start page's graphics |
 | `server/static/blockbar.js` | The settings bar of live tables, values and charts, shared by editor and start page |
+| `server/graph.py` | The graph page: which records belong in it, and where they go |
+| `server/static/graph.js` | `<hb-graph>`: zooming, and highlighting what needs what |
 | `server/static/graphics.js` | `<hb-graphics>`: changing the start page's graphics |
 | `server/handbook.py`, `server/export.py` | Reader view; print page and PDF |
 | `server/home.py` | Start page and its "needs attention" list |
@@ -99,6 +101,17 @@ User text is escaped. `core/markdown.py` renders Markdown, including to-dos (`- 
 
 A `chart` item is drawn on the server with no JavaScript, so it is the same in the editor, the handbook and the PDF. `validate_block()` checks each option; whether the options fit together is checked when drawing, and a misfit shows as a notice inside the chart so that its settings stay usable. SVG carries plain colour attributes because WeasyPrint does not apply all of `static/graphics.css`, and every figure is also written as text. The start page's list is a list of command lines in `_meta`; without one, `default_lines()` suggests some. The last save wins.
 
+## Graph
+
+`/graph?type=<type>` draws all records of one type. Without `type` it is the one a collector fills, or else the first type with the `dependencies` section, with any relation, or at all.
+
+- **Boxes** come from the collector's `host_field`, or else from the first single relation to another type. Inside, the field that receives the fact `project` keeps records together.
+- **Arrows** are all other relations, from the record that has the field to its target: the target is what it needs. The schema does not say which relations are dependencies, so an "owner" counts as needed too. A junction record is a dashed line without a direction and is not followed.
+- **Other types** appear when a shown record or a box needs them or is needed by them, directly or further along. Only the records of the main type (the one shown without `type`) are left out of the picture of their hosts and counted instead; they have a picture of their own.
+- **Placement** (`place()`) depends only on the data, so the picture stays the same between visits. A line that would run behind a node goes around, between the columns and above the row of boxes.
+
+Every table is read once per page. Links that lead nowhere are listed as "(deleted)" and mark the record with "broken link"; a record that links to itself gets no arrow. The script only adds zoom and highlighting: moving the picture is ordinary scrolling, and the same relations are listed as text below it.
+
 ## Handbook, print and PDF
 
 `/handbook` is the reader view: plain links, no JavaScript, no edit controls except what the owner needs to start.
@@ -174,6 +187,7 @@ FastAPI serves interactive API documentation at `/docs`. That page loads its scr
 | `GET /api/search?q=` | The same entries, only those containing the text, with `match` saying where |
 | `POST /api/handbook` | Create the handbook from the template, or return its id |
 | `POST /api/document/{id}/handbook` | Make this document the handbook |
+| `GET /graph?type=` | The graph page, HTML |
 | `GET /handbook`, `/handbook/document/{id}`, `/handbook/record/{type}/{id}` | Reader view |
 | `GET /handbook/print` | Printable page; 404 without a handbook |
 | `GET /handbook.pdf` | PDF; 501 if WeasyPrint or Pango is missing |

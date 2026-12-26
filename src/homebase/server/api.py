@@ -13,6 +13,7 @@ from homebase.core.db import StorageError
 from homebase.server.inventory import router as inventory_router
 from homebase.server.docs import router as document_router
 from homebase.server.export import router as export_router
+from homebase.server.graph import router as graph_router
 from homebase.server.graphics import router as graphics_router
 from homebase.server.handbook import router as handbook_router
 from homebase.server.home import router as home_router
@@ -72,6 +73,7 @@ app.include_router(handbook_router)
 app.include_router(export_router)
 app.include_router(sync_router)
 app.include_router(graphics_router)
+app.include_router(graph_router)
 app.include_router(trash_router)
 app.include_router(timeline_router)
 

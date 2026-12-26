@@ -1,0 +1,91 @@
+{% extends base_template %}
+{% block title %}Graph of {{ kind.plural }} — homebase{% endblock %}
+{% from "components.html" import nav, page_head, empty %}
+{# Positions come from server/graph.py. static/graph.js adds zooming and highlighting. #}
+{% macro picture(node) -%}
+<a class="graph-node{% if node.off %} graph-off{% endif %}" href="{{ node.url }}" draggable="false" data-key="{{ node.id }}" data-name="{{ node.name }}" data-notes="{{ node.notes | join(', ') }}" data-more="{{ node.more }}" data-needs="{{ needs.get(node.key, []) | join(' ') }}" aria-label="{{ node.full }}">
+    <title>{{ node.full }}</title>
+    <rect x="{{ node.x }}" y="{{ node.y }}" width="{{ node.w }}" height="{{ node.h }}" />
+    <svg data-lucide="{{ node.icon }}" class="graph-icon bg-rb-{{ node.color }}" x="{{ node.x + 11 }}" y="{{ node.y + 12 }}" width="16" height="16" aria-hidden="true"></svg>
+    <text x="{{ node.x + 36 }}" y="{{ node.y + (18 if node.notes else 24.5) }}">{{ node.short }}</text>
+    {% if node.notes %}<text class="graph-note" x="{{ node.x + 36 }}" y="{{ node.y + 33 }}">{{ node.notes | join(", ") }}</text>{% endif %}
+</a>
+{%- endmacro %}
+{% macro entry(node) -%}
+<li><a {{ nav(node.url) }}>{{ node.name }}</a>{% if node.notes %} ({{ node.notes | join(", ") }}){% endif %}
+    {%- if node.more %}<br /><span class="graph-label">Also on it, not in this picture:</span> {{ node.more }}{% endif %}
+    {%- for label, found in texts.get(node.key, []) %}<br /><span class="graph-label">{{ label }}:</span> {% for name, url in found %}{% if url %}<a {{ nav(url) }}>{{ name }}</a>{% else %}{{ name }}{% endif %}{{ ", " if not loop.last }}{% endfor %}{% endfor %}
+</li>
+{%- endmacro %}
+{% block content %}
+{% set kinds = schema_entities.values() | rejectattr("junction") | list %}
+<script type="module" src="/static/graph.js"></script>
+<hb-graph class="graph">
+    {% call page_head("Graph") %}
+    {% if graph.boxes %}
+    <button type="button" class="icon-button needs-js" data-zoom="out" title="Zoom out (-)" aria-label="Zoom out"><i data-lucide="zoom-out" class="icon" aria-hidden="true"></i></button>
+    <button type="button" class="icon-button needs-js" data-zoom="in" title="Zoom in (+)" aria-label="Zoom in"><i data-lucide="zoom-in" class="icon" aria-hidden="true"></i></button>
+    <button type="button" class="btn btn-ghost needs-js" data-zoom="fit" title="Show everything (0)">Fit</button>
+    {% endif %}
+    {% endcall %}
+    {% if kinds | length > 1 %}
+    <nav class="graph-kinds" aria-label="What to show">
+        {% for e in kinds %}<a class="btn btn-ghost" {{ nav("/graph?type=" ~ e.name) }}{% if e.name == kind.name %} aria-current="page"{% endif %}>{{ e.plural }}</a>{% endfor %}
+    </nav>
+    {% endif %}
+
+    {% if not graph.boxes %}
+    {% call empty(kind.icon, "No " ~ kind.plural | lower ~ " yet.") %}<a class="btn" href="/inventory/{{ kind.name }}/new" data-action="new" data-kind="{{ kind.name }}">New {{ kind.label | lower }}</a>{% endcall %}
+    {% else %}
+    <p class="graph-help">
+        {%- if group %}Each box is a {{ group.label | lower }} with the {{ kind.plural | lower }} on it. {% endif %}
+        {%- if line_labels %}An arrow points at what something needs ({{ line_labels | join(", ") }}). {% elif fillable %}No arrows yet: open a {{ kind.label | lower }} and fill in “{{ fillable }}”. {% endif %}
+        {%- if graph.ties %}A line without an arrow is a connection only. {% endif %}
+        <span class="needs-js">Select something to see what stops working without it.</span>
+    </p>
+    <div class="graph-frame">
+        <div class="graph-view" tabindex="0" role="region" aria-label="Graph of {{ kind.plural }}. Arrow keys move it, plus and minus zoom.">
+            <svg width="{{ graph.width }}" height="{{ graph.height }}" viewBox="0 0 {{ graph.width }} {{ graph.height }}" role="group" aria-label="{{ kind.plural }}">
+                {% for box in graph.boxes %}
+                <rect class="graph-box" x="{{ box.x }}" y="{{ box.y }}" width="{{ box.w }}" height="{{ box.h }}" />
+                {% for label, x, y, height in box.labels %}
+                <rect class="graph-project" x="{{ x - 8 }}" y="{{ y }}" width="{{ sizes.column }}" height="{{ height - 4 }}" />
+                <text class="graph-note" x="{{ x }}" y="{{ y + 16 }}">{{ label }}</text>
+                {% endfor %}
+                {% endfor %}
+                {% for line in graph.lines %}
+                <path class="graph-line" data-from="{{ line.from }}" data-to="{{ line.to }}"{% if not line.arrow %} data-tie{% endif %} d="{{ line.path }}"><title>{{ line.title }}</title></path>
+                {% endfor %}
+                {% for box in graph.boxes %}
+                {% if box.head %}
+                {% set head = box.head %}
+                <a class="graph-node graph-head{% if head.off %} graph-off{% endif %}" href="{{ head.url }}" draggable="false" data-key="{{ head.id }}" data-name="{{ head.name }}" data-notes="{{ head.notes | join(', ') }}" data-needs="{{ needs.get(head.key, []) | join(' ') }}" aria-label="{{ head.full }}">
+                    <title>{{ head.full }}</title>
+                    <rect x="{{ box.x }}" y="{{ box.y }}" width="{{ box.w }}" height="{{ head.h }}" />
+                    <svg data-lucide="{{ head.icon }}" class="graph-icon bg-rb-{{ head.color }}" x="{{ box.x + sizes.pad }}" y="{{ box.y + 12 }}" width="16" height="16" aria-hidden="true"></svg>
+                    <text x="{{ box.x + sizes.pad + 25 }}" y="{{ box.y + 25 }}">{{ box.short }}{% if head.notes %} <tspan class="graph-note">{{ head.notes | join(", ") }}</tspan>{% endif %}</text>
+                </a>
+                {% else %}
+                <text class="graph-title" x="{{ box.x + sizes.pad }}" y="{{ box.y + 25 }}">{{ box.short }}</text>
+                {% endif %}
+                {% for node in box.members %}{{ picture(node) }}{% endfor %}
+                {% endfor %}
+            </svg>
+        </div>
+        <div class="graph-panel" role="status" hidden></div>
+    </div>
+    {% endif %}
+</hb-graph>
+{% if graph.boxes %}
+<details class="graph-list">
+    <summary>The same as a list</summary>
+    {% for box in graph.boxes %}
+    <h2>{{ box.title }}</h2>
+    <ul>
+        {% if box.head and texts.get(box.head.key) %}{{ entry(box.head) }}{% endif %}
+        {% for node in box.members %}{{ entry(node) }}{% endfor %}
+    </ul>
+    {% endfor %}
+</details>
+{% endif %}
+{% endblock %}

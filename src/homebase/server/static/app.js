@@ -61,7 +61,7 @@ export const pickable = () => [...links.values()].filter((l) => !l.junction);
 
 /** Open a page of the app like a click on a link would. */
 export function navigate(url) {
-    if (/^\/(inventory|document|search|deleted|timeline)\b|^\/$/.test(url)) {
+    if (/^\/(inventory|document|search|deleted|timeline|graph)\b|^\/$/.test(url)) {
         const a = h("a", { href: url, "hx-get": url, "hx-target": "#main-content", "hx-swap": "innerHTML", "hx-push-url": "true", hidden: true });
         document.body.append(a);
         htmx.process(a);
