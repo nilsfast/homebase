@@ -6,8 +6,9 @@
 
 | Where | What you can change | Takes effect |
 | --- | --- | --- |
-| Settings, "Record types" and the page of each type | Types, fields, sections, tags, assessments, checks, the collector mapping, `strict_fields` | At once |
-| Settings, "YAML" | The whole file | At once, when you save |
+| Settings, "Record types": each type, "Tags", "General" | Types, fields, sections, assessments, tags, `strict_fields` | At once |
+| Settings, "Automation": "Checks", "Collector" | Coverage rules, review interval, the collector mapping | At once |
+| Settings, "Data": "YAML" | The whole file | At once, when you save |
 | The file itself, in your own editor | The whole file | After a restart |
 
 - A checkpoint is made before every change saved on the Settings page, so you can go back. Edits by hand get none: make one with "New checkpoint" first. See [Checkpoints](deployment.md#checkpoints).

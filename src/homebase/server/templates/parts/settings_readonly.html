@@ -1,2 +1,0 @@
-{% from "components.html" import notice %}
-{% call notice("warning", "schema.yaml is read-only") %}<p>To edit it here, let homebase write the file (check its permissions). In Docker, remove <code>:ro</code> from the schema mount and let user 1000 write the file.</p>{% endcall %}

@@ -1,0 +1,46 @@
+{% extends "settings.html" %}
+{% import "parts/settings_controls.html" as c %}
+
+{% block forms %}
+{% set checks = data.get("checks") or {} %}
+{{ c.text(["checks", "review_days"], "Review after (days)", checks.get("review_days"), "365", type="number") }}
+<section class="section">
+    <h2 class="section-label">Coverage</h2>
+    <p class="set-about">Records that something should link to, such as a backup.</p>
+    <ul class="set-list" data-list="coverage">
+        {% for rule in checks.get("coverage") or [] %}
+        {% set i = loop.index0 %}
+        {% set kind = rule.get("entity") %}
+        {% set path = ["checks", "coverage", i] %}
+        {% set links = [] %}{% for n, e in parsed.entities.items() %}{% for f in e.relation_fields if f.target in ("*", kind) %}{% set _ = links.append((n ~ "." ~ f.name, e.label ~ ": " ~ f.label)) %}{% endfor %}{% endfor %}
+        {% set linked = links | selectattr(0, "equalto", rule.get("linked_by")) | map(attribute=1) | first %}
+        <li class="set-row">
+            <details data-detail='{{ path | tojson }}'>
+                {% call c.summary(path, parsed.coverage[i].label) %}
+                <span class="set-meta">{{ parsed.entities[kind].label }} · linked by {{ linked or rule.get("linked_by") }}{% for n in rule.get("where") or {} %} · only {{ parsed.entities[kind].fields[n].label }}{% endfor %}</span>
+                {% endcall %}
+                <div class="set-body">
+                    {{ c.text(path + ["label"], "Label", rule.get("label"), parsed.coverage[i].label) }}
+                    {% set kinds = [] %}{% for n, e in parsed.entities.items() %}{% set _ = kinds.append((n, e.label)) %}{% endfor %}
+                    {{ c.select(path + ["entity"], "Record type", kind, kinds, kind="coverage-entity") }}
+                    {{ c.select(path + ["linked_by"], "Linked by", rule.get("linked_by"), links) }}
+                    {% for fname, value in (rule.get("where") or {}).items() %}
+                    {% set f = parsed.entities[kind].fields[fname] %}
+                    {% set where = path + ["where", fname] %}
+                    <div class="set-row">
+                        {% if f.type.value == "enum" %}{{ c.select(where, "Only where " ~ f.label ~ " is", value, f.options | pairs) }}
+                        {% elif f.type.value == "boolean" %}{{ c.select(where, "Only where " ~ f.label ~ " is", "true" if value else "false", [("true", "Yes"), ("false", "No")], kind="boolean") }}
+                        {% else %}{{ c.text(where, "Only where " ~ f.label ~ " is", value, type="number" if f.type.value == "number" else "text", kind=f.type.value) }}{% endif %}
+                        <span class="set-actions">{{ c.button("remove-where", where, "Remove the condition on " ~ f.label, icon="x") }}</span>
+                    </div>
+                    {% endfor %}
+                    {{ c.button("new-where", path, "Add a condition to " ~ parsed.coverage[i].label, icon="plus", text="Add condition") }}
+                </div>
+            </details>
+            <span class="set-actions">{{ c.button("remove-rule", path, "Remove rule " ~ parsed.coverage[i].label, icon="trash-2") }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {{ c.button("new-rule", ["checks", "coverage"], "New coverage rule", icon="plus", text="New coverage rule") }}
+</section>
+{% endblock %}

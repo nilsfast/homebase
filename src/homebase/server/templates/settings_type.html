@@ -1,9 +1,6 @@
-{% extends base_template %}
-{% block title %}{{ parsed.entities[name].label if not broken else name }} — Settings — homebase{% endblock %}
-{% from "components.html" import page_head, notice, nav %}
+{% extends "settings.html" %}
 {% import "parts/settings_controls.html" as c %}
 
-{# The rows of one group of fields. base: the path that holds them. #}
 {% macro field_rows(base, fields, groups) %}
 <ul class="set-list" data-list="{{ base | join('.') }}">
     {% for fname, raw in (fields or {}).items() %}
@@ -12,27 +9,29 @@
     {% set type = d.get("type", "string") %}
     {% set path = base + [fname] %}
     {% set title = d.get("label", fname.replace("_", " ").title()) %}
-    <li class="set-row set-field">
-        <div class="set-line">
-            {{ c.text(path + ["label"], "Label", d.get("label"), fname.replace("_", " ").title()) }}
-            <code class="set-name" title="Internal name">{{ fname }}</code>
-            <label class="set-control"><span>Type</span>
-                <select data-path='{{ path | tojson }}' data-key='{{ ["type", path] | tojson }}' data-what="Type" data-kind="type">
-                    {% for t in field_types %}<option value="{{ t }}"{% if t == type %} selected{% endif %}>{{ type_names[t] }}</option>{% endfor %}
-                </select>
-            </label>
-            {{ c.order(path, "field " ~ title, loop.first, loop.last) }}
-        </div>
+    {% set value = d.get("default") %}
+    <li class="set-row">
         <details data-detail='{{ path | tojson }}'>
-            <summary>Options<span class="visually-hidden"> of {{ title }}</span></summary>
-            <div class="set-grid">
-                {% set value = d.get("default") %}
+            {% call c.summary(path, title) %}
+            <code title="Internal name">{{ fname }}</code>
+            <span class="fact-type">{{ type_names[type] }}</span>
+            {% set about = [] %}
+            {% if d.required | flag %}{% set _ = about.append("required") %}{% endif %}
+            {% if type == "relation" %}{% set _ = about.append("→ " ~ ("Any record type" if d.target == "*" else parsed.entities[d.target].label) ~ (", many" if d.get("many") | flag else "")) %}{% endif %}
+            {% if type == "enum" %}{% set _ = about.append((d.get("options") or []) | join(" / ")) %}{% endif %}
+            {% if value is not none %}{% set _ = about.append("default " ~ (value | join(", ") if value is sequence and value is not string else value)) %}{% endif %}
+            {% if d.hidden | flag %}{% set _ = about.append("hidden") %}{% endif %}
+            <span class="set-meta">{{ about | join(", ") }}</span>
+            {% endcall %}
+            <div class="set-body">
+                {{ c.text(path + ["label"], "Label", d.get("label"), fname.replace("_", " ").title()) }}
+                {{ c.select(path, "Type", type, type_names.items() | list, kind="type", key="type") }}
                 {% if type == "enum" %}
                 {{ c.area(path + ["options"], "Options", (d.get("options") or []) | join("\n"), kind="lines", hint="One per line") }}
                 {% elif type == "relation" %}
                 {% set targets = [("*", "Any record type")] %}{% for n, e in parsed.entities.items() %}{% set _ = targets.append((n, e.label)) %}{% endfor %}
                 {{ c.select(path + ["target"], "Target", d.get("target"), targets) }}
-                {{ c.check(path + ["many"], "Many: several links", d.get("many") | flag) }}
+                {{ c.check(path + ["many"], "Many", d.get("many") | flag, hint="Several links") }}
                 {{ c.text(path + ["related_name"], "Heading on the other record", d.get("related_name")) }}
                 {% elif type == "number" %}
                 {{ c.text(path + ["min"], "Minimum", d.get("min"), type="number") }}
@@ -68,112 +67,85 @@
                 {% if type in ("string", "markdown", "url", "email", "tags") %}
                 {{ c.check(path + ["searchable"], "Searchable", d.get("searchable", true) | flag) }}
                 {% endif %}
-                {{ c.check(path + ["hidden"], "Hidden from the automatic list columns", d.get("hidden") | flag) }}
+                {{ c.check(path + ["hidden"], "Hidden", d.get("hidden") | flag, hint="Left out of the automatic list columns") }}
                 {% if groups | length > 1 %}
-                <label class="set-control"><span>Section</span>
-                    <select data-path='{{ path | tojson }}' data-key='{{ ["section", path] | tojson }}' data-what="Section" data-kind="section">
+                <label class="fact"><span>Section</span>
+                    <select {{ c.attrs(path, "Section", "section", "section") }}>
                         {% for gpath, gtitle in groups %}<option value='{{ gpath | tojson }}'{% if gpath == base %} selected{% endif %}>{{ gtitle }}</option>{% endfor %}
                     </select>
                 </label>
                 {% endif %}
             </div>
         </details>
+        {{ c.order(path, "field " ~ title, loop.first, loop.last) }}
     </li>
     {% endfor %}
 </ul>
 {{ c.button("new-field", base, "New field" ~ ("" if base | length < 4 else " in this section"), icon="plus", text="New field") }}
 {% endmacro %}
 
-{% block content %}
-<script type="module" src="/static/settings.js"></script>
-<hb-settings class="page-column"{% if not broken and writable %} data-writable{% endif %} hx-history="false">
-    <div data-refresh="settings-head">
-        {% if broken %}{{ page_head(name, [("Settings", "/settings")]) }}
-        {% else %}{% set e = parsed.entities[name] %}{{ page_head(e.plural, [("Settings", "/settings")], e.icon, e.color_id) }}{% endif %}
-    </div>
-    {% include "parts/settings_tabs.html" %}
-    {% if broken %}
-    {% call notice("warning", "schema.yaml cannot be read at the moment") %}<p>{{ broken }}</p><p><a class="btn btn-sm" {{ nav("/settings/yaml") }}>Correct it as text</a></p>{% endcall %}
-    {% else %}
-    {% if not writable %}{% include "parts/settings_readonly.html" %}{% endif %}
-    <div class="notice notice-warning set-effects" role="status" hidden></div>
-    <fieldset class="set-form" data-type-names='{{ type_names | tojson }}' disabled>
-    <div data-refresh="settings">
-        <script type="application/json" class="settings-state">{{ state }}</script>
+{% block forms %}
         {% set e = parsed.entities[name] %}
         {% set raw = data.entities[name] %}
         {% set base = ["entities", name] %}
         {% set own = raw.get("sections") or {} %}
 
-        <section class="set-section">
-            <h2>Record type <code class="set-name" title="Internal name">{{ name }}</code></h2>
-            <div class="set-grid">
+        <section class="section">
+            <h2 class="section-label">Record type</h2>
+            {% call c.row("Internal name") %}<code>{{ name }}</code>{% endcall %}
                 {{ c.text(base + ["label"], "Label", raw.get("label"), name.replace("_", " ").title()) }}
                 {{ c.text(base + ["plural"], "Plural", raw.get("plural"), e.label ~ "s") }}
-                <div class="set-control"><span>Icon</span>
-                    <button type="button" class="btn" data-op="icon" data-path='{{ (base + ["icon"]) | tojson }}' data-key='{{ ["icon", base] | tojson }}'><i data-lucide="{{ e.icon }}" class="icon" aria-hidden="true"></i>{{ raw.get("icon") or "Default: box" }}</button>
-                </div>
-                <div class="set-control"><span>Colour</span>
-                    <button type="button" class="btn" data-op="color" data-path='{{ (base + ["color_id"]) | tojson }}' data-key='{{ ["color", base] | tojson }}'><i class="set-swatch bg-rb-{{ e.color_id }}" aria-hidden="true"></i>{{ "Colour " ~ raw.get("color_id") if raw.get("color_id") else "Automatic" }}</button>
-                </div>
+                {% call c.row("Icon") %}<button type="button" class="set-pick{{ '' if raw.get('icon') else ' set-default' }}" data-op="icon" data-path='{{ (base + ["icon"]) | tojson }}' data-key='{{ ["icon", base] | tojson }}'><i data-lucide="{{ e.icon }}" class="icon" aria-hidden="true"></i>{{ raw.get("icon") or "Default: box" }}</button>{% endcall %}
+                {% call c.row("Colour") %}<button type="button" class="set-pick{{ '' if raw.get('color_id') else ' set-default' }}" data-op="color" data-path='{{ (base + ["color_id"]) | tojson }}' data-key='{{ ["color", base] | tojson }}'><i class="set-swatch bg-rb-{{ e.color_id }}" aria-hidden="true"></i>{{ "Colour " ~ raw.get("color_id") if raw.get("color_id") else "Automatic" }}</button>{% endcall %}
                 {% set all_fields = [] %}{% for n, f in e.fields.items() %}{% set _ = all_fields.append((n, f.label)) %}{% endfor %}
                 {{ c.select(base + ["display_field"], "Title field", raw.get("display_field"), all_fields, empty="Default: " ~ (e.fields.values() | first).label) }}
-            </div>
-            <div class="set-control"><span>List columns</span>
-                <p>{% for n in e.list_columns %}{{ e.fields[n].label }}{{ ", " if not loop.last }}{% endfor %}{% if not raw.get("list_columns") %} <span class="set-meta">(automatic)</span>{% endif %}</p>
+            {% call c.row("List columns") %}
+                <p{% if not raw.get("list_columns") %} class="set-default"{% endif %}>{% for n in e.list_columns %}{{ e.fields[n].label }}{{ ", " if not loop.last }}{% endfor %}{% if not raw.get("list_columns") %} (automatic){% endif %}</p>
                 <div class="set-buttons">
                     {{ c.button("columns", base + ["list_columns"], "Choose list columns", icon="columns-3", text="Choose columns") }}
                     {% if raw.get("list_columns") %}{{ c.button("auto-columns", base + ["list_columns"], "Choose list columns automatically", text="Automatic") }}{% endif %}
                 </div>
-            </div>
+            {% endcall %}
             {% if not e.junction %}
             {% set subjects = [("*", "Any record type")] %}{% for n, k in parsed.entities.items() if n != name and parsed.can_be_assessed(n) %}{% set _ = subjects.append((n, k.label)) %}{% endfor %}
-            <div class="set-grid">
-                {{ c.select(base + ["assessment", "of"], "Assesses", e.assessment.of if e.assessment else none, subjects, empty="Nothing: an ordinary record type", kind="assesses") }}
+                            {{ c.select(base + ["assessment", "of"], "Assesses", e.assessment.of if e.assessment else none, subjects, empty="Nothing: an ordinary record type", kind="assesses") }}
                 {% if e.assessment %}{{ c.text(base + ["assessment", "every"], "Repeat every … days", e.assessment.every, "No interval", type="number") }}{% endif %}
-            </div>
             {% if e.assessment %}<p class="set-about">Each record assesses one other record on one date: homebase adds the fields “Subject” and “Assessed on”.</p>{% endif %}
             {% endif %}
             {% if e.junction %}
             {% set kinds = [] %}{% for n, k in parsed.entities.items() if n != name %}{% set _ = kinds.append((n, k.label)) %}{% endfor %}
-            <div class="set-grid">
-                {{ c.select(base + ["junction", "left"], "Connects (left)", e.junction.left, kinds) }}
+                            {{ c.select(base + ["junction", "left"], "Connects (left)", e.junction.left, kinds) }}
                 {{ c.select(base + ["junction", "right"], "With (right)", e.junction.right, kinds) }}
-            </div>
             {% endif %}
         </section>
 
         {% if e.sections %}
-        <section class="set-section">
-            <h2>Ready-made sections</h2>
+        <section class="section">
+            <h2 class="section-label">Ready-made sections</h2>
             {% set on = raw.get("enabled_sections") or [] %}
             {% for key, section in ready.items() %}
-            {{ c.check(base + ["enabled_sections", key], section.label, key in on, kind="ready") }}
-            <p class="set-about set-indent">Adds {% for f in section.fields.values() %}“{{ f.label }}”{{ ", " if not loop.last }}{% endfor %}.</p>
+            {{ c.check(base + ["enabled_sections", key], section.label, key in on, kind="ready", hint="Adds " ~ (section.fields.values() | map(attribute="label") | join(", "))) }}
             {% endfor %}
         </section>
 
         {% set groups = [(base + ["information", "additional_fields"], "Information")] %}
         {% for sname, s in own.items() %}{% set _ = groups.append((base + ["sections", sname, "fields"], (s or {}).get("label", sname.replace("_", " ").title()))) %}{% endfor %}
 
-        <section class="set-section">
-            <h2>Information</h2>
+        <section class="section">
+            <h2 class="section-label">Information</h2>
             <p class="set-about">Every record has {% for f in info_fields.values() %}“{{ f.label }}”{{ ", " if not loop.last }}{% endfor %}{% if parsed.tags %} and the tags{% endif %}. Fields added here come after them.</p>
             {{ field_rows(groups[0][0], (raw.get("information") or {}).get("additional_fields"), groups) }}
         </section>
 
-        <section class="set-section">
-            <h2>Sections</h2>
+        <section class="section">
+            <h2 class="section-label">Sections</h2>
             <ul class="set-list" data-list="sections">
                 {% for sname, s in own.items() %}
                 {% set path = base + ["sections", sname] %}
                 {% set title = (s or {}).get("label", sname.replace("_", " ").title()) %}
                 <li class="set-row set-group">
-                    <div class="set-line">
-                        {{ c.text(path + ["label"], "Section label", (s or {}).get("label"), sname.replace("_", " ").title()) }}
-                        <code class="set-name" title="Internal name">{{ sname }}</code>
-                        {{ c.order(path, "section " ~ title, loop.first, loop.last) }}
-                    </div>
+                    {{ c.text(path + ["label"], "Section label", (s or {}).get("label"), sname.replace("_", " ").title(), hint="Internal name: " ~ sname) }}
+                    {{ c.order(path, "section " ~ title, loop.first, loop.last) }}
                     {{ field_rows(path + ["fields"], (s or {}).get("fields"), groups) }}
                 </li>
                 {% endfor %}
@@ -181,19 +153,15 @@
             {{ c.button("new-section", base + ["sections"], "New section", icon="plus", text="New section") }}
         </section>
         {% else %}
-        <section class="set-section">
-            <h2>Fields</h2>
+        <section class="section">
+            <h2 class="section-label">Fields</h2>
             <p class="set-about">This type lists its fields directly, so it has no sections. To use sections, change it <a {{ nav("/settings/yaml") }}>as YAML</a>.</p>
             {{ field_rows(base + ["fields"], raw.get("fields"), [(base + ["fields"], "Fields")]) }}
         </section>
         {% endif %}
 
-        <section class="set-section">
+        <section class="section">
             {{ c.button("remove-type", base, "Remove record type", icon="trash-2", text="Remove record type") }}
             <p class="set-about">Its records stay in the database, but are no longer shown.</p>
         </section>
-    </div>
-    </fieldset>
-    {% endif %}
-</hb-settings>
 {% endblock %}

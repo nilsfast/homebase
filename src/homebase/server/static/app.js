@@ -771,8 +771,9 @@ customElements.define("hb-field", class extends HTMLElement {
 
 let latest = 0;
 
-/** After a save, show the page's [data-refresh] parts and fields again without losing scroll or focus. */
-export async function refreshPage() {
+/** After a save, show the page's [data-refresh] parts and fields again without losing scroll or focus.
+ *  only: the selector of the parts to show again. */
+export async function refreshPage(only = "[data-refresh], hb-field") {
     const mine = ++latest;
     const url = location.pathname + location.search;
     let page;
@@ -791,7 +792,7 @@ export async function refreshPage() {
         part.replaceChildren(...(fresh ? document.importNode(fresh, true).childNodes : []));
         htmx.process(part);
     };
-    const parts = [...main.querySelectorAll("[data-refresh], hb-field")];
+    const parts = [...main.querySelectorAll(only)];
     for (const part of parts) {
         // Inside another part: that one brings it along.
         if (parts.some((other) => other !== part && other.contains(part))) continue;

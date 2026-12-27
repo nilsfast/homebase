@@ -338,6 +338,9 @@ function typeExtras(types, type, current = {}) {
 
 const TOO_LATE = "Too late to undo: something was saved since. Checkpoints has the earlier states.";
 
+// What repeats a value of a control: heading, navigation and the lines of closed rows.
+const REPEATED = "[data-refresh=settings-head], [data-refresh=settings-nav], [data-refresh^='summary:']";
+
 customElements.define("hb-settings", class extends HTMLElement {
     connectedCallback() {
         const form = this.querySelector(".set-form");
@@ -452,7 +455,7 @@ customElements.define("hb-settings", class extends HTMLElement {
         if (!control.isConnected) return toast(message);
         this.clear(control);
         const id = `set-error-${++this.errors}`;
-        control.closest(".set-control, .set-check, .set-line, section").append(h("small", { class: "form-error", role: "alert", id }, message));
+        control.closest(".fact, .set-row, section").append(h("small", { class: "form-error", role: "alert", id }, message));
         control.setAttribute("aria-invalid", "true");
         control.setAttribute("aria-describedby", id);
     }
@@ -507,7 +510,7 @@ customElements.define("hb-settings", class extends HTMLElement {
         if (target?.disabled) target = target.closest(".set-actions").querySelector("button:not(:disabled)");
         if (!target && place) {
             const list = this.querySelector(`[data-list="${CSS.escape(place.list)}"]`);
-            target = list?.children[Math.min(place.i, list.children.length - 1)]?.querySelector("input, select, a, button:not(:disabled)")
+            target = list?.children[Math.min(place.i, list.children.length - 1)]?.querySelector("summary, input, select, a, button:not(:disabled)")
                 || list?.nextElementSibling;
         }
         for (let d = target?.closest("details"); d; d = d.parentElement.closest("details")) if (!target.matches("summary")) d.open = true;
@@ -593,7 +596,7 @@ customElements.define("hb-settings", class extends HTMLElement {
         // Redraw when other controls depend on this one.
         const redraw = ["ready", "coverage-entity", "collector-entity", "lines", "assesses"].includes(kind)
             || ["target", "many", "item_type"].includes(path.at(-1));
-        this.save(build, `${what} saved`, { control: el, redraw, then: () => { if (!redraw) this.echo(path, el); } });
+        this.save(build, `${what} saved`, { control: el, redraw, then: () => { if (!redraw) refreshPage(REPEATED); } });
     }
 
     /** The boxes that are ticked now, for a list the file does not have yet. */
@@ -601,19 +604,6 @@ customElements.define("hb-settings", class extends HTMLElement {
         return [...this.querySelectorAll("input[data-kind=documentation]")].filter((box) => box.defaultChecked)
             .map((box) => JSON.parse(box.dataset.path))
             .filter((path) => JSON.stringify(path.slice(0, -1)) === JSON.stringify(list)).map((path) => path.at(-1));
-    }
-
-    /** Headings and summaries that repeat a label, without a redraw. */
-    echo(path, el) {
-        const shown = el.value.trim() || el.placeholder;
-        if (path[0] !== "entities") return;
-        if (path.length === 3 && path[2] === "plural") {
-            const title = this.querySelector(".page-head h1");
-            title?.lastChild && (title.lastChild.textContent = shown);
-        } else if (path.at(-1) === "label" && path.length > 3) {
-            const summary = el.closest(".set-row").querySelector(":scope > details > summary span");
-            if (summary) summary.textContent = ` of ${shown}`;
-        }
     }
 
     rules(change) {

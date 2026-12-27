@@ -1,138 +1,20 @@
-{% extends base_template %}
-{% block title %}Settings — homebase{% endblock %}
-{% from "components.html" import page_head, notice, nav %}
+{% extends "settings.html" %}
 {% import "parts/settings_controls.html" as c %}
-{% block content %}
-{# Controls are handled in static/settings.js. #}
-<script type="module" src="/static/settings.js"></script>
-<hb-settings class="page-column"{% if not broken and writable %} data-writable{% endif %} hx-history="false">
-    {{ page_head("Settings") }}
-    {% include "parts/settings_tabs.html" %}
-    {% if broken %}
-    {% call notice("warning", "schema.yaml cannot be read at the moment") %}<p>{{ broken }}</p><p><a class="btn btn-sm" {{ nav("/settings/yaml") }}>Correct it as text</a></p>{% endcall %}
-    {% else %}
-    {% if not writable %}{% include "parts/settings_readonly.html" %}{% endif %}
-    {# Enabled by static/settings.js if the file can be written. #}
-    <div class="notice notice-warning set-effects" role="status" hidden></div>
-    <fieldset class="set-form" disabled>
-    <div data-refresh="settings">
-        <script type="application/json" class="settings-state">{{ state }}</script>
+{% from "components.html" import nav %}
 
-        <section class="set-section">
-            <h2>Record types</h2>
-            <ul class="set-list" data-list="entities">
-                {% for tname, e in parsed.entities.items() %}
-                <li class="set-row">
-                    <div class="set-line">
-                        <a class="set-title" {{ nav("/settings/type/" ~ tname) }}><i data-lucide="{{ e.icon }}" class="icon icon-box bg-rb-{{ e.color_id }}" aria-hidden="true"></i>{{ e.plural }}</a>
-                        <span class="set-meta">{% if e.junction %}connects {{ e.junction.left }} and {{ e.junction.right }} · {% endif %}{% if e.assessment %}assesses {{ "any record type" if e.assessment.of == "*" else parsed.entities[e.assessment.of].plural }} · {% endif %}{{ e.fields | length }} field{{ "" if e.fields | length == 1 else "s" }} · {{ record_counts[tname] }} record{{ "" if record_counts[tname] == 1 else "s" }}</span>
-                        {{ c.order(["entities", tname], e.label, loop.first, loop.last, remove=false) }}
-                    </div>
-                </li>
-                {% endfor %}
-            </ul>
-            {{ c.button("new-type", ["entities"], "New record type", icon="plus", text="New record type") }}
-        </section>
-
-        <section class="set-section">
-            <h2>Tags</h2>
-            <p class="set-about">Yes/no labels on every record type that has sections.</p>
-            <ul class="set-list" data-list="tags">
-                {% for tname, t in parsed.tags.items() %}
-                <li class="set-row">
-                    <div class="set-line">
-                        {{ c.text(["tags", tname, "label"], "Label", (data.tags[tname] or {}).get("label"), tname.replace("_", " ").title()) }}
-                        <code class="set-name">{{ tname }}</code>
-                        {{ c.order(["tags", tname], t.label, loop.first, loop.last) }}
-                    </div>
-                </li>
-                {% endfor %}
-            </ul>
-            {{ c.button("new-tag", ["tags"], "New tag", icon="plus", text="New tag") }}
-        </section>
-
-        <section class="set-section">
-            <h2>Checks</h2>
-            {% set checks = data.get("checks") or {} %}
-            <div class="set-grid">{{ c.text(["checks", "review_days"], "Review after (days)", checks.get("review_days"), "365", type="number") }}</div>
-            <p class="set-about">Coverage: records that something should link to, such as a backup.</p>
-            <ul class="set-list" data-list="coverage">
-                {% for rule in checks.get("coverage") or [] %}
-                {% set i = loop.index0 %}
-                {% set kind = rule.get("entity") %}
-                <li class="set-row">
-                    <div class="set-line">
-                        {{ c.text(["checks", "coverage", i, "label"], "Label", rule.get("label"), parsed.coverage[i].label) }}
-                        {% set kinds = [] %}{% for n, e in parsed.entities.items() %}{% set _ = kinds.append((n, e.label)) %}{% endfor %}
-                        {{ c.select(["checks", "coverage", i, "entity"], "Record type", kind, kinds, kind="coverage-entity") }}
-                        {% set links = [] %}{% for n, e in parsed.entities.items() %}{% for f in e.relation_fields if f.target in ("*", kind) %}{% set _ = links.append((n ~ "." ~ f.name, e.label ~ ": " ~ f.label)) %}{% endfor %}{% endfor %}
-                        {{ c.select(["checks", "coverage", i, "linked_by"], "Linked by", rule.get("linked_by"), links) }}
-                        <span class="set-actions">{{ c.button("remove-rule", ["checks", "coverage", i], "Remove rule " ~ parsed.coverage[i].label, icon="trash-2") }}</span>
-                    </div>
-                    {% for fname, value in (rule.get("where") or {}).items() %}
-                    {% set f = parsed.entities[kind].fields[fname] %}
-                    <div class="set-line set-where">
-                        {% set path = ["checks", "coverage", i, "where", fname] %}
-                        {% if f.type.value == "enum" %}{{ c.select(path, "Only where " ~ f.label ~ " is", value, f.options | pairs) }}
-                        {% elif f.type.value == "boolean" %}{{ c.select(path, "Only where " ~ f.label ~ " is", "true" if value else "false", [("true", "Yes"), ("false", "No")], kind="boolean") }}
-                        {% else %}{{ c.text(path, "Only where " ~ f.label ~ " is", value, type="number" if f.type.value == "number" else "text", kind=f.type.value) }}{% endif %}
-                        <span class="set-actions">{{ c.button("remove-where", path, "Remove the condition on " ~ f.label, icon="x") }}</span>
-                    </div>
-                    {% endfor %}
-                    {{ c.button("new-where", ["checks", "coverage", i], "Add a condition to " ~ parsed.coverage[i].label, icon="plus", text="Add condition") }}
-                </li>
-                {% endfor %}
-            </ul>
-            {{ c.button("new-rule", ["checks", "coverage"], "New coverage rule", icon="plus", text="New coverage rule") }}
-        </section>
-
-        <section class="set-section">
-            <h2>Collector</h2>
-            <p class="set-about">Which records and fields <code>homebase sync</code> fills.</p>
-            {% set collector = data.get("collector") or {} %}
-            <ul class="set-list" data-list="collector">
-                {% for source, col in collector.items() %}
-                {% set e = parsed.entities[col.entity] %}
-                {% set mapped = col.get("fields") or {} %}
-                {% set base = ["collector", source] %}
-                {% set kinds = [] %}{% for n, k in parsed.entities.items() %}{% set _ = kinds.append((n, k.label)) %}{% endfor %}
-                {% set all_fields = [] %}{% set hosts = [] %}
-                {% for n, f in e.fields.items() %}{% set _ = all_fields.append((n, f.label)) %}{% if f.is_relation and not f.many and f.target != "*" %}{% set _ = hosts.append((n, f.label)) %}{% endif %}{% endfor %}
-                <li class="set-row">
-                    <div class="set-line">
-                        <h3>{{ source }}</h3>
-                        <span class="set-actions">{{ c.button("remove", base, "Remove the " ~ source ~ " collector", icon="trash-2") }}</span>
-                    </div>
-                    <div class="set-grid">
-                        {{ c.select(base + ["entity"], "Record type", col.entity, kinds, kind="collector-entity") }}
-                        {{ c.select(base + ["host_field"], "Field for the host", col.get("host_field"), hosts, empty="None") }}
-                        {% set names = (facts.get(source) or []) + (mapped | list) %}
-                        {% for fact in names | unique %}
-                        {{ c.select(base + ["fields", fact], "Field for “" ~ fact ~ "”", mapped.get(fact), all_fields, empty="Ignored") }}
-                        {% endfor %}
-                    </div>
-                    <fieldset class="set-checks">
-                        <legend>Documentation fields: a record is “undocumented” while all are empty</legend>
-                        {% set docs = parsed.collectors[source].documentation %}
-                        {% for n, f in e.fields.items() %}
-                        {{ c.check(base + ["documentation", n], f.label, n in docs, kind="documentation") }}
-                        {% endfor %}
-                    </fieldset>
-                </li>
-                {% endfor %}
-            </ul>
-            {% if "docker" not in collector %}
-            {{ c.button("new-collector", ["collector", "docker"], "Set up the docker collector", icon="plus", text="Set up the docker collector") }}
-            {% endif %}
-        </section>
-
-        <section class="set-section">
-            <h2>Other</h2>
-            {{ c.check(["globals", "strict_fields"], "Strict fields: reject fields the schema does not define", (data.get("globals") or {}).get("strict_fields")) }}
-            <p class="set-about"><code>meta</code> is edited <a {{ nav("/settings/yaml") }}>as YAML</a> only.</p>
-        </section>
-    </div>
-    </fieldset>
-    {% endif %}
-</hb-settings>
+{% block forms %}
+<section class="section">
+    <ul class="set-list" data-list="entities">
+        {% for tname, e in parsed.entities.items() %}
+        <li class="set-row">
+            <div class="set-line">
+                <a class="set-title" {{ nav("/settings/type/" ~ tname) }}><i data-lucide="{{ e.icon }}" class="icon icon-box bg-rb-{{ e.color_id }}" aria-hidden="true"></i>{{ e.plural }}</a>
+                <span class="set-meta">{% if e.junction %}connects {{ e.junction.left }} and {{ e.junction.right }} · {% endif %}{% if e.assessment %}assesses {{ "any record type" if e.assessment.of == "*" else parsed.entities[e.assessment.of].plural }} · {% endif %}{{ e.fields | length }} field{{ "" if e.fields | length == 1 else "s" }} · {{ record_counts[tname] }} record{{ "" if record_counts[tname] == 1 else "s" }}</span>
+            </div>
+            {{ c.order(["entities", tname], e.label, loop.first, loop.last, remove=false) }}
+        </li>
+        {% endfor %}
+    </ul>
+    {{ c.button("new-type", ["entities"], "New record type", icon="plus", text="New record type") }}
+</section>
 {% endblock %}

@@ -1,0 +1,39 @@
+{% extends "settings.html" %}
+{% import "parts/settings_controls.html" as c %}
+
+{% block forms %}
+<p class="set-about">Which records and fields <code>homebase sync</code> fills.</p>
+{% set collector = data.get("collector") or {} %}
+<div data-list="collector">
+    {% for source, col in collector.items() %}
+    {% set e = parsed.entities[col.entity] %}
+    {% set mapped = col.get("fields") or {} %}
+    {% set base = ["collector", source] %}
+    {% set kinds = [] %}{% for n, k in parsed.entities.items() %}{% set _ = kinds.append((n, k.label)) %}{% endfor %}
+    {% set all_fields = [] %}{% set hosts = [] %}
+    {% for n, f in e.fields.items() %}{% set _ = all_fields.append((n, f.label)) %}{% if f.is_relation and not f.many and f.target != "*" %}{% set _ = hosts.append((n, f.label)) %}{% endif %}{% endfor %}
+    <section class="section set-row">
+        <h2 class="section-label">{{ source }}</h2>
+        <span class="set-actions">{{ c.button("remove", base, "Remove the " ~ source ~ " collector", icon="trash-2") }}</span>
+        {{ c.select(base + ["entity"], "Record type", col.entity, kinds, kind="collector-entity") }}
+        {{ c.select(base + ["host_field"], "Field for the host", col.get("host_field"), hosts, empty="None") }}
+        {% for fact in ((facts.get(source) or []) + (mapped | list)) | unique %}
+        {{ c.select(base + ["fields", fact], "Field for “" ~ fact ~ "”", mapped.get(fact), all_fields, empty="Ignored") }}
+        {% endfor %}
+        {% call c.row("Documentation fields") %}
+        <fieldset class="set-checks">
+            <legend class="visually-hidden">Documentation fields</legend>
+            {% set docs = parsed.collectors[source].documentation %}
+            {% for n, f in e.fields.items() %}
+            <label><input type="checkbox" {{ c.attrs(base + ["documentation", n], f.label, "documentation") }}{% if n in docs %} checked{% endif %}> {{ f.label }}</label>
+            {% endfor %}
+        </fieldset>
+        <small class="form-hint">A record is “undocumented” while all are empty.</small>
+        {% endcall %}
+    </section>
+    {% endfor %}
+</div>
+{% if "docker" not in collector %}
+{{ c.button("new-collector", ["collector", "docker"], "Set up the docker collector", icon="plus", text="Set up the docker collector") }}
+{% endif %}
+{% endblock %}
