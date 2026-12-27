@@ -550,6 +550,52 @@ class SectionDef:
         }
 
 
+class Assessment:
+    """The `assessment:` trait: records that answer questions about another record,
+    one record per point in time. Its two fields are added by homebase."""
+
+    SUBJECT = "subject"  # the record it is about
+    DATE = "assessed_on"
+    SECTION = "assessment"  # the section that holds the two
+
+    __slots__ = ("of", "every")
+
+    def __init__(self, raw: Any):
+        raw = raw if isinstance(raw, dict) else {}
+        self.of = raw.get("of")  # a record type or "*", checked by Schema
+        if not self.of or not isinstance(self.of, str):
+            raise SchemaError(
+                "add 'of', the record type it is about, or \"*\" for any type"
+            )
+        self.every = raw.get("every")  # days, or None
+        if self.every is not None and not (
+            type(self.every) is int and 0 < self.every <= 36500
+        ):
+            raise SchemaError(
+                "'every' must be a whole number of days from 1 to 36500, without quotes"
+            )
+
+    def fields(self, plural: str) -> dict[str, dict]:
+        return {
+            self.SUBJECT: {
+                "type": "relation",
+                "label": "Subject",
+                "target": self.of,
+                "required": True,
+                "related_name": plural,
+            },
+            self.DATE: {"type": "date", "label": "Assessed on", "required": True},
+        }
+
+    def to_dict(self) -> dict:
+        return {
+            "of": self.of,
+            "every": self.every,
+            "subject": self.SUBJECT,
+            "date": self.DATE,
+        }
+
+
 class EntityDef:
     """Parsed entity definition."""
 
@@ -564,6 +610,7 @@ class EntityDef:
         "list_columns",
         "display_field",
         "junction",
+        "assessment",
         "color_id",
     )
 
@@ -574,13 +621,23 @@ class EntityDef:
         self.label = _name_text(raw, "label", name.replace("_", " ").title())
         self.plural = _name_text(raw, "plural", self.label + "s")
         self.junction = raw.get("junction", None)
+        try:
+            self.assessment = (
+                Assessment(raw["assessment"]) if "assessment" in raw else None
+            )
+        except SchemaError as e:
+            raise SchemaError(f"Entity '{name}', assessment: {e}") from None
+        if self.assessment:
+            self._check_assessment(raw, tags or {})
         color = str(raw.get("color_id"))  # anything but 1 to 12: assigned in order
         colors = map(str, range(1, MAX_COLORS + 1))
         self.color_id = int(color) if color in colors else None
         self.sections: dict[str, SectionDef] = {}
         self.fields: dict[str, FieldDef] = {}
 
-        if "information" in raw or "enabled_sections" in raw or "sections" in raw:
+        if self.assessment or any(
+            k in raw for k in ("information", "enabled_sections", "sections")
+        ):
             self._build_from_sections(raw, tags or {})
         else:
             self._build_from_flat_fields(raw)
@@ -598,6 +655,13 @@ class EntityDef:
                     f"unknown field '{fname}'"
                 )
 
+        if not self.list_columns and self.assessment:
+            first = [Assessment.SUBJECT, Assessment.DATE]
+            rest = [
+                n for n, f in self.fields.items() if not f.hidden and n not in first
+            ]
+            rest.remove(self.display_field) if self.display_field in rest else None
+            self.list_columns = [*first, *rest][:4]
         if not self.list_columns:
             self.list_columns = [
                 f.name
@@ -621,6 +685,31 @@ class EntityDef:
                     f"Entity '{name}': junction must contain 'left' and 'right' keys"
                 )
 
+    def _check_assessment(self, raw: dict, tags: dict[str, TagDef]) -> None:
+        where = f"Entity '{self.name}', assessment"
+        if "junction" in raw:
+            raise SchemaError(f"{where}: a type cannot also be a junction; remove one")
+        if "fields" in raw:
+            raise SchemaError(
+                f"{where}: 'fields' cannot be used here; move them into 'sections'"
+            )
+        sections = raw.get("sections") or {}
+        if Assessment.SECTION in sections:
+            raise SchemaError(
+                f"{where}: homebase adds the section '{Assessment.SECTION}', "
+                "rename yours"
+            )
+        info = (raw.get("information") or {}).get("additional_fields") or {}
+        own = [*tags, *info]
+        for section in sections.values():
+            own += (section or {}).get("fields") or {}
+        for taken in (Assessment.SUBJECT, Assessment.DATE):
+            if taken in own:
+                raise SchemaError(
+                    f"{where}: homebase adds the field '{taken}', "
+                    "rename your field or tag"
+                )
+
     def _build_from_sections(self, raw: dict, tags: dict[str, TagDef]) -> None:
         """Build fields and sections from v2 schema layout."""
         # 1. Information section — default fields + injected tags + additional_fields
@@ -635,9 +724,18 @@ class EntityDef:
             info_fields[tag_name] = tag_def.to_field_raw()
         for fname, fdef in (info_raw.get("additional_fields") or {}).items():
             info_fields[fname] = fdef if isinstance(fdef, dict) else {"type": fdef}
+        if self.assessment and "name" not in (info_raw.get("additional_fields") or {}):
+            # Left empty, the server names it after the subject and the date.
+            info_fields["name"] = {**_DEFAULT_INFO_FIELDS["name"], "required": False}
         self.sections["information"] = SectionDef(
             "information", {"label": "Information", "fields": info_fields}
         )
+        if self.assessment:
+            self.sections[Assessment.SECTION] = SectionDef(
+                Assessment.SECTION,
+                {"label": "Assessment", "fields": self.assessment.fields(self.plural)},
+                predefined=True,
+            )
 
         # 2. Predefined sections activated by enabled_sections
         for section_key in raw.get("enabled_sections") or []:
@@ -719,6 +817,7 @@ class EntityDef:
             "list_columns": self.list_columns,
             "fields": {fname: fdef.to_dict() for fname, fdef in self.fields.items()},
             "junction": self.junction,
+            "assessment": self.assessment and self.assessment.to_dict(),
             "color_id": self.color_id,
         }
         if self.sections:
@@ -1029,9 +1128,23 @@ class Schema:
             )
         return self.entities[entity_type]
 
+    def can_be_assessed(self, entity_type: str) -> bool:
+        entity = self.entities[entity_type]
+        return not entity.junction and not entity.assessment
+
     def _validate_relations(self) -> None:
         """Ensure all relation targets reference existing entities."""
         for ename, edef in self.entities.items():
+            of = edef.assessment.of if edef.assessment else "*"
+            if of != "*":
+                where = f"Entity '{ename}', assessment: of"
+                if of not in self.entities:
+                    raise SchemaError(f"{where}: there is no record type '{of}'")
+                if not self.can_be_assessed(of):
+                    raise SchemaError(
+                        f"{where}: '{of}' cannot be assessed; choose a type that "
+                        "is no junction and no assessment"
+                    )
             for fdef in edef.relation_fields:
                 if fdef.target == "*":
                     continue  # wildcard target allowed
@@ -1054,7 +1167,10 @@ class Schema:
         for ename, edef in self.entities.items():
             for fdef in edef.relation_fields:
                 wildcard = fdef.target == "*"
-                for target in self.entities if wildcard else [fdef.target]:
+                targets = self.entities if wildcard else [fdef.target]
+                if edef.assessment and fdef.name == Assessment.SUBJECT:
+                    targets = [t for t in targets if self.can_be_assessed(str(t))]
+                for target in targets:
                     self._reverse_relations[target].append(  # type: ignore
                         {
                             "entity": ename,

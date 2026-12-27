@@ -104,9 +104,11 @@ export const documentsChanged = () => document.dispatchEvent(new Event("hb:docum
 export async function newRecord(kind, prefill = {}, done) {
     const query = new URLSearchParams(prefill).toString();
     const url = `/inventory/${kind}/new${query ? `?${query}` : ""}`;
+    // An assessment asks many questions: its form is a page, not a dialog.
+    const assessment = (await getSchema().catch(() => null))?.entities[kind]?.assessment;
     if (document.querySelector("dialog[open]")) return;
     // The full form is already open: two forms would share their field ids.
-    if (document.getElementById("form-errors")) return navigate(url);
+    if (assessment || document.getElementById("form-errors")) return navigate(url);
     const before = document.activeElement;
     const body = h("div");
     const dialog = h("dialog", { class: "picker new-record", "aria-label": "New record" }, body);
@@ -658,10 +660,12 @@ customElements.define("hb-field", class extends HTMLElement {
         });
     }
 
-    async editRelation() {
+    async editRelation({ entities }) {
         this.stop();
         await loadLinks();
         const { target, many } = this.def;
+        // Assessments cannot be assessed (junctions are never offered).
+        const subject = this.dataset.name === entities[this.dataset.entity].assessment?.subject;
         const toLink = (v) => (target === "*" ? v : `homebase://${target}/${v}`);
         const values = this.old == null ? [] : [this.old].flat();
         const old = values.map(toLink);
@@ -669,7 +673,9 @@ customElements.define("hb-field", class extends HTMLElement {
         const stored = new Map(values.map((v) => [toLink(v), v]));
         const toValue = (link) => (stored.has(link) ? stored.get(link) : target === "*" ? link : Number(link.split("/").pop()));
         const items = linkItems(pickable().filter((l) =>
-            target === "*" ? !l.link.startsWith("homebase://document/") : l.link.startsWith(`homebase://${target}/`)));
+            target === "*"
+                ? !l.link.startsWith("homebase://document/") && !(subject && entities[l.link.split("/")[2]]?.assessment)
+                : l.link.startsWith(`homebase://${target}/`)));
         // Links to deleted records stay until someone unticks them.
         for (const link of old) if (!items.some((i) => i.link === link)) items.unshift({ name: "Deleted record", hint: link, icon: "unlink", link });
         items.forEach((i) => { i.selected = old.includes(i.link); });

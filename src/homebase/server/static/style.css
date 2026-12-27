@@ -1663,3 +1663,138 @@ fieldset.form-group:disabled :is(input, select, textarea) {
 }
 
 .form-error { color: var(--bad); font-size: var(--size-12); margin: 8px 0; }
+
+/* ── Assessments: the comparison on the subject's page, the questionnaire ── */
+.assessment-about,
+.assessment-steps,
+.assessment-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4) var(--space-16);
+    margin-top: var(--space-8);
+    font-size: var(--size-13);
+}
+
+.assessment-steps a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-height: 26px;
+    text-decoration: none;
+}
+
+.record .assessment-actions .bar-chip {
+    margin: 0;
+}
+
+.assessment-actions {
+    margin-left: calc(-1 * var(--space-8));
+    gap: var(--space-4);
+}
+
+.due {
+    margin: var(--space-4) 0;
+    color: var(--text-dim);
+    font-size: var(--size-13);
+}
+
+.due.overdue {
+    color: var(--bad);
+    font-weight: 600;
+}
+
+/* Scrolls sideways in its own box; the questions stay in sight. */
+.data-table.compare :is(th, td) {
+    white-space: normal;
+    vertical-align: top;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.data-table.compare td {
+    min-width: 8.5em;
+    max-width: 16em;
+}
+
+.data-table.compare tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: 14em;
+    min-width: 8.5em;
+    max-width: 14em;
+    background: var(--bg);
+}
+
+.data-table.compare tbody th {
+    font-weight: 400;
+    color: var(--text-dim);
+    overflow-wrap: break-word;
+}
+
+.data-table.compare thead a {
+    white-space: nowrap;
+}
+
+.data-table.compare td.changed {
+    background: color-mix(in srgb, var(--warn) 12%, var(--bg));
+}
+
+.changed-mark {
+    display: block;
+    margin-top: var(--space-4);
+    color: var(--warn);
+    font-size: var(--size-12);
+    font-weight: 600;
+}
+
+/* Unlike lists, answers are read in full; long text scrolls in its own box. */
+.data-table.compare :is(.value-json, .markdown) {
+    max-height: 9em;
+    overflow: auto;
+}
+
+.data-table.compare .chips {
+    flex-wrap: wrap;
+}
+
+/* One column, questions as sentences. */
+.questionnaire {
+    max-width: 640px;
+}
+
+.questionnaire .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-24);
+    margin-top: var(--space-16);
+}
+
+.questionnaire .form-group > :is(label, legend) {
+    margin-bottom: var(--space-4);
+    color: var(--text);
+    font-size: var(--size-15);
+    font-weight: 600;
+}
+
+.questionnaire fieldset {
+    min-width: 0;
+    border: 0;
+    padding: 0;
+}
+
+.questionnaire .choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-24);
+    font-size: var(--size-13);
+}
+
+.questionnaire .choices label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-8);
+    min-height: 32px;
+    color: var(--text);
+    font-weight: 400;
+}

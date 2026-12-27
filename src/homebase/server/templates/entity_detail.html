@@ -1,7 +1,7 @@
 {% extends base_template %}
 {# A record is a page like a document: click anything to change it. #}
 
-{% from "components.html" import nav, value, link_chip, notice with context %}
+{% from "components.html" import nav, value, link_chip, relation_chip, notice with context %}
 {% from "parts/timeline.html" import note_form, events %}
 
 {% block title %}{{ item.get(entity.display_field) or 'Untitled' }} — homebase{% endblock %}
@@ -89,6 +89,19 @@
     </h1>
 
     <div data-refresh=":hint">
+        {% if about %}
+        {% set subject = item.get(entity.assessment.SUBJECT) %}
+        <p class="assessment-about">
+            {% if subject is none or subject == '' %}<span class="empty-value">No subject</span>{% else %}{{ relation_chip(entity.assessment.of, subject) }}{% endif %}
+            <span>Assessed on <strong>{{ long_date(about.date) if about.date else '—' }}</strong></span>
+        </p>
+        {% if about.older or about.newer %}
+        <nav class="assessment-steps" aria-label="Other assessments of this subject">
+            {% if about.older %}<a {{ nav("/inventory/" ~ entity.name ~ "/" ~ about.older[0].id) }}><i data-lucide="arrow-left" class="icon" aria-hidden="true"></i>Previous{% if about.older[1] %}: {{ long_date(about.older[1]) }}{% endif %}</a>{% endif %}
+            {% if about.newer %}<a {{ nav("/inventory/" ~ entity.name ~ "/" ~ about.newer[0].id) }}>Next{% if about.newer[1] %}: {{ long_date(about.newer[1]) }}{% endif %}<i data-lucide="arrow-right" class="icon" aria-hidden="true"></i></a>{% endif %}
+        </nav>
+        {% endif %}
+        {% endif %}
         <p class="record-tags">
             {% for fname, fdef in entity.fields.items() if fdef.display == 'chips' and fdef.type.value == 'boolean' and item.get(fname) %}
             {% if fname in managed %}<span class="badge">{{ fdef.label }}</span>
@@ -126,6 +139,49 @@
     {% else %}
     <section class="section" data-refresh="section:">{{ fields(entity.fields.items(), managed, main_note) }}</section>
     {% endif %}
+
+    <div data-refresh=":assessments">
+        {% for h in histories %}
+        {% set other = h.entity %}
+        <section class="section">
+            <h2 class="section-label" id="history-{{ other.name }}">{{ other.plural }}</h2>
+            {% if h.due and entity.stage(item) not in ('planned', 'retired') %}
+            <p class="due{% if h.overdue %} overdue{% endif %}">{% if h.overdue %}<i data-lucide="triangle-alert" class="icon" aria-hidden="true"></i> Overdue since{% else %}Next due{% endif %} {{ long_date(h.due) }}</p>
+            {% endif %}
+            <div class="table-wrap" role="region" tabindex="0" aria-labelledby="history-{{ other.name }}">
+                <table class="data-table compare">
+                    <thead>
+                        <tr>
+                            <th scope="col">Question</th>
+                            {% for record, day in h.shown %}
+                            <th scope="col"><a {{ nav("/inventory/" ~ other.name ~ "/" ~ record.id) }}>{{ long_date(day) if day else 'No date' }}</a></th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for fdef, cells in h.rows %}
+                        <tr>
+                            <th scope="row">{{ fdef.label }}</th>
+                            {% for val, changed in cells %}
+                            <td{% if changed %} class="changed"{% endif %}>
+                                <div class="answer">{{ value(fdef, val) }}</div>
+                                {% if changed %}<span class="changed-mark">Changed<span class="visually-hidden"> since the assessment before</span></span>{% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if h.unanswered %}<p class="hint">{{ h.unanswered }} question{{ 's' if h.unanswered > 1 }} never answered</p>{% endif %}
+            <p class="assessment-actions">
+                <a class="bar-chip" {{ nav(h.new) }}><i data-lucide="plus" class="icon" aria-hidden="true"></i> New {{ other.label | lower }}</a>
+                <a class="bar-chip" {{ nav(h.repeat) }}><i data-lucide="copy" class="icon" aria-hidden="true"></i> Repeat with the last answers</a>
+                <a class="bar-chip" {{ nav(h.all) }}>Show all {{ h.total }}</a>
+            </p>
+        </section>
+        {% endfor %}
+    </div>
 
     <div data-refresh=":connections">
         {% set picture = connections_html(entity.name, item.id) if not entity.junction %}

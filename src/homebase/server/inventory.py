@@ -8,12 +8,23 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from homebase.core.config import db, schema, templates
 from homebase.core.schema import (
+    Assessment,
     EntityDef,
     FieldDef,
     FieldType,
     ValidationError,
+    is_id,
     parse_text,
 )
+from homebase.server.assessments import (
+    answers,
+    assessed_on,
+    name_it,
+    neighbours,
+    question_sections,
+    split_related,
+)
+from homebase.server.blocks import long_date
 from homebase.server.doctext import to_command
 from homebase.server.helpers import (
     _base_context,
@@ -124,8 +135,15 @@ def _check_links(entity: EntityDef, data: dict, stored: dict) -> None:
         for ref in _refs(data.get(f.name)):
             if str(ref) in known:
                 continue
-            if _resolve_relation(f.target or "*", ref)[1] is None:
+            kind = _resolve_relation(f.target or "*", ref)[1]
+            if kind is None:
                 errors[f.name] = f"there is no record “{ref}”"
+            elif (
+                entity.assessment
+                and f.name == Assessment.SUBJECT
+                and not schema.can_be_assessed(kind)
+            ):
+                errors[f.name] = "junctions and assessments cannot be assessed"
             elif f is entity.successor and "id" in stored:
                 step, seen = ref, set()
                 while step is not None and step not in seen:
@@ -279,14 +297,19 @@ def api_get_entity(entity_type: str, doc_id: int):
 @router.post("/api/inventory/{entity_type}", status_code=201)
 def api_create_entity(entity_type: str, body: dict):
     entity = _require_entity(entity_type)
+    data = _client_data(body)
+    if entity.assessment and data.get(Assessment.DATE) in (None, ""):
+        data[Assessment.DATE] = date.today().isoformat()
     try:
-        cleaned = schema.validate(entity_type, _client_data(body))
+        cleaned = schema.validate(entity_type, data)
     except ValidationError as e:
         raise HTTPException(422, detail=e.errors)
 
     cleaned["_created"] = cleaned["_updated"] = time.time()
     with db.lock:
         _check_links(entity, cleaned, {})
+        if entity.assessment:
+            name_it(entity, cleaned, {})
         doc_id = db.table(entity_type).create(cleaned)
     return {"id": doc_id}
 
@@ -317,6 +340,8 @@ def api_update_entity(entity_type: str, doc_id: int, body: dict):
         except ValidationError as e:
             raise HTTPException(422, detail=e.errors)
         _check_links(entity, cleaned, stored)
+        if entity.assessment:
+            name_it(entity, cleaned, stored)
 
         cleaned["_updated"] = time.time()
         db.table(entity_type).update(doc_id, cleaned)
@@ -598,6 +623,33 @@ def html_new(request: Request, entity_type: str):
         or (f.required and f.default is None)
         or (entity.junction and f.is_relation)  # what it connects
     ]
+    options = _relation_options(entity_type)
+    questionnaire = {}
+    if entity.assessment:  # everything it asks, on a page of its own
+        source = request.query_params.get("_from", "")
+        previous = db.table(entity_type).get(int(source)) if is_id(source) else None
+        sections = question_sections(entity)
+        if previous and previous.get(Assessment.SUBJECT) is not None:
+            prefill.setdefault(Assessment.SUBJECT, previous[Assessment.SUBJECT])
+        prefill = (
+            {f.name: f.default for _, s in sections for f in s if f.default is not None}
+            | (answers(entity, previous) if previous else {})
+            | {Assessment.DATE: date.today().isoformat()}
+            | prefill
+        )
+        if entity.assessment.of == "*":
+            options[f"@{Assessment.SUBJECT}"] = [
+                o for o in options["*"] if schema.can_be_assessed(o["id"].split("/")[2])
+            ]
+        _, kind, number = _resolve_relation(
+            entity.assessment.of, prefill.get(Assessment.SUBJECT)
+        )
+        when = previous and assessed_on(previous)
+        questionnaire = {
+            "sections": sections,
+            "taken_from": previous and (long_date(when) if when else "an earlier one"),
+            "back": page_href(kind, number) if kind and number else None,
+        }
     return templates.TemplateResponse(
         request,
         "entity_form.html",
@@ -606,8 +658,9 @@ def html_new(request: Request, entity_type: str):
             "entity": entity,
             "item": prefill,
             "form_fields": form_fields,
-            "relation_options": _relation_options(entity_type),
+            "relation_options": options,
             "fields_json": _fields_json(entity_type),
+            **questionnaire,
         },
     )
 
@@ -617,6 +670,10 @@ def html_detail(request: Request, entity_type: str, doc_id: int):
     entity = _require_entity(entity_type)
     item = _require_doc(entity_type, doc_id)
 
+    related, histories = split_related(
+        entity_type, doc_id, related_records(entity_type, doc_id)
+    )
+
     return templates.TemplateResponse(
         request,
         "entity_detail.html",
@@ -624,7 +681,10 @@ def html_detail(request: Request, entity_type: str, doc_id: int):
             **_base_context(entity_type, request),
             "entity": entity,
             "item": item,
-            "related": related_records(entity_type, doc_id),
+            "related": related,
+            "histories": histories,
+            "about": neighbours(entity, item) if entity.assessment else None,
+            "long_date": long_date,
             "docs": documents_about(f"homebase://{entity_type}/{doc_id}"),
         },
     )

@@ -9,12 +9,14 @@ from calendar import monthrange
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 from homebase.core.config import db, schema, templates
-from homebase.core.schema import EntityDef, FieldType
+from homebase.core.schema import Assessment, EntityDef, FieldType
+from homebase.server.assessments import assessed_on, due_date
 from homebase.server.blocks import long_date
 from homebase.server.export import last_export
 from homebase.server.graph import _targets, need_fields
@@ -351,6 +353,60 @@ def _coverage(records: Records) -> Iterable[Check]:
         yield check
 
 
+def _assessments(records: Records, now: float) -> Iterable[Check]:
+    """For each assessment type with `every`: what is due for a new one."""
+    today = date.fromtimestamp(now)
+    for name, entity in schema.entities.items():
+        trait = entity.assessment
+        if not trait or not trait.every:
+            continue
+        subject = entity.fields[Assessment.SUBJECT]
+        last: dict[tuple[str, int], date] = {}
+        for r in records.get(name, []):
+            if day := assessed_on(r):
+                for key in _targets(subject, r.get(subject.name)):
+                    last[key] = max(day, last.get(key, day))
+        word = entity.label.lower()
+        if trait.of == "*":
+            # Only what somebody has assessed before: not everything must be.
+            about = f"Records whose last {word} is older than {trait.every} days."
+            wanted = [
+                (kind, r)
+                for kind, items in records.items()
+                if schema.can_be_assessed(kind)
+                for r in items
+                if (kind, r["id"]) in last
+            ]
+        else:
+            about = (
+                f"{schema.get_entity(trait.of).plural} with no {word}, or none in "
+                f"the last {plural(trait.every, 'day')}."
+            )
+            wanted = [(trait.of, r) for r in records.get(trait.of, [])]
+        check = Check(f"assessment-{name}", entity.plural, about)
+        for kind, r in wanted:
+            if not _in_use(schema.get_entity(kind), r):
+                continue
+            check.total += 1
+            day = last.get((kind, r["id"]))
+            late = (today - due_date(trait.every, day)).days if day else 0
+            if day and late <= 0:
+                continue
+            text = f"{entity.label}: {_when(-late)}" if day else f"No {word} yet"
+            ref = f"homebase://{kind}/{r['id']}" if trait.of == "*" else r["id"]
+            check.tasks.append(
+                _task(
+                    kind,
+                    r,
+                    text,
+                    urgent=late > trait.every,
+                    assess=f"/inventory/{name}/new?{urlencode({subject.name: ref})}",
+                    action=f"New {word}",
+                )
+            )
+        yield check
+
+
 def _reviews(records: Records, docs: list[dict], now: float) -> Iterable[Check]:
     check = Check(
         "reviews",
@@ -493,6 +549,7 @@ def run(
         *_collected(records, now),
         *_lifecycle(records, now),
         *_coverage(records),
+        *_assessments(records, now),
         *_reviews(records, docs, now),
         *_syncs(syncs, now),
         *_copy(docs, exported, now),

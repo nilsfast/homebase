@@ -20,6 +20,10 @@ Reproduced on 2026-12-26 against a temporary database.
 - **Attachments.** Photos of the rack, labels and the fuse box, pasted or dropped into a document. For someone without technical knowledge, often worth more than text.
 - **Calendar feed (`.ics`)** of renewal and warranty dates.
 - **History.** Keep old versions of records and documents. Committing a text export to git may be enough.
+- **Question wording kept with each assessment**, so that rewording a question does not change old ones.
+- **"Assessed by" and sign-off** for assessments.
+- **Drafts of long questionnaires**, saved before they are finished.
+- **A report for auditors** from the assessments.
 - **Read-only access** for readers, separate from the owner's login. Until then, use a reverse proxy.
 - **Translations** of the interface and the handbook template.
 - **More sources for the collector:** Proxmox, then a network scan whose results the owner confirms.

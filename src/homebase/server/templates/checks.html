@@ -15,6 +15,8 @@
         <button type="button" class="btn btn-sm needs-js" data-action="reviewed" data-url="{{ task.review }}" data-name="{{ task.name }}" data-old="{{ task.value or '' }}" aria-label="Mark {{ task.name }} as reviewed">Mark as reviewed</button>
         {% elif task.delete %}
         <button type="button" class="btn btn-ghost btn-sm needs-js" data-action="delete" data-url="/api/inventory/{{ task.entity }}/{{ task.id }}" data-name="{{ task.name }}" aria-label="Delete {{ task.name }}">Delete</button>
+        {% elif task.assess %}
+        <a class="btn btn-sm" {{ nav(task.assess) }} aria-label="{{ task.action }} for {{ task.name }}">{{ task.action }}</a>
         {% elif task.link %}
         <button type="button" class="btn btn-sm needs-js" data-action="link-from" data-kind="{{ task.source.name }}" data-field="{{ task.link.name }}" data-type="{{ task.entity }}" data-id="{{ task.id }}" data-label="{{ task.source.label }}" aria-label="Link a {{ task.source.label | lower }} to {{ task.name }}">Link {{ task.source.label | lower }}</button>
         {% elif task.managed %}

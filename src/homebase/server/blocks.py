@@ -6,7 +6,7 @@ rendering never raises: a broken item becomes a short notice.
 
 import json
 import logging
-from datetime import datetime
+from datetime import date, datetime
 
 from markupsafe import Markup
 
@@ -349,7 +349,7 @@ def render_blocks(doc: dict, href: Href = page_href) -> list[Markup]:
 # --- Whole records, for the handbook and the printed version ---
 
 
-def long_date(when: datetime) -> str:
+def long_date(when: date) -> str:
     return f"{when.day} {when:%B %Y}"
 
 

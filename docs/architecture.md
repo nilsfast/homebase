@@ -24,6 +24,7 @@ collector ── JSON ───────┘                     └─ Databa
 | `server/static/graphics.js` | `<hb-graphics>`: changing the start page's graphics |
 | `server/handbook.py`, `server/export.py` | Reader view; print page and PDF |
 | `server/checks.py` | Works out all checks; the Checks page |
+| `server/assessments.py` | Automatic names, the comparison on a subject's page, previous and next |
 | `server/home.py` | Start page, with the report of the checks |
 | `server/static/checks.js` | The buttons "Mark as reviewed" and "Renew"; `<hb-todo>` keeps the keyboard on the next task |
 | `server/sync.py` | Merges what a collector reports |
@@ -78,6 +79,12 @@ A document:
 
 `text` items (`{"type": "text", "text": "..."}`) are plain text. At most one document has `handbook`. Documents with `pinned` are listed in the side bar.
 
+## Assessments
+
+A type with `assessment` is an ordinary entity type. `Schema` adds the section with `subject` (a relation) and `assessed_on`; `server/assessments.py` names the record (`_auto_name` remembers the name, so that one a person wrote is left alone) and builds the comparison. The graph, connections and default charts leave assessments out. `/inventory/{type}/new` is a full questionnaire for them; `?subject=` fills the subject and `?_from={id}` takes over another one's answers.
+
+`Schema.validate()` on create gives an omitted key its `default`, but not a key sent as `None`: the questionnaire sends `null` for a question left open.
+
 ## Editor
 
 The document page is the editor. The server sends a readable version of the page, and `<hb-document>` replaces it with CodeMirror. Marks such as `**` are hidden unless the cursor is next to them, so the text on screen looks like the result.
@@ -129,7 +136,7 @@ WeasyPrint may fetch only `data:` URLs. Document text is untrusted and there is 
 
 ## Checks
 
-`run()` in `server/checks.py` turns plain data (records, documents, syncs, last export, time) into a list of `Check` objects; nothing about them is stored. A check has a number of things it looked at and a list of tasks. A task names the field that settles it, or a button (review, renew, link, delete), and may be urgent. `/checks` shows the tasks and `/checks?only=<key>` all tasks of one check; the start page shows the counts and what is urgent.
+`run()` in `server/checks.py` turns plain data (records, documents, syncs, last export, time) into a list of `Check` objects; nothing about them is stored. A check has a number of things it looked at and a list of tasks. A task names the field that settles it, or a button (review, renew, link, delete, new assessment), and may be urgent. `/checks` shows the tasks and `/checks?only=<key>` all tasks of one check; the start page shows the counts and what is urgent.
 
 Something never reviewed counts from `_created`, not `_updated`: a sync or a corrected typo is no review.
 

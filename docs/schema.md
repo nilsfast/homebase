@@ -54,6 +54,7 @@ entities:
 | `enabled_sections` | | Ready-made sections, see below |
 | `sections` | | Your own sections, each with a `label` and `fields` |
 | `junction` | | Marks a type that only connects two others, see below |
+| `assessment` | | Marks a type whose records answer questions about another record, see [Assessments](#assessments) |
 
 Every type that uses `information`, `enabled_sections` or `sections` starts with an Information section containing `name` (required), `description` and the tags.
 
@@ -112,6 +113,47 @@ entities:
 
 Name the relation fields after the entity types they point to. The "Link" button uses that name to fill in the form.
 
+## Assessments
+
+An assessment type records answers about another record at a point in time, such as a yearly risk review. Each record is one review of one thing on one date. The type's own fields are the questions.
+
+```yaml
+entities:
+  service:
+    label: Service
+    enabled_sections: [lifecycle_status]
+
+  risk_review:
+    label: Risk Review
+    assessment: { of: service, every: 180 }
+    sections:
+      exposure:
+        label: Exposure
+        fields:
+          from_internet: { type: boolean, label: "Reachable from the internet?" }
+          personal_data: { type: boolean, label: "Holds personal data?" }
+      rating:
+        label: Rating
+        fields:
+          risk: { type: enum, label: "Risk", options: [low, medium, high], required: true }
+          actions: { type: markdown, label: "What has to be done?" }
+```
+
+| Key | Meaning |
+| --- | --- |
+| `of` | Required. The entity type that is assessed, or `"*"` for any type. Junctions and assessments cannot be assessed. |
+| `every` | Optional. After how many days a new one is due, from 1 to 36500, without quotes. |
+
+homebase adds two required fields: `subject`, the record it is about, and `assessed_on`, the date (today if left out). `name` is not required: left empty, it becomes "Risk Review: Jellyfin, 2026-12-27" and follows a changed subject or date. A name you write yourself stays.
+
+- **New one:** the form is a page with all questions, by section. A yes/no question has a third answer, "Not answered". A question left unanswered there stays open, even if it has a `default`.
+- **The subject's page** compares the last four side by side, newest first, and marks the answers that changed. Questions none of them answered are only counted. With `every`, it says when the next one is due. "Repeat with the last answers" fills in the form from the newest one.
+- **Checks page:** with `every`, each assessment type lists what is due, with a button for a new one. With `of: service` that includes services never assessed. With `of: "*"` it covers only records assessed before. Planned and retired records are left out. More than another `every` days overdue is urgent.
+
+Not allowed in an assessment type: `junction`, `fields` directly under the type (use `sections`), your own section called `assessment`, and fields or tags called `subject` or `assessed_on`.
+
+**Rewording a question also changes the wording shown for old answers.** When the meaning changes, add a new field instead.
+
 ## Fields
 
 `{ type: string }` and the short form `string` mean the same.
@@ -164,6 +206,7 @@ homebase does not start with a schema that has one of these mistakes. The messag
 - An `enum` without a list of text `options`; a `min`, `max`, `min_length` or `max_length` that is not a number; a broken `pattern`; a `default` that does not fit its field.
 - A relation without a `target`, or with one that does not exist.
 - A `display_field`, `list_columns`, `junction`, `collector` or `checks` entry that is incomplete or names something that does not exist.
+- An `assessment` without `of`, of a type that cannot be assessed, with another `every` than described, or in a type with something [not allowed](#assessments) there.
 
 Some mistakes are not refused; the default is used instead:
 
@@ -227,10 +270,11 @@ The Checks page lists what is out of date, missing or contradictory, and the sta
 | One per type, such as Capabilities | Records without dependencies or without "What to do instead", or that depend on something missing, deprecated or retired | `outage` |
 | Backups, or any other link | Records that nothing links to | `coverage`, below |
 | Reviews | Documents, and records of types with the `review` section, that nobody has reviewed for a year | |
+| One per assessment type | Records that are due for a new one | [`assessment`](#assessments) with `every` |
 | Syncs | Hosts that went silent, and warnings | a collector |
 | PDF copy | No export of the handbook in 35 days | |
 
-Planned and retired records are left out of Lifecycle, `outage`, `coverage` and Reviews. Past dates, missing records, silent hosts, and dependencies on something retired or missing are marked as urgent.
+Planned and retired records are left out of Lifecycle, `outage`, `coverage` and Reviews. Past dates, missing records, silent hosts, dependencies on something retired or missing, and assessments more than a whole interval overdue are marked as urgent.
 
 "Renew" next to a date offers today, or the stored date plus a month, a quarter, half a year or a year.
 

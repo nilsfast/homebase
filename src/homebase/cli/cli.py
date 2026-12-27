@@ -429,11 +429,16 @@ def _add_entity_parsers(sub: argparse._SubParsersAction, schema_data: dict) -> N
             f"f_{display_field}",
             metavar=display_field.upper(),
             help=display_label.replace("%", "%%"),
+            # The server names an assessment and dates it today.
+            nargs="?" if entity_def.get("assessment") else None,
         )
         for fname, fdef in fields.items():
             if fname == display_field:
                 continue
             needed = fdef.get("required", False) and "default" not in fdef
+            needed = needed and fname != (entity_def.get("assessment") or {}).get(
+                "date"
+            )
             _build_field_arg(cp, fname, fdef, required=needed)
 
         # update — all fields optional --flags; id is positional

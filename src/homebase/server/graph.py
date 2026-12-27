@@ -19,7 +19,7 @@ from fastapi.responses import HTMLResponse
 from markupsafe import Markup
 
 from homebase.core.config import db, schema, templates
-from homebase.core.schema import EntityDef, FieldDef, Schema, is_id
+from homebase.core.schema import Assessment, EntityDef, FieldDef, Schema, is_id
 from homebase.server.helpers import (
     Href,
     _base_context,
@@ -346,11 +346,17 @@ def connections(kind: str, number: int) -> dict:
     if record is None:
         raise ValueError(f"The {entity.label} shown here has been deleted.")
     found: dict[str, set[Key]] = defaultdict(set)
+    # Assessments have a place of their own on the record page, and are not
+    # for the readers of the handbook.
     for f in entity.relation_fields:
+        if entity.assessment and f.name == Assessment.SUBJECT:
+            continue
         found[f.label].update(_targets(f, record.get(f.name)))
     for rel, records in related_records(kind, number):
         other = schema.get_entity(rel["entity"])
         field = other.fields[rel["field"]]
+        if other.assessment and field.name == Assessment.SUBJECT:
+            continue
         if other.junction:
             # What matters is the record at the other end of the link.
             for f in other.relation_fields:

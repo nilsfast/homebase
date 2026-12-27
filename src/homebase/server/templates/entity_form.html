@@ -6,6 +6,18 @@
 {% set val = item.get(fname, '') if item else '' %}
 {% set vals = val if val is sequence and val is not string else [val] %}
 {% set is_wide = fdef.type.value in ('markdown', 'tags', 'json', 'list') %}
+{% if entity.assessment and fdef.type.value == 'boolean' %}
+{# Yes, no, or left open: all three in sight. #}
+{% set chosen = val | string | lower if val is not none else '' %}
+<fieldset class="form-group full">
+    <legend>{{ fdef.label }}{% if fdef.required %}<span class="req">*</span>{% endif %}</legend>
+    <div class="choices">
+        {% for v, text in [('true', 'Yes'), ('false', 'No'), ('', 'Not answered')] %}
+        <label><input type="radio" name="{{ fname }}" value="{{ v }}" {% if chosen == v %}checked{% endif %} /> {{ text }}</label>
+        {% endfor %}
+    </div>
+</fieldset>
+{% else %}
 <fieldset class="form-group {% if is_wide %}full{% endif %}">
     <label for="field-{{ fname }}">
         {{ fdef.label }}{% if fdef.required %}<span class="req">*</span>{% endif %}
@@ -53,7 +65,7 @@
     <input id="field-{{ fname }}" name="{{ fname }}" type="email" value="{{ val or '' }}" placeholder="user@example.com" />
 
     {% elif fdef.type.value == 'relation' %}
-    {% set targets = relation_options.get(fdef.target, []) %}
+    {% set targets = relation_options['@' ~ fname] if '@' ~ fname in relation_options else relation_options.get(fdef.target, []) %}
     {% set chosen = vals | map('string') | list %}
     {% if fdef.many %}
     <select id="field-{{ fname }}" name="{{ fname }}" multiple>
@@ -81,25 +93,47 @@
     {% else %}
     <input id="field-{{ fname }}" name="{{ fname }}" type="text" value="{{ val or '' }}" />
     {% endif %}
+    {% if entity.assessment and fname == 'name' %}<small class="form-hint">Leave empty to name it after the subject and the date.</small>{% endif %}
 </fieldset>
+{% endif %}
 {% endmacro %}
 
 {{ page_head('New ' ~ entity.label | lower, [] if entity.junction else [(entity.plural, "/inventory/" ~ entity.name)]) }}
 
-<form onsubmit="submitForm(); return false" novalidate>
+<form onsubmit="submitForm(); return false" novalidate{% if entity.assessment %} class="questionnaire"{% endif %}>
     <div id="form-errors" class="form-error" role="alert" hidden></div>
 
+    {% if entity.assessment %}
+    {% if taken_from %}<p class="hint">Answers taken over from the assessment of {{ taken_from }}. Check each one.</p>{% endif %}
+    <div class="form-grid">
+        {% for fname in [entity.assessment.SUBJECT, entity.assessment.DATE] %}
+        {{ field_input(fname, entity.fields[fname], item, relation_options) }}
+        {% endfor %}
+    </div>
+    {% for label, fields in sections %}
+    <section class="section">
+        <h2 class="section-label">{{ label }}</h2>
+        <div class="form-grid">
+            {% for fdef in fields %}
+            {{ field_input(fdef.name, fdef, item, relation_options) }}
+            {% endfor %}
+        </div>
+    </section>
+    {% endfor %}
+    <div class="form-grid section">{{ field_input('name', entity.fields['name'], item, relation_options) }}</div>
+    {% else %}
     <div class="form-grid">
         {% for fdef in form_fields %}
         {{ field_input(fdef.name, fdef, item, relation_options) }}
         {% endfor %}
     </div>
+    {% endif %}
 
     <div class="form-actions">
         <button class="btn btn-primary">
             <i data-lucide="check"></i> New {{ entity.label | lower }}
         </button>
-        <a class="btn btn-ghost" {{ nav("/" if entity.junction else "/inventory/" ~ entity.name) }}>Cancel</a>
+        <a class="btn btn-ghost" {{ nav(back or ("/" if entity.junction else "/inventory/" ~ entity.name)) }}>Cancel</a>
     </div>
 </form>
 
@@ -115,8 +149,13 @@
         const body = {};
 
     for (const [fname, fdef] of Object.entries(fields)) {
-        const el = document.getElementById('field-' + fname);
-        if (!el || !hasValue(el)) continue;
+        const el = document.getElementById('field-' + fname)
+            || document.querySelector(`.questionnaire input[name="${CSS.escape(fname)}"]:checked`);
+        if (!el || !hasValue(el)) {
+            // A question left open stays open, also if it has a default.
+            if (el?.closest('.questionnaire')) body[fname] = null;
+            continue;
+        }
 
         const type = fdef.type;
         const toRef = v => fdef.target === '*' ? v : parseInt(v);
@@ -172,7 +211,11 @@
         const created = new CustomEvent('hb:created', { bubbles: true, cancelable: true, detail: { id } });
         if (!document.getElementById('form-errors').dispatchEvent(created)) return;
         persistToast({{ (entity.label ~ ' saved') | tojson }});
-        window.location.href = `/inventory/${entityName}/${id}`;
+        // An assessment leads back to what it is about.
+        const of = {{ (entity.assessment.of if entity.assessment else none) | tojson }};
+        const ref = of && String(body[{{ (entity.assessment.SUBJECT if entity.assessment else '') | tojson }}]);
+        window.location.href = !of ? `/inventory/${entityName}/${id}`
+            : `/inventory/${of === '*' ? ref.replace('homebase://', '') : `${of}/${ref}`}`;
     } catch (e) {
         showError('The server cannot be reached. Try again.');
     }

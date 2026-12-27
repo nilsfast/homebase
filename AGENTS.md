@@ -59,6 +59,8 @@ bugs.
   retired: `EntityDef.stage`.
 - Anything the owner should look at: a `Check` in `checks.py`. The Checks page and
   the report on the start page both show it.
+- Assessment types: `entity.assessment`, `Assessment.SUBJECT`/`DATE` and
+  `Schema.can_be_assessed`; never their field names as text.
 
 ## Rules that are easy to break
 

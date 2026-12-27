@@ -952,7 +952,8 @@ def default_lines() -> list[str]:
     found = [
         (name, entity, db.table(name).all())
         for name, entity in schema.entities.items()
-        if not entity.junction
+        # An assessment is compared on its subject's page, not charted by default.
+        if not entity.junction and not entity.assessment
     ]
     for name, entity, records in found:
 
