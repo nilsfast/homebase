@@ -49,8 +49,9 @@ Debian or Ubuntu:
 sudo apt install libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
 ```
 
-Save the example [schema.yaml](../schema.yaml) in the folder you start homebase
-from, then run `~/homebase/bin/homebase serve`.
+Run `~/homebase/bin/homebase serve` in the folder that should hold your files. On
+the first start it creates `schema.yaml` from the [example](../schema.yaml). A
+schema named with `--schema` or `HOMEBASE_SCHEMA_PATH` must exist.
 
 ## Settings
 

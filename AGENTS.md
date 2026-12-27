@@ -26,7 +26,9 @@ tests, experiments or migrations against it; pass `--db` or set
 ## Where things are
 
 - `schema.yaml`: the user's entity types and collector mapping. Data, not code.
-  Edited by hand or on the Settings page.
+  Edited by hand or on the Settings page. The one in the repository root is also
+  the example that ships in the package (`src/homebase/example-schema.yaml` links
+  to it) and that `serve` copies on first start.
 - `src/homebase/core/`: `schema.py`, `db.py`, `markdown.py`, `config.py`
   (the `schema`, `db`, `templates` singletons)
 - `src/homebase/server/`: `inventory.py`, `docs.py`, `blocks.py`,
@@ -127,5 +129,7 @@ Run pytest, mypy and ruff. For a page change, also load the page directly and
 through an htmx link. Add a test for non-trivial logic. Update `docs/` when
 behaviour changes and remove fixed items from `ROADMAP.md`.
 
-Branch from `develop`. Commits use `feat:` / `fix:` prefixes. Pushing a `v*`
-tag publishes to PyPI, so never create one unless asked.
+Branch from `develop`. Commits use `feat:` / `fix:` / `perf:` / `docs:` / `ci:`
+prefixes; they decide the next version and the changelog. Releases are made by
+release-please: never tag or change the version by hand. See
+[Releasing](docs/releasing.md).
