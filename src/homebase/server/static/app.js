@@ -551,6 +551,8 @@ document.addEventListener("submit", async (e) => {
 
 /* ── Record fields, edited where they are shown ── */
 
+// After a schema change a stored value may not fit its field any more.
+const asText = (value) => (value !== null && typeof value === "object" ? JSON.stringify(value) : String(value));
 const TYPES = { number: "number", date: "date", datetime: "datetime-local", url: "url", email: "email" };
 
 /** The same field again, in this page or in a freshly fetched one. */
@@ -661,8 +663,11 @@ customElements.define("hb-field", class extends HTMLElement {
         await loadLinks();
         const { target, many } = this.def;
         const toLink = (v) => (target === "*" ? v : `homebase://${target}/${v}`);
-        const toValue = (link) => (target === "*" ? link : Number(link.split("/").pop()));
-        const old = (this.old == null ? [] : [this.old].flat()).map(toLink);
+        const values = this.old == null ? [] : [this.old].flat();
+        const old = values.map(toLink);
+        // What is stored stays as it is, also if it is no id of the target.
+        const stored = new Map(values.map((v) => [toLink(v), v]));
+        const toValue = (link) => (stored.has(link) ? stored.get(link) : target === "*" ? link : Number(link.split("/").pop()));
         const items = linkItems(pickable().filter((l) =>
             target === "*" ? !l.link.startsWith("homebase://document/") : l.link.startsWith(`homebase://${target}/`)));
         // Links to deleted records stay until someone unticks them.
@@ -683,18 +688,19 @@ customElements.define("hb-field", class extends HTMLElement {
         const { type, label } = this.def;
         const long = type === "list" || type === "json";
         const text = this.old == null ? ""
-            : type === "list" ? this.old.join("\n")
+            : type === "list" ? [this.old].flat().map(asText).join("\n")
             : type === "json" ? JSON.stringify(this.old, null, 2)
             : type === "datetime" ? String(this.old).replace(" ", "T").slice(0, 16)
-            : Array.isArray(this.old) ? this.old.join(", ") : String(this.old);
+            : Array.isArray(this.old) ? this.old.map(asText).join(", ") : asText(this.old);
         const input = h(long ? "textarea" : "input", { "aria-label": label, type: long ? null : TYPES[type] || "text", step: type === "number" ? "any" : null, rows: long ? 4 : null });
         input.value = text;
-        const hint = { tags: "Separate with commas", list: "One per line", json: "JSON" }[type];
+        const initial = input.value; // empty if a date or number input refuses the text
+        const hint = text && !initial ? `Does not fit this field: ${text}` : { tags: "Separate with commas", list: "One per line", json: "JSON" }[type];
         this.replaceChildren(input, ...(hint ? [h("small", { class: "form-hint" }, hint)] : []));
         const read = () => {
             const raw = input.value.trim();
             if (input.validity.badInput) throw new Error("This is not complete yet.");
-            if (raw === text.trim()) return this.old;
+            if (raw === initial.trim()) return this.old; // untouched: never clears a value
             if (!raw) return null;
             if (type === "number") return Number(raw);
             if (type === "json") { try { return JSON.parse(raw); } catch { throw new Error("This is not valid JSON."); } }
@@ -733,7 +739,8 @@ customElements.define("hb-field", class extends HTMLElement {
 
     async editMarkdown() {
         const { createEditor } = await import("./editor.js");
-        let text = this.old || "";
+        const initial = this.old == null ? "" : asText(this.old);
+        let text = initial;
         const box = h("div", { class: "field-editor" });
         this.replaceChildren(box, h("small", { class: "form-hint" }, `Saves when you click elsewhere. ${keys("Esc")} cancels.`));
         const view = await createEditor({
@@ -743,7 +750,7 @@ customElements.define("hb-field", class extends HTMLElement {
             onEscape: () => { view.destroy(); this.stop(); this.focus(); },
             onBlur: () => {
                 if (!this.editing || this.saving || !box.isConnected) return;
-                this.save(text.trim() ? text : null);
+                this.save(text === initial ? this.old : text.trim() ? text : null);
             },
         });
         view.focus();

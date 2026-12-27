@@ -42,16 +42,18 @@ href="{{ url }}" hx-get="{{ url }}" hx-target="#main-content" hx-swap="innerHTML
 {%- set type = fdef.type.value if fdef else '' -%}
 {%- if val is none or val == '' or val == [] -%}
 <span class="empty-value">—</span>
+{%- elif fdef and not fdef.can_show(val) -%}
+{{ val | plain }}
 {%- elif type == 'boolean' -%}
 {{ 'Yes' if val else 'No' }}
 {%- elif type == 'relation' -%}
 <span class="chips">{% for v in (val if val is sequence and val is not string else [val]) %}{{ relation_chip(fdef.target, v) }}{% endfor %}</span>
-{%- elif type == 'url' and (val | string).startswith(('http://', 'https://')) -%}
+{%- elif type == 'url' -%}
 <a href="{{ val }}" target="_blank" rel="noopener">{{ val }}</a>
 {%- elif type == 'enum' -%}
 <span class="badge">{{ val }}</span>
 {%- elif type == 'tags' -%}
-<span class="chips">{% for v in (val if val is not string else [val]) %}<span class="badge">{{ v }}</span>{% endfor %}</span>
+<span class="chips">{% for v in val %}<span class="badge">{{ v }}</span>{% endfor %}</span>
 {%- elif type == 'json' -%}
 <pre class="value-json">{{ val | pretty_json }}</pre>
 {%- elif type == 'markdown' -%}

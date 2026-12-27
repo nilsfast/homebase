@@ -56,7 +56,8 @@ def _mention(entity_type: str, record: dict) -> dict:
 
 def _difference(entity: EntityDef, fname: str, old: dict, new: dict) -> str:
     before, after = old.get(fname), new.get(fname)
-    if not isinstance(before or after, list):
+    # A field that used to hold one value may hold a list now, or the reverse.
+    if {type(before), type(after)} - {type(None)} != {list}:
         texts = (_short(_values(entity, record, fname)) for record in (old, new))
         return " → ".join(text or "—" for text in texts)
     # Of a list only what is different

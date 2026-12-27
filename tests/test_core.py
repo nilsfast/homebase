@@ -22,6 +22,8 @@ RAW: dict = {
 def test_partial_update_keeps_defaults_out_and_allows_clearing() -> None:
     schema = Schema(RAW)
     assert schema.validate("app", {"name": "a"}) == {"name": "a", "status": "on"}
+    # Sent as None is "no value", not "not mentioned": it gets no default.
+    assert schema.validate("app", {"name": "a", "status": None}) == {"name": "a"}
     assert schema.validate("app", {"name": "a"}, partial=True) == {"name": "a"}
     assert schema.validate("app", {"status": None}, partial=True) == {"status": None}
     with pytest.raises(ValidationError):

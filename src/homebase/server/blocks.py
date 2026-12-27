@@ -195,14 +195,28 @@ def _plain(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, default=str)
 
 
+def _text(value: object) -> str:
+    """Any stored value as readable text."""
+    if isinstance(value, list):
+        return ", ".join(map(_plain, value))
+    if isinstance(value, dict):
+        return ", ".join(f"{k}: {_plain(v)}" for k, v in value.items())
+    return _plain(value)
+
+
+templates.env.filters["plain"] = _text
+
+
 def _cell(fdef: FieldDef, value: object, href: Href) -> dict:
     """How to show one value; templates/blocks/macros.html turns it into HTML."""
     kind = fdef.type.value
-    if kind == "boolean":
-        # Never answered is not "No": that would reassure a reader wrongly.
-        return {"text": "—" if value is None else "Yes" if value else "No"}
+    # Never answered is not "No": that would reassure a reader wrongly.
     if value is None or value == "" or value == [] or value == {}:
         return {"text": "—"}
+    if not fdef.can_show(value):
+        return {"text": _text(value)}
+    if kind == "boolean":
+        return {"text": "Yes" if value else "No"}
     if kind == "relation":
         links = []
         for stored in value if isinstance(value, list) else [value]:
@@ -212,18 +226,14 @@ def _cell(fdef: FieldDef, value: object, href: Href) -> dict:
         return {"links": links}
     if kind == "markdown":
         return {"html": markdown_html(str(value), href)}
-    if kind == "url" and str(value).startswith(("http://", "https://")):
+    if kind == "url":
         return {"links": [(value, value)]}
     if kind == "date":
         try:
             return {"text": long_date(datetime.fromisoformat(str(value)))}
         except ValueError:
             return {"text": str(value)}
-    if isinstance(value, list):
-        return {"text": ", ".join(map(_plain, value))}
-    if isinstance(value, dict):
-        return {"text": ", ".join(f"{k}: {_plain(v)}" for k, v in value.items())}
-    return {"text": str(value)}
+    return {"text": _text(value)}
 
 
 def _record_name(entity: EntityDef, record: dict) -> str:
@@ -351,6 +361,8 @@ def _link(url: str | None, text) -> Markup:
 
 def _value(field: FieldDef, value, href: Href) -> Markup:
     values = value if isinstance(value, list) else [value]
+    if not field.can_show(value):
+        return Markup.escape(_text(value))
     match field.type:
         case FieldType.MARKDOWN:
             return markdown_html(str(value), href)

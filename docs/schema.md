@@ -47,7 +47,7 @@ entities:
 | `label` | from the name | Singular name |
 | `plural` | label + `s` | Plural name |
 | `icon` | `box` | A [Lucide](https://lucide.dev/icons) icon name |
-| `color_id` | assigned in order | Colour, 1 to 12 |
+| `color_id` | assigned in order | Colour, 1 to 12. Any other value counts as not set. |
 | `display_field` | first field | The field used as the record's title |
 | `list_columns` | the title and up to four other fields that are not `hidden`: required ones first, then by name | Columns in the list and in live tables. The title is always included. |
 | `information.additional_fields` | | Fields added to the Information section |
@@ -61,7 +61,7 @@ Older schemas can put `fields` directly under the entity type instead. Such a ty
 
 Field names must be unique within an entity type, across all its sections. If two sections use the same name, the later one replaces the earlier one.
 
-Some names are taken, and homebase refuses to start if you use them: fields called `id`, `q`, `limit` or `offset` or starting with `_`; entity types called `document`, starting with `_`, or containing anything but letters, digits, `-` and `_`; tags called `name` or `description`. An entity type called `serve`, `schema`, `sync`, `export`, `note` or `timeline` gets no commands of its own.
+Some names are taken, and homebase refuses the schema if you use them: fields called `id`, `q`, `limit` or `offset` or starting with `_`; entity types called `document`, starting with `_`, or containing anything but letters, digits, `-` and `_`; tags called `name` or `description`. An entity type called `serve`, `schema`, `sync`, `export`, `note` or `timeline` gets no commands of its own.
 
 ### Ready-made sections
 
@@ -154,6 +154,26 @@ A relation also shows up on the record it points to. For a `"*"` relation, inclu
 
 In Markdown, `<homebase://host/1>` shows the record's current name as a link, and `[the server](homebase://host/1)` keeps your text.
 
+## What is refused
+
+homebase does not start with a schema that has one of these mistakes. The message says where the mistake is.
+
+- A file that is not UTF-8 or not valid YAML, an alias that contains itself, or a value the API cannot send, such as `.nan`.
+- No entity type, a type without fields, a name from the list above, or a list where names with their settings belong.
+- An unknown field type or ready-made section.
+- An `enum` without a list of text `options`; a `min`, `max`, `min_length` or `max_length` that is not a number; a broken `pattern`; a `default` that does not fit its field.
+- A relation without a `target`, or with one that does not exist.
+- A `display_field`, `list_columns`, `junction`, `collector` or `checks` entry that is incomplete or names something that does not exist.
+
+Some mistakes are not refused; the default is used instead:
+
+- a `label`, `plural`, `icon` or `related_name` that is not text or a number
+- a `color_id` that is not 1 to 12
+- an `item_type` that is not a field type (text is used)
+- a relation `default` that is not a link
+
+`required`, `searchable` and `hidden` in quotes mean yes for `"true"`, `"yes"`, `"on"` and `"1"`, and no for any other text.
+
 ## Collector
 
 `collector` says which records [`homebase sync docker`](collector.md) fills.
@@ -179,7 +199,7 @@ collector:
 | `host_field` | A relation with a fixed target and without `many`. It is set to the record whose title is the reporting host's name. |
 | `documentation` | A collected record is "undocumented" while all these fields are empty. Default: `description`, if the type has it. |
 
-An unknown entity type or field stops the server at startup. A new record needs all `required` fields; if the collector cannot fill one, the record is not created and the run reports it.
+An unknown entity type or field is [refused](#what-is-refused). A new record needs all `required` fields; if the collector cannot fill one, the record is not created and the run reports it.
 
 ### Labels
 

@@ -51,6 +51,21 @@ entities:
         ("entities: {a: {fields: {x: {type: number, default: two}}}}", "default"),
         ("entities: {a: {list_columns: [y], fields: {x: string}}}", "unknown field"),
         ("{tags: {name: }, entities: {a: {sections: {}}}}", "rename the tag"),
+        ("entities: {a: {fields: {x: {type: enum, options: low}}}}", "as a list"),
+        ("entities: {a: {fields: {x: {type: enum, options: {l: L}}}}}", "as a list"),
+        ("entities: {a: {fields: {x: {type: list, item_type: enum}}}}", "options"),
+        ("entities: {a: {fields: {x: {type: number, min: '1'}}}}", "without quotes"),
+        ("entities: {a: {fields: {x: {type: number, max: .nan}}}}", "without quotes"),
+        ("entities: {a: {fields: {x: {type: string, max_length: ten}}}}", "max_length"),
+        (
+            "entities: {a: {fields: {x: {type: list, item_type: number, min: low}}}}",
+            "'min' must be a number",
+        ),
+        ("entities: {a: {fields: {x: {type: relation}}}}", "needs 'target'"),
+        (
+            "{checks: {review_days: .inf}, entities: {a: {fields: {x: string}}}}",
+            "checks",
+        ),
     ],
 )
 def test_bad_schema_says_what_to_change(tmp_path: Path, text: str, message: str):
@@ -58,6 +73,30 @@ def test_bad_schema_says_what_to_change(tmp_path: Path, text: str, message: str)
     path.write_text(text, encoding="utf-8")
     with pytest.raises(SchemaError, match=message):
         Schema.from_file(path)
+
+
+def test_cosmetic_mistakes_fall_back():
+    schema = Schema.from_text("""
+entities:
+  a:
+    label: [x]
+    plural: 7
+    icon: {}
+    color_id: red
+    list_columns: name
+    fields:
+      name: {type: string, label: 3, required: "no", max_length: ""}
+      r: {type: relation, target: a, related_name: [x], default: nas}
+      l: {type: list, item_type: [x]}
+  b: {color_id: "3", junction: {left: gone, right: a}, fields: {name: string}}
+""")
+    a, b = schema.entities["a"], schema.entities["b"]
+    assert (a.label, a.plural, a.icon, a.color_id) == ("A", "7", "box", 1)
+    assert b.color_id == 3
+    assert a.list_columns == ["name"]
+    assert (a.fields["name"].label, a.fields["name"].required) == ("3", False)
+    assert (a.fields["r"].related_name, a.fields["r"].default) == (None, None)
+    assert schema.validate("a", {"l": ["x"]})["l"] == ["x"]
 
 
 def test_title_column_is_always_listed():
@@ -138,3 +177,29 @@ def test_every_page_works_with_an_unusual_schema(tmp_path: Path):
     finally:
         server.terminate()
         server.wait()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "tags: [a]",
+        "tags: {a: text}",
+        "collector: docker",
+        "collector: {docker: [a]}",
+        "collector: {docker: {entity: a, fields: [x]}}",
+        "checks: [a]",
+        "checks: {coverage: [text]}",
+        "globals: [a]",
+        "meta: &m {again: *m}",
+        "collector: {docker: {entity: [a]}}",
+    ],
+)
+def test_malformed_parts_are_schema_errors(text: str):
+    with pytest.raises(SchemaError):
+        Schema.from_text(f"{text}\nentities: {{a: {{fields: {{x: string}}}}}}")
+
+
+@pytest.mark.parametrize("sections", ["[a]", "text", "{s: text}", "{s: {fields: [a]}}"])
+def test_malformed_sections_are_schema_errors(sections: str):
+    with pytest.raises(SchemaError):
+        Schema.from_text(f"entities: {{a: {{sections: {sections}}}}}")
