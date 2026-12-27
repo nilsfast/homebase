@@ -2,22 +2,31 @@ name: "Test"
 
 on:
   push:
-    branches: [main, develop]
+    branches: [develop] # main is tested by release.yaml, which calls this
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   test:
+    # A pull request from develop was already tested by the push.
+    if: github.event_name != 'pull_request' || github.head_ref != 'develop' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
       # WeasyPrint needs Pango for the PDF tests.
       - run: |
           sudo apt-get update
           sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
-      - run: uv run --frozen pytest
+      - run: uv run --frozen pytest -n 4 --dist worksteal
       - run: uv run --frozen mypy src tests
       - run: uvx ruff@0.15.14 check src tests
+      - run: uvx ruff@0.15.14 format --check src tests

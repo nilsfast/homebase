@@ -1,0 +1,83 @@
+Licences of the third-party files in this folder.
+Inter (InterVariable.woff2): see Inter-LICENSE.txt.
+
+================================================================
+codemirror.js: CodeMirror 6 and Lezer, with their helpers (MIT)
+================================================================
+Packages:
+  @codemirror/autocomplete, @codemirror/commands,
+  @codemirror/lang-json, @codemirror/lang-markdown,
+  @codemirror/language, @codemirror/legacy-modes, @codemirror/search,
+  @codemirror/state, @codemirror/streamparser, @codemirror/view,
+  @lezer/common, @lezer/highlight, @lezer/json, @lezer/lr,
+  @lezer/markdown, @marijn/find-cluster-break, crelt, style-mod,
+  w3c-keyname
+
+Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+(@codemirror/*)
+Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others (@lezer/common)
+Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others (@lezer/highlight)
+Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin>, Arun Srinivasan <rulfzid@gmail.com>, and others (@lezer/json)
+Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others (@lezer/lr)
+Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin> and others (@lezer/markdown)
+Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin> (@marijn/find-cluster-break)
+Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin> (crelt)
+Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others (style-mod)
+Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others (w3c-keyname)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+================================================================
+htmx.min.js: htmx 2.0.10
+================================================================
+Zero-Clause BSD
+=============
+
+Permission to use, copy, modify, and/or distribute this software for
+any purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED “AS IS” AND THE AUTHOR DISCLAIMS ALL
+WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES
+OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE
+FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY
+DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN
+AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
+OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+================================================================
+lucide.min.js: Lucide 0.460.0
+================================================================
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+The portions from Feather, Copyright (c) 2013-2022 Cole Bemis, are under the
+MIT licence, with the same permission notice as under codemirror.js above.

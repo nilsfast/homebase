@@ -45,7 +45,7 @@ python3.14 -m venv .venv
 .venv/bin/homebase serve
 ```
 
-homebase reads `schema.yaml` from the folder you start it in; the repository has an example. The PDF export also needs the Pango library, see [Running homebase](docs/deployment.md).
+homebase reads `schema.yaml` from the folder you start it in, and creates it from the [example](schema.yaml) if there is none. The PDF export also needs the Pango library, see [Running homebase](docs/deployment.md).
 
 ### With Docker Compose
 
@@ -130,4 +130,8 @@ uv run homebase serve --reload --db /tmp/homebase-dev.json
 uv run pytest
 ```
 
-[AGENTS.md](AGENTS.md) has the conventions, for both people and coding agents.
+[AGENTS.md](AGENTS.md) has the conventions, for both people and coding agents. [Releasing](docs/releasing.md) is for maintainers.
+
+## Licence
+
+[MIT](LICENSE). Bundled files have [their own licences](src/homebase/server/static/THIRD-PARTY-LICENSES.txt).

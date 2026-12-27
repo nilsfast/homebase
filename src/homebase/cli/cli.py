@@ -19,7 +19,6 @@ _err = Console(stderr=True)
 
 _DEFAULT_HOST = os.environ.get("HOMEBASE_HOST", "127.0.0.1")
 _DEFAULT_PORT = int(os.environ.get("HOMEBASE_PORT", "8000"))
-_DEFAULT_SCHEMA_PATH = os.environ.get("HOMEBASE_SCHEMA_PATH", "schema.yaml")
 _DEFAULT_DB = os.environ.get("HOMEBASE_DB_PATH", "data/db.json")
 _DEFAULT_API_URL = os.environ.get(
     "HOMEBASE_API_URL", f"http://localhost:{_DEFAULT_PORT}/api"
@@ -283,8 +282,8 @@ def _add_serve_parser(sub: argparse._SubParsersAction) -> None:
         "--schema",
         "-s",
         type=Path,
-        default=Path(_DEFAULT_SCHEMA_PATH),
-        help="Path to schema.yaml.",
+        default=os.environ.get("HOMEBASE_SCHEMA_PATH"),
+        help="Path to schema.yaml. Without it, ./schema.yaml is used or created.",
     )
     p.add_argument(
         "--db",
@@ -455,13 +454,34 @@ def _add_entity_parsers(sub: argparse._SubParsersAction, schema_data: dict) -> N
 #  Command handlers
 
 
+def _create_schema(path: Path) -> None:
+    """Put the example schema where there is none yet. Never overwrites."""
+    example = (Path(__file__).parents[1] / "example-schema.yaml").read_bytes()
+    try:
+        with path.open("xb") as f:
+            f.write(example)
+    except FileExistsError:
+        return
+    except OSError as e:
+        _die(
+            f"cannot create {path.resolve()}: {e.strerror}. "
+            "Start in a writable folder or pass --schema."
+        )
+    print(f"Created {path.resolve()} from the example schema.", flush=True)
+
+
 def cmd_serve(args: argparse.Namespace) -> None:
     import uvicorn
 
+    if args.schema is None:  # a path that was asked for is never created
+        args.schema = Path("schema.yaml")
+        _create_schema(args.schema)
     os.environ["HOMEBASE_SCHEMA_PATH"] = str(args.schema)
     os.environ["HOMEBASE_DB_PATH"] = str(args.db)
     os.environ["HOMEBASE_HOST"] = args.host
     os.environ["HOMEBASE_PORT"] = str(args.port)
+    import homebase.server.api  # noqa: F401  (a broken schema stops here)
+
     _console.print(
         f"[bold]homebase[/bold] serving on "
         f"[cyan]http://{args.host}:{args.port}[/cyan]  "

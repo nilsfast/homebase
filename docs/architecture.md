@@ -255,4 +255,5 @@ A record that fails validation returns 422 with `{"detail": {"field": "reason"}}
 
 ## Releases
 
-Pushing a tag that starts with `v` builds the package and publishes it to PyPI.
+Merging the release-please pull request on `main` tags the version and publishes
+to PyPI and ghcr.io. See [Releasing](releasing.md).

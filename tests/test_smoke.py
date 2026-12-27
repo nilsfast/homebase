@@ -23,7 +23,7 @@ def test_pages_load(base_url: str) -> None:
     # urlopen raises on any 4xx/5xx, so loading is the check.
     for path, expected in {
         "/": "<html",
-        "/inventory/service": "jellyfin",
+        "/inventory/service?q=jellyfin": "jellyfin",  # other tests fill the first page
         "/inventory/service/new": "Name",
         f"/inventory/service/{service}": "pve1",
         f"/inventory/service/{service}/edit": "jellyfin",
