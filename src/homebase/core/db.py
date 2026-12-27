@@ -1,3 +1,4 @@
+import errno
 import glob
 import json
 import os
@@ -31,6 +32,23 @@ TRASH_SECONDS = 30 * 24 * 3600  # how long a deleted row can be restored
 
 class StorageError(OSError):
     """The database could not be written. The old file is still complete."""
+
+
+def replace_file(path: Path, content: str | bytes) -> None:
+    """Write through a temp file, so a crash leaves the old or the new content."""
+    data = content.encode() if isinstance(content, str) else content
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        if path.exists():
+            os.chmod(tmp, path.stat().st_mode)
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
 
 
 class AtomicJSONStorage(Storage):
@@ -70,25 +88,11 @@ class AtomicJSONStorage(Storage):
 
     def write(self, data: dict[str, dict[str, Any]]) -> None:
         try:
-            self._replace(data)
+            replace_file(self._path, json.dumps(data, ensure_ascii=False))
         except OSError as e:
             raise StorageError(e.errno, e.strerror, str(self._path)) from e
-
-    def _replace(self, data: dict[str, dict[str, Any]]) -> None:
-        fd, tmp = tempfile.mkstemp(
-            dir=self._path.parent, prefix=f".{self._path.name}.", suffix=".tmp"
-        )
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False)
-                f.flush()
-                os.fsync(f.fileno())
-            if self._path.exists():
-                os.chmod(tmp, self._path.stat().st_mode)
-            os.replace(tmp, self._path)
-        except BaseException:
-            os.unlink(tmp)
-            raise
+        except ValueError as e:  # half a surrogate pair cannot be encoded
+            raise StorageError(errno.EINVAL, str(e), str(self._path)) from e
 
 
 class TableService:
@@ -239,6 +243,13 @@ class Database:
 
     def table(self, entity_type: str) -> TableService:
         return TableService(self._db, entity_type, self.lock)
+
+    def replace_all(self, data: dict[str, dict[str, Any]]) -> None:
+        """Put every table in place at once, in a single write of the file."""
+        with self.lock:
+            self._db.storage.write(data)
+            # A cached Table remembers its next id, which may be taken in `data`.
+            self._db._tables.clear()
 
     def deleted(self) -> list[dict]:
         """What can still be restored, newest first: {table, id, at, record}."""

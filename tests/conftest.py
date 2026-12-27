@@ -1,6 +1,7 @@
 """Runs the real app on a temporary database, once per test session."""
 
 import os
+import shutil
 import socket
 import threading
 import time
@@ -15,7 +16,10 @@ import uvicorn
 def base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     # Must be set before homebase.server is imported: config.py opens the DB then.
     os.environ["HOMEBASE_DB_PATH"] = str(tmp_path_factory.mktemp("db") / "db.json")
-    os.environ["HOMEBASE_SCHEMA_PATH"] = str(Path(__file__).parents[1] / "schema.yaml")
+    # A copy: tests that save the schema must not touch the repository's file.
+    schema = tmp_path_factory.mktemp("schema") / "schema.yaml"
+    shutil.copy(Path(__file__).parents[1] / "schema.yaml", schema)
+    os.environ["HOMEBASE_SCHEMA_PATH"] = str(schema)
     from homebase.server.api import app
 
     with socket.socket() as sock:

@@ -11,6 +11,7 @@ collector ── JSON ───────┘                     └─ Databa
 | Module | Purpose |
 | --- | --- |
 | `core/` | Schema and validation, storage, safe Markdown, configuration |
+| `core/checkpoints.py` | Earlier states of database and schema as plain files |
 | `server/inventory.py` | Record pages, search and JSON API |
 | `server/docs.py` | Document pages and the API the editor saves through |
 | `server/doctext.py` | Content items to Markdown with commands, and back |
@@ -37,6 +38,8 @@ collector ── JSON ───────┘                     └─ Databa
 
 `homebase serve` puts its options into `HOMEBASE_*` environment variables, then starts uvicorn. Importing `core/config.py` reads them and creates `schema`, `db` and `templates`. Anything that imports the server, including tests, must set the variables first.
 
+`save_schema()` and a restore swap the content of the one `schema` object (`schema.__dict__ = new.__dict__`), because every module imports it by name. So no module may keep parts of it, such as an `EntityDef`, a list of type names or a value worked out from them: read them from `schema` on each request.
+
 The CLI downloads `/api/schema` and builds its entity commands and flags from it.
 
 ## Storage
@@ -49,7 +52,7 @@ Every write rewrites the file: to a temporary file, `fsync`, then `os.replace`. 
 
 An update merges into the stored record. A key set to `None` removes it.
 
-A deleted record or document is kept in `_trash` for 30 days and can be restored with the same id, so links to it work again. It appears nowhere else: not in lists, links, search, counts or exports. Expired rows are removed at the next deletion. The page `/deleted` (`server/trash.py`) lists what can still be restored and can remove it for good; an id stays used up either way. A restored handbook stops being the handbook if another one was made meanwhile. A restored record whose container a sync has already added again comes back without its link to the collector (`_source`), so the two do not claim the same thing; delete the new one and the next sync adopts the restored one.
+A deleted record or document is kept in `_trash` for 30 days and can be restored with the same id, so links to it work again. It appears nowhere else: not in lists, links, search, counts or exports. Expired rows are removed at the next deletion. The page `/deleted` (`server/trash.py`) lists what can still be restored and can remove it for good (checkpoints made before still have it); an id stays used up either way. A restored handbook stops being the handbook if another one was made meanwhile. A restored record whose container a sync has already added again comes back without its link to the collector (`_source`), so the two do not claim the same thing; delete the new one and the next sync adopts the restored one.
 
 Record keys starting with `_` are set by the server only; the API drops them from requests. `_created` and `_updated` are timestamps. Collected records also have:
 
@@ -78,6 +81,15 @@ A document:
 ```
 
 `text` items (`{"type": "text", "text": "..."}`) are plain text. At most one document has `handbook`. Documents with `pinned` are listed in the side bar.
+
+### Checkpoints
+
+`core/checkpoints.py` keeps copies in `checkpoints/<id>/` next to the database: `db.json`, the schema file and `info.json`. A folder is built under a temporary name and renamed, and an id from outside is matched against a pattern before it becomes part of a path.
+
+- **Daily:** the [guard](#cross-site-guard) calls `daily()` before any request that may change something, so there is no scheduler. If it fails, the failure is logged and the request goes on.
+- **Before risky steps:** `create("schema")` before a schema is saved, and a `restore` one before a restore. If that fails, the step is refused.
+- **Kept:** 30 `daily`, and separately 30 `schema` and `restore` together, so many schema edits cannot push out the daily ones. `manual` ones stay.
+- **Restore** checks both files, makes a checkpoint, writes the schema (unless read-only) and then the database with `Database.replace_all()`, and puts the schema back if that write fails. `replace_all` also drops TinyDB's cached tables: they remember their next id, which may be taken in the restored data.
 
 ## Assessments
 
@@ -142,7 +154,7 @@ Something never reviewed counts from `_created`, not `_updated`: a sync or a cor
 
 ## Cross-site guard
 
-There is no login, so the browser must not be usable by other websites. Requests other than `GET`, `HEAD` and `OPTIONS` are refused with 403 when `Sec-Fetch-Site` (or else `Origin`) shows that another site started them. Clients that send neither, such as the CLI, pass. Therefore a `GET` must never change anything. `HOMEBASE_ALLOWED_HOSTS` limits the accepted `Host` names, against DNS rebinding.
+There is no login, so the browser must not be usable by other websites. Requests other than `GET`, `HEAD` and `OPTIONS` are refused with 403 when `Sec-Fetch-Site` (or else `Origin`) shows that another site started them. Clients that send neither, such as the CLI, pass. Therefore a `GET` must never change anything. The same middleware makes the daily [checkpoint](#checkpoints) before an accepted request of this kind. `HOMEBASE_ALLOWED_HOSTS` limits the accepted `Host` names, against DNS rebinding.
 
 ## Collector
 

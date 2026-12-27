@@ -19,7 +19,7 @@ Reproduced on 2026-12-26 against a temporary database.
 
 - **Attachments.** Photos of the rack, labels and the fuse box, pasted or dropped into a document. For someone without technical knowledge, often worth more than text.
 - **Calendar feed (`.ics`)** of renewal and warranty dates.
-- **History.** Keep old versions of records and documents. Committing a text export to git may be enough.
+- **History.** Keep old versions of single records and documents. Checkpoints only go back with the whole database, and [assessments](docs/schema.md#assessments) keep answers over time only for questions you ask on purpose. Committing a text export to git may be enough.
 - **Question wording kept with each assessment**, so that rewording a question does not change old ones.
 - **"Assessed by" and sign-off** for assessments.
 - **Drafts of long questionnaires**, saved before they are finished.

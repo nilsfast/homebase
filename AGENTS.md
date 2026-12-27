@@ -61,6 +61,7 @@ bugs.
   the report on the start page both show it.
 - Assessment types: `entity.assessment`, `Assessment.SUBJECT`/`DATE` and
   `Schema.can_be_assessed`; never their field names as text.
+- Before anything that could lose data: `checkpoints.create()` (`core/config.py`).
 
 ## Rules that are easy to break
 
@@ -106,6 +107,8 @@ bugs.
 
 All tests share one app and one database through the `base_url` fixture
 (`tests/conftest.py`). Use unique names and never assume a table is empty.
+`schema.yaml` there is a copy. A test that restores a checkpoint needs its own
+database.
 
 ## Finishing a change
 

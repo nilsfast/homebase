@@ -4,10 +4,11 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
-from homebase.core.config import schema
+from homebase.core.config import checkpoints, schema
 from homebase.core.db import StorageError
 
 from homebase.server.checks import router as checks_router
@@ -38,9 +39,12 @@ def _cross_site(request: Request) -> bool:
 # There is no login, so the browser must not be usable against us by other sites.
 @app.middleware("http")
 async def guard(request: Request, call_next):
-    if request.method not in ("GET", "HEAD", "OPTIONS") and _cross_site(request):
+    writes = request.method not in ("GET", "HEAD", "OPTIONS")
+    if writes and _cross_site(request):
         response = PlainTextResponse("Request from another website refused.", 403)
     else:
+        if writes:  # the state before the first change of a day is kept
+            await run_in_threadpool(checkpoints.daily)
         response = await call_next(request)
     if request.url.path.startswith("/static/"):
         # Ask every time (cheap, by ETag): old scripts must not outlive an update.
