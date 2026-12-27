@@ -76,7 +76,7 @@ Either way, open <http://localhost:8000> on the same machine. To reach it from e
 
 One document is the starting point for someone who did not build the setup. The start page has a button to create it from a template: who to call, what can be switched off, where the photos are, what costs money, how to get into the password manager, and what the devices are. Each section says what to write. You can also mark a document of your own as the handbook.
 
-The reader view at `/handbook` has no edit buttons and no jargon. Entity types with the [`handover` section](docs/schema.md#ready-made-sections) add plain questions to their records, such as "What happens if it is switched off?", and the template shows the answers in tables.
+The reader view at `/handbook` has no edit buttons and no jargon. Entity types with the [`handover` section](docs/schema.md#ready-made-sections) add plain questions to their records, such as "What happens if it is switched off?", and the template shows the answers in tables. [Capabilities](docs/schema.md#capabilities) such as Photos or Heating say which services they need and what to do instead while they are down.
 
 To print it, open `/handbook/print` and use your browser, or export it:
 

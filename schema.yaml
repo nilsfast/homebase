@@ -64,6 +64,14 @@ entities:
                     specs: { type: json, label: "Specifications" }
                     location: { type: string, label: "Physical Location" }
 
+    # What people use, whatever it runs on: Photos, TV, Internet, Heating
+    capability:
+        label: Capability
+        plural: Capabilities
+        icon: layout-grid
+        list_columns: [name, description, depends_on, workaround]
+        enabled_sections: [dependencies, outage]
+
 # What `homebase sync docker` fills in. Left: what it finds. Right: your field.
 collector:
     docker:

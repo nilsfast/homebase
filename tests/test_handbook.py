@@ -125,3 +125,32 @@ def test_collected_facts_are_technical() -> None:
         for t in (False, True)
     )
     assert plain == ["Description"] and technical == ["Image"]
+
+
+def test_new_handbook_says_what_to_do_instead(base_url: str) -> None:
+    from homebase.core.config import db
+    from homebase.server.handbook import _template_content
+
+    table = db.table("capability")
+    service = db.table("service").create({"name": "outage-service"})
+    link = f"homebase://service/{service}"
+    answered = table.create(
+        {"name": "outage-tv", "workaround": "Use the **aerial**", "depends_on": [link]}
+    )
+    silent = table.create({"name": "outage-silent"})
+    doc = db.docs.create({"title": "Outage", "content": _template_content()})
+    try:
+        page = _get(f"{base_url}/handbook/document/{doc}")
+        # Skip the contents list, which has the same headings.
+        part = page[page.index('<h2 id="part-3">') : page.index('<h2 id="part-4">')]
+        assert "outage-tv" in part and "<strong>aerial</strong>" in part
+        assert "outage-silent" not in page
+
+        page = _get(f"{base_url}/handbook/record/capability/{answered}")
+        assert f'href="/handbook/record/service/{service}"' in page
+        assert f'data-key="capability/{answered}"' in _get(f"{base_url}/graph")
+    finally:
+        db.docs.delete(doc)
+        table.delete(answered)
+        table.delete(silent)
+        db.table("service").delete(service)

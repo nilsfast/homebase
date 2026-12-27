@@ -60,6 +60,13 @@ _PREDEFINED_SECTIONS: dict[str, dict] = {
             "renewal_date": {"type": "date", "label": "Renews on"},
         },
     },
+    # For what people use (photos, TV, heating). Read in the handbook as well.
+    "outage": {
+        "label": "Outage",
+        "fields": {
+            "workaround": {"type": "markdown", "label": "What to do instead"},
+        },
+    },
 }
 
 # Fields always present in the information section

@@ -383,7 +383,7 @@ def _value(field: FieldDef, value, href: Href) -> Markup:
 def record_fields(
     entity: EntityDef, record: dict, href: Href, technical: bool = False
 ) -> list[tuple[str, Markup]]:
-    """(label, value) for every filled field, the handover questions first.
+    """(label, value) for every filled field, what the handbook asks first.
 
     `technical` selects the facts a collector reads (image, ports, ...) instead of
     everything else.
@@ -394,8 +394,12 @@ def record_fields(
         if c.entity == entity.name
         for name in c.fields.values()
     }
-    handover = entity.sections.get("handover")
-    first = list(handover.fields) if handover else []
+    first = [
+        name
+        for section in ("handover", "outage")
+        if section in entity.sections
+        for name in entity.sections[section].fields
+    ]
     names = first + [name for name in entity.fields if name not in first]
     return [
         (entity.fields[name].label, _value(entity.fields[name], record[name], href))

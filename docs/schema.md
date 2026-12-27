@@ -69,14 +69,32 @@ Some names are taken, and homebase refuses to start if you use them: fields call
 | `lifecycle_status` | `status` (planned, active, deprecated, retired), `launch_date`, `retirement_date`, `successor`: the record of the same type that replaces this one |
 | `dependencies` | `depends_on`: links to any number of records of any type |
 | `handover` | Plain questions for the handbook: `purpose` ("What is this for?"), `if_off` ("What happens if it is switched off?"), `who_knows` ("Who else knows about it?"), `renewal_date` ("Renews on") |
+| `outage` | `workaround` ("What to do instead") |
 
 A successor is stored once, on the old record. The new record lists the old one under "Predecessors", where you can also choose it. One record can replace several. A record cannot be its own successor, directly or through others. If your schema already has a field called `successor`, yours is used and this logic is off.
 
 The [graph page](architecture.md#graph) draws `depends_on` and the `host_field` of a collector, no other relations. Records in the last stage of `lifecycle_status` are marked as retired.
 
-The handbook shows the `handover` fields first. The start page lists `renewal_date` and other `handover` dates that are less than 60 days away or past, and a new date can be entered right there. If only some records of a type have such a date, one line links to the list with that column.
+The handbook shows the `handover` and `outage` fields first. The start page lists `renewal_date` and other `handover` dates that are less than 60 days away or past, and a new date can be entered right there. If only some records of a type have such a date, one line links to the list with that column.
 
 Records a collector found show up there too, as long as all its `documentation` fields are empty. The first of them is the one written on the start page, as a single line; give a text field first place.
+
+### Capabilities
+
+A capability is what people use, whatever it runs on: Photos, TV, Internet, Heating. Someone in the house knows that the photos are gone, not that Immich is down. It is an entity type like any other:
+
+```yaml
+entities:
+  capability:
+    label: Capability
+    plural: Capabilities
+    icon: layout-grid
+    enabled_sections: [dependencies, outage]
+```
+
+- Link each one to the services it needs with "Depends On". The graph page then shows which capabilities stop when a host does.
+- "What to do instead" is for whoever is there when it fails. A new handbook lists the answers under "What stops working if you do". In an existing handbook, add `{{table capability}}` where you want them.
+- `{{chart capability as:map by:depends_on}}` draws which capabilities rely on each service.
 
 ### Junctions
 

@@ -75,14 +75,14 @@ def get_handbook() -> dict | None:
     return next((d for d in db.docs.all() if d.get("handbook")), None)
 
 
-def _live_tables(by_type: tuple[FieldType, ...]) -> list[dict]:
-    """A heading and a live table per entity with handover fields of these types."""
+def _live_tables(section_name: str, by_type: FieldType) -> list[dict]:
+    """A heading and a live table per entity with fields of this type in a section."""
     items: list[dict] = []
     for name, entity in schema.entities.items():
-        section = entity.sections.get("handover")
+        section = entity.sections.get(section_name)
         if section is None:
             continue
-        columns = [f.name for f in section.fields.values() if f.type in by_type]
+        columns = [f.name for f in section.fields.values() if f.type == by_type]
         if columns:
             items += [
                 {"type": "markdown", "content": f"### {entity.plural}"},
@@ -100,8 +100,9 @@ def _live_tables(by_type: tuple[FieldType, ...]) -> list[dict]:
 def _template_content() -> list[dict]:
     # Section number -> live tables below its text.
     live = {
-        2: _live_tables((FieldType.MARKDOWN,)),
-        5: _live_tables((FieldType.DATE,)),
+        2: _live_tables("handover", FieldType.MARKDOWN),
+        3: _live_tables("outage", FieldType.MARKDOWN),
+        5: _live_tables("handover", FieldType.DATE),
     }
     content: list[dict] = []
     for number, (heading, guidance) in enumerate(SECTIONS, start=1):
