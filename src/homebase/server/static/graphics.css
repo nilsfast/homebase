@@ -132,17 +132,20 @@
 .chart-life .is-soon .chart-when b { color: var(--warn); }
 .chart-life .is-reversed .chart-when b { color: var(--bad); }
 
-/* map: a target, and below it what points at it */
+/* map: a box for each record, inside it what it links to */
 .chart-map { max-width: none; }
-.chart-tree { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-12); }
-.chart .chart-tree > li { flex: 1 1 11rem; max-width: 18rem; padding: var(--space-8) var(--space-12); border: 1px solid var(--line); border-radius: var(--radius-6); break-inside: avoid; }
-.chart-tree > li > .chart-node { display: block; font-weight: 600; }
-.chart .chart-tree ul { margin: var(--space-4) 0 0 2px; padding-left: var(--space-12); border-left: 1px solid var(--line); }
-.chart .chart-tree ul li { padding: 1px 0; }
-.chart-tree small { color: var(--text-dim); font-weight: normal; }
+.chart .chart-boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--space-12); align-items: start; }
+.chart .chart-boxes > li { min-width: 0; padding: var(--space-8); border: 1px solid var(--line); border-radius: var(--radius-6); break-inside: avoid; }
+.chart-box-name { display: block; padding: 0 var(--space-4) var(--space-8); font-weight: 600; }
+/* Inline, not flex: flex inside the grid takes the PDF renderer a minute. */
+.chart .chart-boxes ul li { display: inline-block; vertical-align: top; margin: 0 var(--space-4) var(--space-4) 0; padding: 1px var(--space-8); border: 1px solid var(--line); border-radius: var(--radius-6); font-size: var(--size-12); }
+.chart .chart-boxes ul li.is-shared { border-color: var(--text-dim); }
+/* A long chip wraps before "· Service" or "· in 2 boxes", not inside it. */
+.chart-boxes small { display: inline-block; color: var(--text-dim); font-size: inherit; }
+.chart-boxes small::before { content: "· "; }
 
 @media screen and (max-width: 36rem) {
-    .chart .chart-tree > li { max-width: none; }
+    .chart .chart-boxes { grid-template-columns: minmax(0, 1fr); }
     .chart-rows .chart-label { flex: 1 1 0; max-width: none; }
     .chart-rows svg.chart-track { order: 3; flex: 0 0 100%; width: 100%; }
     .chart-rows .chart-parts { order: 4; padding-left: 0; }

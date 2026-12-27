@@ -1,6 +1,7 @@
 """{{chart}} lines: parsing, what is counted, what is drawn, and the start page."""
 
 import json
+import re
 from collections.abc import Iterator
 from datetime import date, timedelta
 from types import SimpleNamespace
@@ -275,3 +276,64 @@ def test_value_keeps_its_colour(base_url: str) -> None:
     # "planned" is absent, a filter leaves one value: the colour stays
     one = "{{chart service by:status as:donut category=chart-hue-a}}"
     assert 'class="c-s2' in _draw(one) and 'class="c-s1' not in _draw(one)
+
+
+def _boxes(html: str) -> dict[str, list[str]]:
+    """The boxes of a map in order: their heading and the text of what is inside."""
+
+    def text(part: str) -> str:
+        return " ".join(re.sub(r"<[^>]*>", " ", part).split())
+
+    found = {}
+    for box in re.findall(r'class="chart-box-name">(.*?)</ul>', html, re.S):
+        name, inside = box.split("<ul>")
+        found[text(name)] = [
+            text(x) for x in re.findall(r"<li[^>]*>(.*?)</li>", inside, re.S)
+        ]
+    return found
+
+
+def test_map_has_a_box_for_each_record(base_url: str) -> None:
+    from homebase.core.config import db
+
+    services = db.table("service")
+
+    def add(name: str, **values: object) -> int:
+        return services.create({"name": name, "category": "chart-map"} | values)
+
+    def link(number: int) -> str:
+        return f"homebase://service/{number}"
+
+    host = db.table("host").create({"name": "map-host"})
+    a = add("map-a", host=host)
+    b = add("map-<b>", depends_on=[link(a)], host=host)
+    services.update(a, {"depends_on": [link(b)]})  # A → B → A
+    add("map-c", depends_on=[link(a), f"homebase://host/{host}", link(987654)])
+    add("map-none")
+
+    html = _draw("{{chart service as:map by:depends_on category=chart-map}}")
+    boxes = _boxes(html)
+    # most links first, then by name; inside only what is linked directly
+    assert list(boxes) == ["map-c", "map-&lt;b&gt;", "map-a"]
+    assert boxes["map-c"] == [
+        "map-a Service in 2 boxes",
+        "map-host Host",
+        "Service #987654 (deleted)",
+    ]
+    assert boxes["map-a"] == ["map-&lt;b&gt; Service"]
+    assert boxes["map-&lt;b&gt;"] == ["map-a Service in 2 boxes"]
+    assert "map-<b>" not in html
+    assert f'href="/inventory/service/{a}"' in html
+    assert "service/987654" not in html
+    assert "Services: Depends On" in html
+    assert "In each box: what it has as “Depends On”." in html
+    assert html.index("Not answered") < html.index("map-none")
+
+    line = "{{chart service as:map by:depends_on sort:name limit:2 category=chart-map}}"
+    html = _draw(line)
+    assert list(_boxes(html)) == ["map-&lt;b&gt;", "map-a"]
+    assert "1 more not shown" in html
+
+    # one link each: no count on every box, and no type when there is only one
+    boxes = _boxes(_draw("{{chart service as:map by:host category=chart-map}}"))
+    assert boxes == {"map-&lt;b&gt;": ["map-host"], "map-a": ["map-host"]}

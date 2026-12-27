@@ -52,7 +52,7 @@ A chart is one more live line: it is drawn from the inventory whenever the page 
 | `number` | One large figure |
 | `timeline` | Each record on a date, such as a renewal; today is marked |
 | `lifecycle` | One bar per record from a start date to an end date |
-| `map` | What is linked to what, such as the services on each host |
+| `map` | A box for each record with what it links to inside, such as what each capability depends on |
 
 | Word | Meaning |
 | --- | --- |
@@ -60,8 +60,8 @@ A chart is one more live line: it is drawn from the inventory whenever the page 
 | `by:` | The field to group by. Dates group by month, or `by:launch_date/year` |
 | `sum:`, `avg:` | Add up or average a number field instead of counting records |
 | `split:` | Divide each bar by a second field |
-| `sort:` | `value` or `name`; on a lifecycle chart `from` (the usual one), `to` or `name` |
-| `limit:` | How many groups or rows; the other groups become "Other" |
+| `sort:` | `value` or `name`; on a lifecycle chart `from` (the usual one), `to` or `name`; a map puts the box with the most links first, or goes by `name` |
+| `limit:` | How many groups, rows or boxes; the other groups become "Other" |
 | `title:` | Your own heading, in quotes |
 | `color:` | `blue`, `green`, `yellow`, `violet`, `pink`, `orange`, `aqua` or `red` |
 | `size:` | `small`, `medium` or `large` |

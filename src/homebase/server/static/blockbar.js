@@ -94,7 +94,7 @@ function chartChips(schema, entity, item, change, as) {
         form === "lifecycle" && ["Order…", "arrow-down-up", choose("In which order?",
             [{ name: "By start", value: "from" }, { name: "By end", value: "to" }, { name: "By name", value: "name" }], "sort")],
         ["bar", "column", "donut", "map"].includes(form) && ["Order…", "arrow-down-up", choose("In which order?",
-            [{ name: "Automatic", value: null }, { name: "Largest first", value: "value" }, { name: "By name", value: "name" }], "sort")],
+            [{ name: "Automatic", value: null }, { name: form === "map" ? "Most links first" : "Largest first", value: "value" }, { name: "By name", value: "name" }], "sort")],
         form !== "number" && ["Show at most…", "list-end", limit],
         ["Title…", "type", title],
         (["bar", "column", "timeline"].includes(form) && !item.split || form === "lifecycle" && !by) && ["Colour…", "palette", choose("Which colour?", rows(COLORS, item.color), "color")],
@@ -119,8 +119,9 @@ function chartChips(schema, entity, item, change, as) {
         }) : []),
         form !== "number" && chipButton("by",
             form === "lifecycle" ? (by ? `Colour by ${by.label}` : "Colour by…")
-                : by ? `By ${by.label}${byName.endsWith("/year") ? " (year)" : ""}` : "By…",
-            choose(form === "lifecycle" ? "Colour by…" : "Group by…", groupItems(entity, form), "by")),
+                : form === "map" ? (by ? `Inside: ${by.label}` : "Inside…")
+                    : by ? `By ${by.label}${byName.endsWith("/year") ? " (year)" : ""}` : "By…",
+            choose(form === "lifecycle" ? "Colour by…" : form === "map" ? "What goes in each box?" : "Group by…", groupItems(entity, form), "by")),
         !["timeline", "lifecycle", "map"].includes(form) && (numbers.length > 0 || item.sum || item.avg) && chipButton("measure", measure, () => pick({
             placeholder: "What should be measured?",
             items: [

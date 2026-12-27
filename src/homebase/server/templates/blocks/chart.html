@@ -15,13 +15,6 @@
 {% endif %}
 {%- endmacro %}
 
-{% macro node(n, mixed) -%}
-<li>
-    <span class="chart-node">{{ ref(n.name, n.url) }}{% if mixed and n.kind %} <small>{{ n.kind }}</small>{% endif %}{% if n.again %} <small>(listed above)</small>{% endif %}</span>
-    {% if n.children %}<ul>{% for child in n.children %}{{ node(child, mixed) }}{% endfor %}</ul>{% endif %}
-</li>
-{%- endmacro %}
-
 <figure class="chart chart-{{ chart.form }} size-{{ chart.size }}" data-form="{{ chart.form }}" data-by="{{ chart.by }}" data-from="{{ chart.from }}" data-to="{{ chart.to }}">
     <figcaption>{{ chart.title }}</figcaption>
     {% if chart.problem %}
@@ -142,9 +135,20 @@
         {{ unanswered(chart.unanswered) }}
 
     {% elif chart.form == "map" %}
-        {% if chart.roots %}
-        <ul class="chart-tree">{% for root in chart.roots %}{{ node(root, chart.mixed) }}{% endfor %}</ul>
-        <p class="chart-note">Listed under a name: what has it as “{{ chart.relation }}”.</p>
+        {% if chart.boxes %}
+        <ul class="chart-boxes">
+        {% for box in chart.boxes %}
+            <li>
+                <span class="chart-box-name">{{ ref(box.name, box.url) }}</span>
+                <ul>
+                {% for x in box.links %}
+                    <li{% if x.boxes > 1 %} class="is-shared"{% endif %}>{{ ref(x.name, x.url) }}{% if chart.mixed and x.kind %} <small>{{ x.kind }}</small>{% endif %}{% if x.boxes > 1 %} <small>in {{ x.boxes }} boxes</small>{% endif %}</li>
+                {% endfor %}
+                </ul>
+            </li>
+        {% endfor %}
+        </ul>
+        <p class="chart-note">In each box: what it has as “{{ chart.relation }}”.</p>
         {% else %}
         <p class="block-empty">Nothing is linked through “{{ chart.relation }}” yet.</p>
         {% endif %}

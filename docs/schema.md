@@ -94,7 +94,7 @@ entities:
 
 - Link each one to the services it needs with "Depends On". The graph page then shows which capabilities stop when a host does.
 - "What to do instead" is for whoever is there when it fails. A new handbook lists the answers under "What stops working if you do". In an existing handbook, add `{{table capability}}` where you want them.
-- `{{chart capability as:map by:depends_on}}` draws which capabilities rely on each service.
+- `{{chart capability as:map by:depends_on}}` draws a box for each capability, with what it depends on inside.
 
 ### Junctions
 

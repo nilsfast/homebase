@@ -7,7 +7,9 @@ chart.html draws what this module works out; static/graphics.css colours it.
 """
 
 import math
+from collections import Counter
 from datetime import date, timedelta
+from typing import Any
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException
@@ -782,88 +784,51 @@ def _names(chart: _Chart, records: list[dict], show: int = 8) -> dict | None:
 
 
 def _map(chart: _Chart, by: FieldDef) -> dict:
-    """What is linked to what: under each target, the records that point at it.
-    A target that points somewhere itself sits below that, which shows chains."""
-    nodes: dict = {}
-    children: dict = {}
-    pointing = []
-    linked_to: set = set()
-    ordered = sorted(
-        chart.records, key=lambda r: _record_name(chart.entity, r).casefold()
-    )
-    for record in ordered:
-        me = (chart.entity.name, record["id"])
-        keys = _keys(by, record, "month")
-        if keys:
-            pointing.append((me, record, keys))
-            linked_to.update(key for key, *_ in keys)
+    """A box for each record, inside it what the record names in `by`."""
+    found = []
+    unanswered = []
+    for record in chart.records:
+        if keys := _keys(by, record, "month"):
+            found.append((_record_name(chart.entity, record), record, keys))
+        else:
+            unanswered.append(record)
+    by_name = chart.item.get("sort") == "name"
+    found.sort(key=lambda f: (0 if by_name else -len(f[2]), f[0].casefold()))
     limit = chart.item.get("limit", 30)
-    for me, record, keys in pointing[:limit]:
-        nodes[me] = {
-            "name": _record_name(chart.entity, record),
-            "url": chart.record_url(record),
-            "kind": chart.entity.label,
-        }
-    for me, _record, keys in pointing[:limit]:
-        for key, label, _link, target in keys:
-            nodes.setdefault(
-                key,
-                {
-                    "name": label,
-                    "url": chart.href(*target) if target else None,
-                    "kind": schema.get_entity(target[0]).label if target else None,
-                },
-            )
-            children.setdefault(key, []).append(me)
-    below = {child for found in children.values() for child in found}
-    unanswered = [
-        r
-        for r in ordered
-        if not _keys(by, r, "month") and (chart.entity.name, r["id"]) not in linked_to
-    ]
-    seen: set = set()
-
-    def tree(key, depth: int) -> dict:
-        # Each record opens only once: chains may meet or run in a circle.
-        again = key in seen
-        seen.add(key)
-        under = [] if again or depth > 20 else children.get(key, [])
-        return nodes[key] | {
-            "again": again and key in children,
-            "children": [tree(child, depth + 1) for child in under],
-        }
-
-    def biggest(key):
-        return (-len(children[key]), nodes[key]["name"].casefold())
-
-    if chart.item.get("sort") == "name":
-
-        def biggest(key):  # noqa: F811
-            return (0, nodes[key]["name"].casefold())
-
-    roots = [tree(k, 0) for k in sorted(set(children) - below, key=biggest)]
-    # What only hangs in a circle has no top: start anywhere in it.
-    for key in sorted(children, key=biggest):
-        if key not in seen:
-            roots.append(tree(key, 0))
-
-    def said(node: dict) -> str:
-        inner = ", ".join(said(child) for child in node["children"])
-        return f"{node['name']} ({inner})" if inner else node["name"]
-
-    mixed = len({n["kind"] for n in nodes.values()}) > 2
+    shown = found[:limit]
+    # In how many of the boxes drawn here each linked thing sits. Not counted for a
+    # single link per record: "in 8 boxes" on eight boxes in a row says nothing new.
+    uses = Counter(key for _, _, keys in shown if by.many for key, *_ in keys)
+    boxes: list[dict[str, Any]] = []
+    for name, record, keys in shown:
+        links = [
+            {
+                "name": label,
+                "url": chart.href(*target) if target else None,
+                "kind": schema.get_entity(target[0]).label if target else None,
+                "boxes": uses[key],
+            }
+            for key, label, _link, target in keys
+        ]
+        links.sort(key=lambda link: link["name"].casefold())
+        boxes.append({"name": name, "url": chart.record_url(record), "links": links})
     notes = []
-    if len(pointing) > limit:
+    if len(found) > len(shown):
         notes.append(
-            f"{len(pointing) - limit} more not shown. Raise limit: to see them."
+            f"{len(found) - len(shown)} more not shown. Raise limit: to see them."
         )
+    said = "; ".join(
+        f"{box['name']}: {', '.join(link['name'] for link in box['links'])}"
+        for box in boxes
+    )
+    title = chart.item.get("title") or f"{chart.entity.plural}: {by.label}"
     return {
-        "roots": roots,
-        "mixed": mixed,
+        "boxes": boxes,
+        "mixed": len({x["kind"] for b in boxes for x in b["links"] if x["kind"]}) > 1,
         "relation": by.label,
         "unanswered": _names(chart, unanswered),
         "notes": notes,
-        "say": f"{chart.what(by)}: {'; '.join(map(said, roots)) or 'nothing linked'}.",
+        "say": f"{title}. {said or 'Nothing linked'}.",
     }
 
 
@@ -932,9 +897,9 @@ def _data(item: dict, href: Href) -> dict:
         data["title"] = data["title"] or (
             f"{entity.plural}: lifecycle"
             if form == "lifecycle"
-            else chart.what(by if form not in ("number", "timeline") else None)
+            else chart.what(by if form not in ("number", "timeline", "map") else None)
         )
-        if form == "timeline" and not item.get("title"):
+        if form in ("timeline", "map") and not item.get("title"):
             data["title"] = f"{entity.plural}: {by.label}"  # type: ignore[union-attr]
         if not chart.records and form != "number":
             data["empty"] = f"There are no {plural} to show here at the moment."
