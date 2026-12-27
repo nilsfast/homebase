@@ -1850,7 +1850,7 @@ fieldset.form-group:disabled :is(input, select, textarea) {
     border: 0;
 }
 
-.set-form > div > .section:first-of-type {
+.settings-state + .section {
     margin-top: 0;
 }
 
