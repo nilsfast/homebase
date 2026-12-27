@@ -47,18 +47,10 @@
             {% if sidebar_entities %}
             <details class="nav-section" data-section="inventory" open>
                 <summary>Inventory <i data-lucide="chevron-down" class="icon" aria-hidden="true"></i></summary>
-                {% for ename, edef in sidebar_entities.items() %}
-                <div class="nav-row">
-                    <a class="nav-item" {{ nav("/inventory/" ~ ename) }} {{ current("/inventory/" ~ ename) }} title="{{ edef.plural }}">
-                        <i data-lucide="{{ edef.icon }}" class="icon nav-icon bg-rb-{{ edef.color_id }}" aria-hidden="true"></i>
-                        <span class="nav-item-name">{{ edef.plural }}</span>
-                        <span class="nav-count" id="count-{{ ename }}">{{ counts.get(ename, 0) }}</span>
-                    </a>
-                    <a class="icon-button nav-new" href="/inventory/{{ ename }}/new" data-action="new" data-kind="{{ ename }}" title="New {{ edef.label | lower }}" aria-label="New {{ edef.label | lower }}">
-                        <i data-lucide="plus" class="icon" aria-hidden="true"></i>
-                    </a>
+                {# Loaded again when the schema changes. #}
+                <div hx-get="/settings/sidebar" hx-trigger="hb:schema from:document">
+                    {% include "parts/sidebar_inventory.html" %}
                 </div>
-                {% endfor %}
                 <a class="nav-item" data-page {{ nav("/graph") }} {{ current("/graph") }}>
                     <i data-lucide="waypoints" class="icon" aria-hidden="true"></i>
                     <span class="nav-item-name">Graph</span>
@@ -91,6 +83,10 @@
                 <span class="nav-count" id="count-_trash" data-refresh="count-_trash">{{ deleted_count() or "" }}</span>
             </a>
             {% endif %}
+            <a class="nav-item nav-quiet" data-page {{ nav("/settings") }} {{ current("/settings") }}>
+                <i data-lucide="settings" class="icon" aria-hidden="true"></i>
+                <span class="nav-item-name">Settings</span>
+            </a>
         </div>
         <div class="theme-switch needs-js" role="group" aria-label="Theme">
             {% for theme, label, icon in [("", "Same as the system", "monitor"), ("light", "Light", "sun"), ("dark", "Dark", "moon")] %}

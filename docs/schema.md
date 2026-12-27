@@ -1,6 +1,23 @@
 # Schema reference
 
-`schema.yaml` defines what you can record. homebase builds the pages, forms, API and commands from it. Restart the server after changing it.
+`schema.yaml` defines what you can record. homebase builds the pages, forms, API and commands from it. You can edit it on the Settings page or by hand.
+
+## Editing
+
+| Where | What you can change | Takes effect |
+| --- | --- | --- |
+| Settings, "Record types" and the page of each type | Types, fields, sections, tags, assessments, checks, the collector mapping, `strict_fields` | At once |
+| Settings, "YAML" | The whole file | At once, when you save |
+| The file itself, in your own editor | The whole file | After a restart |
+
+- A checkpoint is made before every change saved on the Settings page, so you can go back. Edits by hand get none: make one with "New checkpoint" first. See [Checkpoints](deployment.md#checkpoints).
+- After editing by hand, restart before you change anything on the Settings page. With Docker, the container may still have the old file, and a change saved in the browser is then lost.
+- The forms change only the lines they have to, so your comments and formatting stay. A comment directly above an entry belongs to it: it moves up and down and disappears with it. Moving a field to another section removes its comments. A `schema.json` is rewritten with an indent of two spaces.
+- Internal names are chosen when something is created and cannot be changed in the forms.
+- Changing a field's type drops the options of the old type, such as `options`, `target` or `min`, and the `default`.
+- Edit as text: `meta`, internal names, giving a type that lists `fields` directly some sections, and turning an existing type into a junction or back. The forms also refuse to change a part that uses anchors, aliases or `<<`, a `{ }` with comments inside, or a block that uses a name twice.
+- If the file was changed since the page was loaded, nothing is saved: the page shows or offers the present file.
+- If the file is read-only, the Settings page shows it but cannot change it. See [Changing the schema](deployment.md#changing-the-schema).
 
 ## Example
 
@@ -198,7 +215,7 @@ In Markdown, `<homebase://host/1>` shows the record's current name as a link, an
 
 ## What is refused
 
-homebase does not start with a schema that has one of these mistakes. The message says where the mistake is.
+A schema with one of these mistakes is not saved on the Settings page, and homebase does not start with it. The message says where the mistake is.
 
 - A file that is not UTF-8 or not valid YAML, an alias that contains itself, or a value the API cannot send, such as `.nan`.
 - No entity type, a type without fields, a name from the list above, or a list where names with their settings belong.
@@ -207,6 +224,8 @@ homebase does not start with a schema that has one of these mistakes. The messag
 - A relation without a `target`, or with one that does not exist.
 - A `display_field`, `list_columns`, `junction`, `collector` or `checks` entry that is incomplete or names something that does not exist.
 - An `assessment` without `of`, of a type that cannot be assessed, with another `every` than described, or in a type with something [not allowed](#assessments) there.
+
+The Settings page also refuses a file larger than 1 MB. Its forms refuse a field or tag name the type already uses, a new section with the name of a ready-made one or `assessment`, and a ready-made section that would replace a field of your own.
 
 Some mistakes are not refused; the default is used instead:
 
@@ -292,4 +311,13 @@ checks:
 
 ## Changing a schema that has data
 
-homebase does not migrate records. After you rename a field, the old value stays in the database under the old name and is no longer shown. After you rename an entity type, its records are no longer shown. Documents that use the old name show a notice in its place. Back up `data/db.json` first, and rename the keys in it while the server is stopped.
+homebase does not migrate records, and no change to the schema deletes anything. Before you save, and after a change in a form, the Settings page says how many records are affected.
+
+| Change | What happens to stored values |
+| --- | --- |
+| Remove a field or a type | Its values or records are no longer shown. Adding the same name again brings them back. |
+| Change a label | Nothing |
+| Rename an internal name (in the YAML text only) | The values are hidden under the old name, and so are the records of a renamed type. The old name brings them back. |
+| Change a field's type | Values that do not fit stay stored and are shown as text |
+
+Documents that use an old name show a notice in its place. When you rename an internal name in the text, also rename it where `target`, `list_columns`, `display_field`, `collector` and `checks` use it. To move the values along, make a checkpoint, stop the server and rename the keys in `data/db.json`.

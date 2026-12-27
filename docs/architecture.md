@@ -1,6 +1,6 @@
 # Architecture
 
-homebase is one Python process. It reads `schema.yaml` at startup, keeps all data in one JSON file, and renders HTML on the server. htmx swaps page fragments in the browser; there is no front-end build, and scripts and fonts are served from `server/static/`. The one exception is FastAPI's `/docs` page (see [HTTP API](#http-api)).
+homebase is one Python process. It reads `schema.yaml` at startup and when it is saved on the Settings page, keeps all data in one JSON file, and renders HTML on the server. htmx swaps page fragments in the browser; there is no front-end build, and scripts and fonts are served from `server/static/`. The one exception is FastAPI's `/docs` page (see [HTTP API](#http-api)).
 
 ```
 browser ── HTML / htmx ──┐
@@ -12,6 +12,9 @@ collector ── JSON ───────┘                     └─ Databa
 | --- | --- |
 | `core/` | Schema and validation, storage, safe Markdown, configuration |
 | `core/checkpoints.py` | Earlier states of database and schema as plain files |
+| `core/schema_edit.py` | Changes the schema text and keeps its formatting |
+| `server/settings.py` | The Settings pages and their API |
+| `server/static/settings.js` | The schema forms, the YAML editor, the checkpoint buttons |
 | `server/inventory.py` | Record pages, search and JSON API |
 | `server/docs.py` | Document pages and the API the editor saves through |
 | `server/doctext.py` | Content items to Markdown with commands, and back |
@@ -96,6 +99,14 @@ A document:
 A type with `assessment` is an ordinary entity type. `Schema` adds the section with `subject` (a relation) and `assessed_on`; `server/assessments.py` names the record (`_auto_name` remembers the name, so that one a person wrote is left alone) and builds the comparison. The graph, connections and default charts leave assessments out. `/inventory/{type}/new` is a full questionnaire for them; `?subject=` fills the subject and `?_from={id}` takes over another one's answers.
 
 `Schema.validate()` on create gives an omitted key its `default`, but not a key sent as `None`: the questionnaire sends `null` for a question left open.
+
+## Changing the schema
+
+Both ways of editing end in `save()` (`server/settings.py`): check, checkpoint, write, swap. A request carries the `version` (a hash of the file) it started from; if the file is different, also by hand, the answer is 409 with the present `text` and `version`. The file is replaced in one step, or written into if it cannot be replaced, as with a single file mounted into a container.
+
+The forms send changes (`add`, `set`, `remove`, `move`, each with a path such as `["entities", "host", "label"]`). `apply_changes()` splices them into the text at the positions `yaml.compose()` reports, which leaves all other lines alone. The result must load as exactly the data the change describes; otherwise nothing is saved. A JSON schema is rewritten as a whole.
+
+`effects()` counts what stored records would look like under the new schema. Nothing in the database is migrated or deleted; `FieldDef.can_show()` says whether a stored value still fits its field, and one that does not is shown as text.
 
 ## Editor
 
@@ -183,10 +194,11 @@ Page templates extend `base_template`, which `_base_context()` sets to `base.htm
 `app.js` is the contract between templates and behaviour:
 
 - `[data-refresh]` regions and `<hb-field>` elements are fetched again after a save (`refreshPage`).
-- `data-action="restore"`, `"purge"` and `"empty-trash"` are the buttons of `/deleted` (`list.js`). Purging is the only action that asks first.
+- `data-action="restore"`, `"purge"` and `"empty-trash"` are the buttons of `/deleted` (`list.js`). Purging, like deleting a checkpoint (`askForGood`), asks first.
 - Side bar rows with `data-page` are also listed by Ctrl+K and the phone's More menu (`sidebarPages`).
 - The theme (`setTheme` in `frame.js`) is `data-theme` on `<html>`, kept in the browser; without it the system decides. The handbook always follows the system.
 - `data-action="new"` (`data-kind`, `data-prefill` as JSON), `"delete"` (`data-url`, `data-name`, `data-next`) and `"palette"` on a button or link; pages add their own to `actions`.
+- After the schema is saved, `schemaChanged()` forgets the cached `getSchema()` and sends `hb:schema` on `document`; the side bar's record types (`/settings/sidebar`) reload on it.
 - The new-record dialog is `/inventory/{type}/new` loaded as a fragment. The form announces success with a cancelable `hb:created` event.
 
 ## HTTP API
@@ -196,6 +208,14 @@ FastAPI serves interactive API documentation at `/docs`. That page loads its scr
 | Method and path | Purpose |
 | --- | --- |
 | `GET /api/schema` | The parsed schema |
+| `PUT /api/settings/schema` | Save the file, `{"text", "version"}`; returns `version`, `previous` and `effects`; 403 if read-only, 409 if `version` is outdated, 413 over 1 MB, 422 if not a valid schema |
+| `PATCH /api/settings/schema` | Save changes from the forms, `{"changes", "version"}`; also returns the file's `data` and `types` |
+| `POST /api/settings/schema/check` | `{"text"}`; returns `error` or `effects` |
+| `POST /api/settings/checkpoints` | Make a checkpoint, `{"name"}`; returns its `id` |
+| `POST /api/settings/checkpoints/{id}/restore` | Restore; returns `before` (the checkpoint to undo with) and `schema_restored`; 404 or 422 if it is gone or damaged |
+| `DELETE /api/settings/checkpoints/{id}` | Delete a checkpoint for good |
+| `GET /settings`, `/settings/type/{name}`, `/settings/yaml`, `/settings/checkpoints` | The Settings pages, HTML |
+| `GET /settings/sidebar` | The side bar's record types, HTML |
 | `GET /api/inventory/{type}?q=&limit=&offset=&<field>=<value>` | List, search, filter; `limit` is 20 by default; unknown field gives 422 |
 | `POST /api/inventory/{type}` | Create, JSON body |
 | `GET`, `PUT`, `DELETE /api/inventory/{type}/{id}` | Read, update (merges, `null` clears), delete |
@@ -227,7 +247,7 @@ FastAPI serves interactive API documentation at `/docs`. That page loads its scr
 | `GET /handbook.pdf` | PDF; 501 if WeasyPrint or Pango is missing |
 | `POST /api/export/recorded` | Note that an export was saved |
 
-A failed validation returns 422 with `{"detail": {"field": "reason"}}`.
+A record that fails validation returns 422 with `{"detail": {"field": "reason"}}`; the settings endpoints give `detail` as a sentence.
 
 ## Releases
 

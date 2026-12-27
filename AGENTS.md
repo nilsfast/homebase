@@ -26,10 +26,12 @@ tests, experiments or migrations against it; pass `--db` or set
 ## Where things are
 
 - `schema.yaml`: the user's entity types and collector mapping. Data, not code.
+  Edited by hand or on the Settings page.
 - `src/homebase/core/`: `schema.py`, `db.py`, `markdown.py`, `config.py`
   (the `schema`, `db`, `templates` singletons)
 - `src/homebase/server/`: `inventory.py`, `docs.py`, `blocks.py`,
-  `handbook.py`, `export.py`, `checks.py`, `home.py`, `sync.py`, `helpers.py`
+  `handbook.py`, `export.py`, `checks.py`, `home.py`, `sync.py`, `helpers.py`,
+  `settings.py`, `assessments.py`; `core/checkpoints.py`, `core/schema_edit.py`
 - `src/homebase/collector.py`: reads Docker on a host
 - `src/homebase/cli/cli.py`: `serve`, `sync`, `export`, and entity commands
   built from the server's schema
@@ -62,11 +64,20 @@ bugs.
 - Assessment types: `entity.assessment`, `Assessment.SUBJECT`/`DATE` and
   `Schema.can_be_assessed`; never their field names as text.
 - Before anything that could lose data: `checkpoints.create()` (`core/config.py`).
+- Putting a new schema into use: `save()` (`server/settings.py`, checks the
+  version and makes a checkpoint), which calls `save_schema()`. Changing single
+  entries of the text: `apply_changes` (`core/schema_edit.py`).
+- Whether a stored value fits its field: `FieldDef.can_show`.
+- In the browser after a schema change: `schemaChanged()` (`app.js`). A question
+  before what cannot be undone: `askForGood` (`list.js`).
 
 ## Rules that are easy to break
 
 - Entity types and fields come from `schema.yaml`. Never hard-code `service`,
   `host` or a field name in Python or templates.
+- The schema changes while the server runs. Never keep parts of `schema` at
+  import time or between requests.
+- Schema text, labels included, comes from the network: it is untrusted.
 - `core/config.py` reads the environment and opens the database on import. Set
   `HOMEBASE_*` before importing anything from `homebase.server`.
 - The server is the only writer of the database. The CLI and collector use the

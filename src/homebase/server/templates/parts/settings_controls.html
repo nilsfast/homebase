@@ -1,0 +1,48 @@
+{# One macro per kind of control of the schema forms. static/settings.js saves a
+   control with data-path on change, and acts on a button with data-op.
+   data-key names a control, so the focus finds it again after a redraw. #}
+
+{% macro text(path, label, value, placeholder="", type="text", kind="", hint="") -%}
+<label class="set-control"><span>{{ label }}</span>
+    <input type="{{ type }}" data-path='{{ path | tojson }}' data-key='{{ ["", path] | tojson }}' data-what="{{ label }}"{% if kind %} data-kind="{{ kind }}"{% endif %}{% if type == "number" %} step="any"{% endif %} value="{{ '' if value is none else value }}" placeholder="{{ placeholder }}" autocomplete="off">
+    {% if hint %}<small class="form-hint">{{ hint }}</small>{% endif %}
+</label>
+{%- endmacro %}
+
+{% macro area(path, label, value, kind="", hint="") -%}
+<label class="set-control set-wide"><span>{{ label }}</span>
+    <textarea rows="3" data-path='{{ path | tojson }}' data-key='{{ ["", path] | tojson }}' data-what="{{ label }}"{% if kind %} data-kind="{{ kind }}"{% endif %}>
+{{ value }}</textarea>
+    {% if hint %}<small class="form-hint">{{ hint }}</small>{% endif %}
+</label>
+{%- endmacro %}
+
+{% macro check(path, label, checked, kind="bool") -%}
+<label class="set-check">
+    <input type="checkbox" data-path='{{ path | tojson }}' data-key='{{ ["", path] | tojson }}' data-what="{{ label }}" data-kind="{{ kind }}"{% if checked %} checked{% endif %}>
+    <span>{{ label }}</span>
+</label>
+{%- endmacro %}
+
+{# options: (value, text) pairs. empty: the text of the choice that removes the key. #}
+{% macro select(path, label, value, options, empty=none, kind="") -%}
+<label class="set-control"><span>{{ label }}</span>
+    <select data-path='{{ path | tojson }}' data-key='{{ ["", path] | tojson }}' data-what="{{ label }}"{% if kind %} data-kind="{{ kind }}"{% endif %}>
+        {% if empty is not none %}<option value="">{{ empty }}</option>{% endif %}
+        {% for v, t in options %}<option value="{{ v }}"{% if v == value %} selected{% endif %}>{{ t }}</option>{% endfor %}
+        {% if value is not none and value != "" and value not in options | map("first") %}<option value="{{ value }}" selected>{{ value }}</option>{% endif %}
+    </select>
+</label>
+{%- endmacro %}
+
+{% macro button(op, path, label, icon=none, text=none, disabled=false) -%}
+<button type="button" class="{{ 'icon-button' if text is none else 'btn btn-sm' }}" data-op="{{ op }}" data-path='{{ path | tojson }}' data-key='{{ [op, path] | tojson }}' title="{{ label }}" aria-label="{{ label }}"{% if disabled %} disabled{% endif %}>{% if icon %}<i data-lucide="{{ icon }}" class="icon" aria-hidden="true"></i>{% endif %}{% if text is not none %}{{ text }}{% endif %}</button>
+{%- endmacro %}
+
+{% macro order(path, what, first, last, remove=true) -%}
+<span class="set-actions">
+    {{ button("up", path, "Move " ~ what ~ " up", icon="arrow-up", disabled=first) }}
+    {{ button("down", path, "Move " ~ what ~ " down", icon="arrow-down", disabled=last) }}
+    {% if remove %}{{ button("remove", path, "Remove " ~ what, icon="trash-2") }}{% endif %}
+</span>
+{%- endmacro %}

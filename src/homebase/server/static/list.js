@@ -1,4 +1,5 @@
 // List pages: the filter bar, moving between cells, deleting a row, "Recently deleted".
+// askForGood is also used by static/settings.js.
 import { actions, api, copy, count, deleteWithUndo, documentsChanged, getSchema, h, navigate, pickColumns, pickFilter, pickFilterValue, refreshPage, toast } from "./app.js";
 
 /* ── Filter bar: the state is the address, so Back works ── */
@@ -129,7 +130,7 @@ async function afterRemoval(at) {
 const rowIndex = (el) => [...document.querySelectorAll(".deleted-row")].indexOf(el.closest(".deleted-row"));
 
 /** The one question in the app: this cannot be undone. The safe answer has the focus. */
-function askForGood(title, text, yes) {
+export function askForGood(title, text, yes) {
     const before = document.activeElement;
     const dialog = h("dialog", { class: "picker confirm", "aria-label": title },
         h("form", { method: "dialog" },
@@ -174,14 +175,14 @@ Object.assign(actions, {
     purge: (el) => {
         const { url, name, type } = el.dataset;
         const at = rowIndex(el);
-        askForGood(`Delete ${name} for good?`, `The ${type} “${name}” is removed from the server. This cannot be undone.`,
+        askForGood(`Delete ${name} for good?`, `The ${type} “${name}” is removed from Recently deleted. This cannot be undone. Checkpoints and backups made earlier still contain it.`,
             () => purge(url, at, `${name} deleted for good`));
     },
     "empty-trash": (el) => {
         const names = [...document.querySelectorAll(".deleted-row .doc-row-title")].map((n) => n.textContent);
         const lost = names.slice(0, 6).join(", ") + (names.length > 6 ? ` and ${names.length - 6} more` : "");
         const things = names.length === 1 ? "1 thing" : `${names.length} things`;
-        askForGood(`Delete ${things} for good?`, `${lost}. This cannot be undone.`,
+        askForGood(`Delete ${things} for good?`, `${lost}. This cannot be undone. Checkpoints and backups made earlier still contain them.`,
             () => purge(`/api/deleted?before=${el.dataset.before}`, 0, `${things} deleted for good`));
     },
 });

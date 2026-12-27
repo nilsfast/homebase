@@ -1,6 +1,6 @@
 {% extends base_template %}
 {% block title %}Recently deleted — homebase{% endblock %}
-{% from "components.html" import page_head, empty %}
+{% from "components.html" import nav, page_head, empty %}
 {% block content %}
 {# Buttons are handled in static/list.js. #}
 <div class="page-column" data-refresh="deleted">
@@ -8,7 +8,7 @@
 {% if entries %}<button type="button" class="btn btn-ghost needs-js" data-action="empty-trash" data-before="{{ newest }}">Empty</button>{% endif %}
 {% endcall %}
 
-<p class="deleted-note">Deleted things are still stored on the server, and can be restored for {{ days }} days. “Delete for good” removes them now. Backups made earlier still contain them.</p>
+<p class="deleted-note">Deleted things are still stored on the server, and can be restored for {{ days }} days. “Delete for good” removes them from here now. <a {{ nav("/settings/checkpoints") }}>Checkpoints</a> and backups made earlier still contain them.</p>
 
 {% if entries %}
 <ul class="doc-list">

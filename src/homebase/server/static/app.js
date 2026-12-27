@@ -48,6 +48,11 @@ export async function api(url, { method = "GET", body, ...rest } = {}) {
 let schemaPromise;
 export const getSchema = () =>
     (schemaPromise ??= api("/api/schema").catch((error) => { schemaPromise = null; throw error; }));
+/** The schema was saved: ask again, and reload the side bar's record types. */
+export function schemaChanged() {
+    schemaPromise = null;
+    document.dispatchEvent(new Event("hb:schema"));
+}
 
 // Names of all records and documents, by homebase:// link.
 export const links = new Map();
@@ -61,7 +66,7 @@ export const pickable = () => [...links.values()].filter((l) => !l.junction);
 
 /** Open a page of the app like a click on a link would. */
 export function navigate(url) {
-    if (/^\/(inventory|document|search|deleted|timeline|graph)\b|^\/$/.test(url)) {
+    if (/^\/(inventory|document|search|deleted|timeline|graph|settings)\b|^\/$/.test(url)) {
         const a = h("a", { href: url, "hx-get": url, "hx-target": "#main-content", "hx-swap": "innerHTML", "hx-push-url": "true", hidden: true });
         document.body.append(a);
         htmx.process(a);

@@ -1,7 +1,9 @@
 # Running homebase
 
 **homebase has no login.** Whoever can reach it can read, change and delete
-everything. Out of the box it is only reachable from the machine it runs on.
+everything. That includes the schema and the checkpoints: they can change your
+record types, restore an earlier state and delete checkpoints. Out of the box it
+is only reachable from the machine it runs on.
 Keep it that way, or put a login or a private network (VPN) in front of it.
 Never expose it to the internet.
 
@@ -17,8 +19,10 @@ Open <http://localhost:8000> on that machine. To update: `git pull`, then the
 same `docker compose` command.
 
 - `schema.yaml` next to `docker-compose.yaml` defines your entity types
-  ([reference](schema.md)). Edit it, then `docker compose restart`. The image
-  also contains the example, so it starts without the mount.
+  ([reference](schema.md)). Edit it on the Settings page, or by hand followed by
+  `docker compose restart`. See [Changing the schema](#changing-the-schema). The
+  image also contains the example, so it starts without the mount; that copy is
+  read-only.
 - The database is in the `data` volume, at `/data/db.json`.
 - If you use a host folder instead, mount the whole folder to `/data`, **never
   the file `db.json` alone**: homebase replaces the file on every save. The
@@ -110,6 +114,83 @@ password, so `sync`, `export` and the other commands do not get through
   With pip: `homebase serve --host 100.64.0.1`. Everyone on that network then
   has full access without a password, so keep it to your own machines.
 
+## Changing the schema
+
+The Settings page writes `schema.yaml` if the server may write the file.
+
+| To | pip | Docker Compose |
+| --- | --- | --- |
+| Allow editing in the browser | `chmod u+w schema.yaml`; the file must belong to the user who runs homebase | The schema line under `volumes:` has no `:ro`, and user 1000 can write the file |
+| Turn it off | `chmod a-w schema.yaml` | Add `:ro` to the schema line: `./schema.yaml:/config/schema.yaml:ro` |
+
+With Compose, run `docker compose up -d` after changing `docker-compose.yaml`.
+
+- **Existing installations:** older versions of `docker-compose.yaml` mount the
+  schema with `:ro`. If yours still does, remove it. Until then the Settings page
+  says "schema.yaml is read-only" and its controls are disabled.
+- If your user is not user 1000, give the container's group the file:
+  `sudo chgrp 1000 schema.yaml && sudo chmod g+w schema.yaml`.
+- Checkpoints work with a read-only schema. A restore then brings back the
+  database only.
+
+## Checkpoints
+
+A checkpoint is a copy of the database and the schema that you can go back to,
+on the page Settings, "Checkpoints".
+
+**Checkpoints are on the same disk as your data. They do not replace a
+[backup](#backups).**
+
+- **Where:** in `checkpoints/` next to the database: `data/checkpoints`, or
+  `/data/checkpoints` in Docker.
+- **What:** one folder each, with `db.json` (records, documents, recently deleted,
+  changelog, start page), `schema.yaml` and `info.json` (time, reason, name). The
+  folder name starts with date and time. Times are the server's; in Docker that
+  is UTC.
+- **When:** before the first change of a day (a collector sync counts), before
+  every schema change made on the Settings page, before every restore, and when
+  you choose "New checkpoint". An automatic one is not made if nothing changed
+  since the newest checkpoint. If none can be made before a schema change or a
+  restore, that step is refused.
+- **How many:** the newest 30 daily ones, and the newest 30 made before schema
+  changes and restores. Those you make yourself stay until you delete them. Each
+  is a full copy of the database.
+
+"Restore" puts database and schema back together, at once. The state before is
+kept as a checkpoint, and the page offers "Undo". The next collector sync brings
+collected fields up to date again.
+
+"Delete for good" does not reach into checkpoints. To remove something from them
+too, delete it for good first, then delete on the "Checkpoints" page every
+checkpoint made before that, including today's.
+
+### Restoring by hand
+
+If the server does not start, copy the files of a checkpoint back. Keep the
+present ones until it works. Replace `ID` with the name of a folder.
+
+```bash
+# pip: stop homebase, then
+ls data/checkpoints
+cp data/db.json db.json.before
+cp schema.yaml schema.yaml.before
+cp data/checkpoints/ID/db.json data/db.json
+cp data/checkpoints/ID/schema.yaml schema.yaml
+```
+
+Then start homebase again.
+
+```bash
+# Compose
+docker compose stop
+docker compose run --rm -T homebase ls /data/checkpoints
+docker compose cp homebase:/data/db.json db.json.before
+cp schema.yaml schema.yaml.before
+docker compose run --rm -T homebase cat /data/checkpoints/ID/schema.yaml > schema.yaml
+docker compose run --rm -T homebase cp /data/checkpoints/ID/db.json /data/db.json
+docker compose start
+```
+
 ## Backups
 
 Two things: the database and your `schema.yaml`. The database can be copied
@@ -135,8 +216,8 @@ docker compose start
 
 Deleted records and documents stay in the database, and so in its backups, for
 30 days (longer if nothing else is deleted after that). "Delete for good" on the
-page "Recently deleted" removes them from the database at once; copies made
-earlier still contain them.
+page "Recently deleted" removes them from the database at once;
+[checkpoints](#checkpoints) and copies made earlier still contain them.
 
 ## A PDF of the handbook, every week
 

@@ -1,6 +1,7 @@
 """The `assessment:` trait: answers about another record, at points in time."""
 
 import copy
+import json
 import re
 from collections.abc import Iterator
 from datetime import date, timedelta
@@ -246,4 +247,37 @@ def test_any_subject_deleted_and_restored(app: App) -> None:
     page(app, "/deleted")
     app.ok(f"/api/inventory/audit/{number}/restore", method="POST")
     assert get(app, "audit", number)["ok"] is True
+    app.check()
+
+
+def test_trait_comes_and_goes(app: App) -> None:
+    subject = new(app, "host", name="pi")
+    number = new(app, "audit", subject=f"homebase://host/{subject}", ok=False)
+    urls = [
+        "/",
+        "/checks",
+        f"/inventory/host/{subject}",
+        f"/inventory/audit/{number}",
+        "/inventory/audit",
+        "/search?q=pi",
+        "/handbook",
+        "/deleted",
+        "/timeline",
+    ]
+    without = copy.deepcopy(SCHEMA)
+    del without["entities"]["audit"]["assessment"]
+    gained = copy.deepcopy(SCHEMA)
+    gained["entities"]["host"] = {"assessment": {"of": "service", "every": 1}}
+    for schema in (without, gained, SCHEMA):
+        app.put_schema(schema)
+        for url in urls + [f"{urls[3]}?x=1", "/inventory/audit/new"]:
+            page(app, url)
+            page(app, url, htmx=True)
+    assert get(app, "audit", number)["ok"] is False
+    # the type the reviews are about cannot just disappear
+    broken = copy.deepcopy(SCHEMA)
+    del broken["entities"]["service"]
+    with pytest.raises(AssertionError, match="no record type 'service'"):
+        app.put_schema(broken)
+    assert json.dumps(app.ok("/api/schema"))
     app.check()

@@ -14,6 +14,7 @@ homebase keeps track of what runs in your homelab and how to look after it. You 
 - **A dependency graph**, read from left to right. Select a record to highlight what it depends on and what requires it.
 - **Documents.** You write on the finished page: no edit mode, no Save button. Type `/` for headings, boxes, tables and live lists from your inventory, `[[` to link a record. See [Writing](docs/writing.md).
 - **Records.** Click a value to change it. Every change can be undone from the message that confirms it.
+- **Settings.** Edit entity types in the browser, as forms or YAML, and restore database and schema from [checkpoints](docs/deployment.md#checkpoints).
 - **Assessments.** Answer the same questions about a record again and again, such as a risk review, and [compare the answers](docs/schema.md#assessments) over time.
 - **Ctrl+K** jumps to any record, document or action.
 - **A handbook** for whoever has to step in when you cannot be asked, readable on screen, on paper and as a PDF.
@@ -71,7 +72,7 @@ Either way, open <http://localhost:8000> on the same machine. To reach it from e
 
 - **There is no login.** Anyone who can reach the port can read, change and delete everything. Keep it on `127.0.0.1`, or put a login or a private network in front of it. Do not expose it to the internet.
 - **Do not store passwords in it.** Write down where the password manager is and how to get in, not the passwords.
-- **Back up the database and your `schema.yaml`.** Everything you enter is in one file, `data/db.json` (`/data/db.json` in Docker). It can be copied while homebase runs.
+- **Back up the database and your `schema.yaml`.** Everything you enter is in one file, `data/db.json` (`/data/db.json` in Docker). It can be copied while homebase runs. Checkpoints are on the same disk and are no backup.
 - **Keep a copy of the handbook somewhere else.** A PDF that only exists on the server is lost with the server.
 
 ## The handbook

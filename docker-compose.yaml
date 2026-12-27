@@ -11,8 +11,10 @@ services:
       # Mount the /data DIRECTORY, never db.json alone: homebase replaces the
       # file on every save, which does not work on a single mounted file.
       - data:/data
-      # Your entity types. Restart the container after editing.
-      - ./schema.yaml:/config/schema.yaml:ro
+      # Your entity types, also edited on the Settings page (user 1000 must be able
+      # to write the file). Add ":ro" at the end to turn that off. Restart the
+      # container after editing the file by hand.
+      - ./schema.yaml:/config/schema.yaml
     # environment:
     #   HOMEBASE_ALLOWED_HOSTS: homebase.home.lan
 

@@ -811,7 +811,7 @@ td > a[href^="/"]:not(.link-chip, .btn) {
 }
 
 @media (max-width: 600px) {
-    .deleted-row > .row-actions {
+    :is(.deleted-row, .checkpoint-row) > .row-actions {
         grid-area: auto / 1;
         flex-wrap: wrap;
         margin-top: var(--space-8);
@@ -847,6 +847,155 @@ td > a[href^="/"]:not(.link-chip, .btn) {
     align-items: center;
     gap: var(--space-12);
     margin-top: var(--space-12);
+}
+
+/* ── Settings (templates/settings_*.html, static/settings.js) ── */
+.settings-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    margin-bottom: var(--space-16);
+    border-bottom: 1px solid var(--line-soft);
+}
+
+.settings-tabs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 var(--space-12);
+    border-bottom: 2px solid transparent;
+    color: var(--text-dim);
+    text-decoration: none;
+}
+
+.settings-tabs a:hover {
+    color: var(--text);
+}
+
+.settings-tabs a[aria-current] {
+    border-bottom-color: var(--accent);
+    color: var(--text);
+    font-weight: 600;
+}
+
+.settings-about {
+    margin-bottom: var(--space-16);
+    color: var(--text-dim);
+}
+
+.checkpoint-new {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--space-8);
+    margin-bottom: var(--space-16);
+}
+
+.checkpoint-new label {
+    display: grid;
+    flex: 1 1 16em;
+    gap: var(--space-4);
+}
+
+.doc-row.checkpoint-row .doc-row-title {
+    min-height: 24px;
+    text-decoration: none;
+}
+
+.doc-row.checkpoint-row p {
+    white-space: normal;
+}
+
+.checkpoint-row summary {
+    width: fit-content;
+    min-height: 24px;
+    align-content: center;
+    cursor: pointer;
+}
+
+.yaml-text,
+.yaml-mount .cm-editor {
+    margin-top: var(--space-8);
+    padding: var(--space-8) var(--space-12);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-6);
+    background: var(--surface);
+}
+
+.yaml-text,
+.yaml-mount .cm-editor .cm-scroller {
+    font: var(--size-13)/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.yaml-text {
+    overflow-x: auto;
+}
+
+.yaml-mount .cm-editor.cm-focused {
+    border-color: var(--accent);
+}
+
+.yaml-conflict[hidden],
+.yaml-actions [hidden] {
+    display: none;
+}
+
+/* CodeMirror's own search panel is light only. */
+.yaml-mount .cm-editor .cm-panels {
+    position: sticky;
+    top: 0;
+    border-color: var(--line);
+    background: var(--surface);
+    color: var(--text);
+}
+
+.yaml-mount .cm-editor :is(.cm-textfield, .cm-button) {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-4);
+    background: var(--bg);
+    color: var(--text);
+}
+
+hb-yaml {
+    display: block;
+}
+
+.yaml-foot {
+    position: sticky;
+    bottom: var(--bottombar, 0px); /* above the phone's bar */
+    padding: var(--space-8) 0;
+    background: var(--bg);
+}
+
+.yaml-status {
+    max-height: 25vh;
+    overflow-y: auto;
+    margin-bottom: var(--space-8);
+    color: var(--text-dim);
+}
+
+.yaml-status[data-kind="bad"] {
+    color: var(--bad);
+    font-weight: 600;
+}
+
+.yaml-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-8);
+}
+
+.btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+@media (pointer: coarse) {
+    .settings-tabs a,
+    .checkpoint-row summary {
+        min-height: 44px;
+    }
 }
 
 /* ── Values ───────────────────── */
@@ -1352,6 +1501,10 @@ textarea {
     body:has(:is(input:not([type="checkbox"], [type="radio"]), textarea, [contenteditable]):focus) .bottombar {
         display: none;
     }
+
+    body:has(.yaml-mount :focus) .yaml-foot {
+        bottom: 0;
+    }
 }
 
 /* A finger cannot hover. */
@@ -1663,6 +1816,290 @@ fieldset.form-group:disabled :is(input, select, textarea) {
 }
 
 .form-error { color: var(--bad); font-size: var(--size-12); margin: 8px 0; }
+
+/* ── Schema forms (templates/settings_type*.html) ── */
+.set-form {
+    min-width: 0;
+    max-width: 900px;
+    border: 0;
+}
+
+.set-section {
+    margin-bottom: var(--space-24);
+}
+
+.set-section h2 {
+    margin-bottom: var(--space-8);
+    font-size: var(--size-15);
+    font-weight: 600;
+}
+
+.set-about,
+.set-meta {
+    color: var(--text-dim);
+}
+
+.set-about {
+    margin-bottom: var(--space-8);
+}
+
+.set-indent {
+    margin-left: var(--space-24);
+}
+
+.set-list {
+    list-style: none;
+    margin-bottom: var(--space-8);
+}
+
+.set-row {
+    padding: var(--space-8) 0;
+    border-bottom: 1px solid var(--line-soft);
+}
+
+.set-group {
+    padding-bottom: var(--space-16);
+}
+
+.set-group > .set-list,
+.set-group > .btn,
+.set-where {
+    margin-left: var(--space-16);
+}
+
+.set-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--space-8);
+    margin-bottom: var(--space-4);
+}
+
+.set-line > .set-control {
+    flex: 0 1 16em;
+}
+
+.set-line > .form-error,
+.set-section > .form-error {
+    flex-basis: 100%;
+}
+
+.set-title {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-8);
+    min-width: 12em;
+    min-height: 28px;
+    font-size: var(--size-15);
+    font-weight: 600;
+    color: var(--text);
+    text-decoration: none;
+}
+
+h2 .set-name {
+    min-height: 0;
+}
+
+.set-title:hover {
+    text-decoration: underline;
+}
+
+.set-line > .set-meta,
+.set-line > h3 {
+    align-self: center;
+}
+
+.set-line > h3 {
+    font-size: var(--size-13);
+}
+
+.set-name {
+    min-height: 34px;
+    align-content: center;
+    color: var(--text-dim);
+    font-size: var(--size-12);
+    font-weight: 400;
+}
+
+.set-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-height: 32px;
+    margin-left: auto;
+}
+
+.set-actions .icon-button:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.set-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+    align-items: start;
+    gap: var(--space-8) var(--space-12);
+    margin-bottom: var(--space-8);
+}
+
+.set-control {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.set-control > span {
+    color: var(--text-dim);
+    font-size: var(--size-12);
+}
+
+.set-control :is(input, select, textarea) {
+    width: 100%;
+    min-width: 0;
+}
+
+.set-control > .btn {
+    justify-content: flex-start;
+    min-height: 34px;
+}
+
+.set-wide {
+    grid-column: 1 / -1;
+}
+
+.set-check {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-8);
+    min-height: 28px;
+}
+
+.set-check input {
+    width: 16px;
+    height: 16px;
+}
+
+.set-section > .set-control {
+    margin-bottom: var(--space-8);
+}
+
+/* In a grid of labelled controls, level with the inputs. */
+.set-grid > .set-check {
+    align-self: end;
+}
+
+.set-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-16);
+    border: 0;
+}
+
+.set-checks legend {
+    color: var(--text-dim);
+    font-size: var(--size-12);
+}
+
+.set-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-8);
+}
+
+.set-row > details > summary {
+    width: fit-content;
+    min-height: 24px;
+    align-content: center;
+    color: var(--text-dim);
+    cursor: pointer;
+}
+
+.set-row > details > .set-grid {
+    padding: var(--space-8) 0 0 var(--space-16);
+}
+
+.set-swatch {
+    width: 16px;
+    height: 16px;
+    border-radius: var(--radius-4);
+}
+
+[aria-invalid="true"] {
+    border-color: var(--bad);
+}
+
+.set-form .form-error {
+    margin: 0;
+}
+
+/* Stays in sight until dismissed. At the top: the toast is at the bottom. */
+.set-effects {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    max-height: 40vh;
+    overflow-y: auto;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--surface);
+}
+
+.set-effects[hidden] {
+    display: none;
+}
+
+.picker.set-dialog {
+    overflow: auto;
+}
+
+.set-dialog form,
+.set-dialog form > div:not(.confirm-actions) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+}
+
+.set-dialog form > div[hidden],
+.set-dialog form > div:empty {
+    display: none;
+}
+
+.set-dialog .confirm-actions {
+    margin-top: 0;
+}
+
+@media (max-width: 600px) {
+    .set-line > .set-control {
+        flex-basis: 100%;
+    }
+
+    .set-title {
+        flex-basis: 100%;
+    }
+
+    /* The internal name and the buttons share a line. */
+    .set-line > :is(.set-name, .set-actions) {
+        order: 1;
+    }
+
+    .set-group > .set-list,
+    .set-group > .btn,
+    .set-where,
+    .set-row > details > .set-grid {
+        margin-left: 0;
+        padding-left: var(--space-8);
+    }
+}
+
+@media (pointer: coarse) {
+    .set-check,
+    .set-title,
+    .set-row > details > summary {
+        min-height: 44px;
+    }
+}
 
 /* ── Assessments: the comparison on the subject's page, the questionnaire ── */
 .assessment-about,
