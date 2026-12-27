@@ -17,10 +17,10 @@ from homebase.core.config import db, schema, templates
 from homebase.core.schema import CollectorDef, EntityDef
 from homebase.server.helpers import (
     _base_context,
+    _noun,
     _require_doc,
     record_entry,
 )
-from homebase.server.home import _noun
 from homebase.server.trash import _values
 
 router = APIRouter()

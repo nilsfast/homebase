@@ -24,8 +24,13 @@ from homebase.server.blocks import (
     validate_block,
 )
 from homebase.server.doctext import _as_text, parse_command
-from homebase.server.home import DATES_AHEAD  # what counts as "soon"
-from homebase.server.helpers import Href, _resolve_relation, filter_records, page_href
+from homebase.server.helpers import (
+    DATES_AHEAD,
+    Href,
+    _resolve_relation,
+    filter_records,
+    page_href,
+)
 
 router = APIRouter()
 
@@ -184,8 +189,11 @@ def _life_fields(entity: EntityDef, item: dict) -> tuple:
     """
     section = entity.sections.get("lifecycle_status")
     own = list(section.fields.values()) if section else []
+    review = entity.sections.get("review")  # says nothing about the thing itself
     dates = [f for f in own if f.type in DATES] or [
-        f for f in entity.fields.values() if f.type in DATES
+        f
+        for f in entity.fields.values()
+        if f.type in DATES and not (review and f.name in review.fields)
     ]
     enum = next(
         (f for f in [*own, *entity.fields.values()] if f.type == FieldType.ENUM), None

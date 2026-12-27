@@ -98,3 +98,13 @@ href="{{ url }}" hx-get="{{ url }}" hx-target="#main-content" hx-swap="innerHTML
     {% if caller %}<div>{{ caller() }}</div>{% endif %}
 </div>
 {%- endmacro %}
+
+{# A command to run in a terminal, with a button to copy it. #}
+{% macro command(text) -%}
+<code>{{ text }}</code> <button type="button" class="btn btn-ghost btn-sm needs-js" data-action="copy" data-text="{{ text }}" aria-label="Copy {{ text }}">Copy</button>
+{%- endmacro %}
+
+{# The result of a check: good, warn, bad, or none if there was nothing to look at. #}
+{% macro check_icon(state) -%}
+<span class="check-icon {{ state }}"><i data-lucide="{{ {'good': 'circle-check', 'warn': 'circle-alert', 'bad': 'triangle-alert'}.get(state, 'circle-dashed') }}" class="icon" aria-hidden="true"></i></span>
+{%- endmacro %}

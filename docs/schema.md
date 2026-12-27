@@ -37,6 +37,7 @@ entities:
 | `tags` | Yes/no labels added to every entity type that uses sections. Shown as chips. |
 | `globals.strict_fields` | `true` rejects fields the schema does not define. By default they are stored as they are. |
 | `collector` | Where collected facts go, see [Collector](#collector). |
+| `checks` | Settings of the Checks page, see [Checks](#checks). |
 | `meta` | Free-form. Returned by the API, otherwise unused. |
 
 ## Entity types
@@ -70,14 +71,13 @@ Some names are taken, and homebase refuses to start if you use them: fields call
 | `dependencies` | `depends_on`: links to any number of records of any type |
 | `handover` | Plain questions for the handbook: `purpose` ("What is this for?"), `if_off` ("What happens if it is switched off?"), `who_knows` ("Who else knows about it?"), `renewal_date` ("Renews on") |
 | `outage` | `workaround` ("What to do instead") |
+| `review` | `last_reviewed`: records of this type are listed for review, see [Checks](#checks) |
 
 A successor is stored once, on the old record. The new record lists the old one under "Predecessors", where you can also choose it. One record can replace several. A record cannot be its own successor, directly or through others. If your schema already has a field called `successor`, yours is used and this logic is off.
 
 The [graph page](architecture.md#graph) draws `depends_on` and the `host_field` of a collector, no other relations. Records in the last stage of `lifecycle_status` are marked as retired.
 
-The handbook shows the `handover` and `outage` fields first. The start page lists `renewal_date` and other `handover` dates that are less than 60 days away or past, and a new date can be entered right there. If only some records of a type have such a date, one line links to the list with that column.
-
-Records a collector found show up there too, as long as all its `documentation` fields are empty. The first of them is the one written on the start page, as a single line; give a text field first place.
+The handbook shows the `handover` and `outage` fields first.
 
 ### Capabilities
 
@@ -193,6 +193,38 @@ A container label `homebase.<field>` fills that field of its record. The value i
 | relation | the other record's id or title; for `"*"`, `homebase://host/1` or a title. A title must match exactly one record. |
 
 [Who owns a field](collector.md#who-owns-a-field) explains what happens when a label and a person both fill in a field.
+
+## Checks
+
+The Checks page lists what is out of date, missing or contradictory, and the start page shows the same as a report. Most checks need no settings; they appear when the schema has what they look at.
+
+| Check | Finds | Needs |
+| --- | --- | --- |
+| Dates | Dates that are past or less than 60 days away | date fields in `handover` |
+| Missing | Collected records the last sync did not find | a collector |
+| Descriptions | Collected records whose `documentation` fields are all empty. The first of them is written right there, as one line; give a text field first place | a collector |
+| Lifecycle | Something in use that depends on something deprecated or retired; a retirement date that is near or past; something deprecated without a successor | `lifecycle_status` |
+| One per type, such as Capabilities | Records without dependencies or without "What to do instead", or that depend on something missing, deprecated or retired | `outage` |
+| Backups, or any other link | Records that nothing links to | `coverage`, below |
+| Reviews | Documents, and records of types with the `review` section, that nobody has reviewed for a year | |
+| Syncs | Hosts that went silent, and warnings | a collector |
+| PDF copy | No export of the handbook in 35 days | |
+
+Planned and retired records are left out of Lifecycle, `outage`, `coverage` and Reviews. Past dates, missing records, silent hosts, and dependencies on something retired or missing are marked as urgent.
+
+"Renew" next to a date offers today, or the stored date plus a month, a quarter, half a year or a year.
+
+```yaml
+checks:
+  review_days: 365            # the default
+  coverage:
+    - label: Backups
+      entity: service         # these records …
+      linked_by: backup.covers  # … should be linked from this field
+      where: { criticality: true }  # optional: only these
+```
+
+`coverage` looks at direct links only: a backup that covers a host does not count for the services on it.
 
 ## Changing a schema that has data
 

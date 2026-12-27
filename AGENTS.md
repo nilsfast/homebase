@@ -29,7 +29,7 @@ tests, experiments or migrations against it; pass `--db` or set
 - `src/homebase/core/`: `schema.py`, `db.py`, `markdown.py`, `config.py`
   (the `schema`, `db`, `templates` singletons)
 - `src/homebase/server/`: `inventory.py`, `docs.py`, `blocks.py`,
-  `handbook.py`, `export.py`, `home.py`, `sync.py`, `helpers.py`
+  `handbook.py`, `export.py`, `checks.py`, `home.py`, `sync.py`, `helpers.py`
 - `src/homebase/collector.py`: reads Docker on a host
 - `src/homebase/cli/cli.py`: `serve`, `sync`, `export`, and entity commands
   built from the server's schema
@@ -55,7 +55,10 @@ bugs.
 - Markdown: the `| markdown` filter or `markdown_html`. Its output is safe.
 - Text to a field value (CLI, query string, label): `parse_text`
   (`core/schema.py`).
-- Managed, missing, undocumented: `record_status`.
+- Managed, missing, undocumented: `record_status`. Planned, active, deprecated,
+  retired: `EntityDef.stage`.
+- Anything the owner should look at: a `Check` in `checks.py`. The Checks page and
+  the report on the start page both show it.
 
 ## Rules that are easy to break
 

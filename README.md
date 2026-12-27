@@ -18,7 +18,8 @@ homebase keeps track of what runs in your homelab and how to look after it. You 
 - **A handbook** for whoever has to step in when you cannot be asked, readable on screen, on paper and as a PDF.
 - **Facts that update themselves.** A [collector](docs/collector.md) reads the Docker containers on your hosts.
 - **A changelog**: a timeline of new, vanished and updated containers, with your own notes from the web page or the terminal.
-- **A start page** that shows what needs attention: undescribed or vanished services, a silent collector, an old PDF copy, renewal dates.
+- **Checks** that find what is out of date, missing or contradictory: renewals, vanished or undescribed services, things that depend on something retired, critical services without a backup, documents nobody has reviewed. Each one is settled on the same page. See [Checks](docs/schema.md#checks).
+- **A start page** with the handbook, a report of all checks and charts of your choice.
 - **Web interface, JSON API and command line.** All use the same data.
 
 There are no user accounts. See the [roadmap](ROADMAP.md) for plans and known bugs.

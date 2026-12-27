@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from homebase.core.config import schema
 from homebase.core.db import StorageError
 
+from homebase.server.checks import router as checks_router
 from homebase.server.inventory import router as inventory_router
 from homebase.server.docs import router as document_router
 from homebase.server.export import router as export_router
@@ -69,6 +70,7 @@ app.mount(
 app.include_router(inventory_router)
 app.include_router(document_router)
 app.include_router(home_router)
+app.include_router(checks_router)
 app.include_router(handbook_router)
 app.include_router(export_router)
 app.include_router(sync_router)

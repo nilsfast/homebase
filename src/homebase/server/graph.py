@@ -19,16 +19,16 @@ from fastapi.responses import HTMLResponse
 from markupsafe import Markup
 
 from homebase.core.config import db, schema, templates
-from homebase.core.schema import EntityDef, FieldDef, FieldType, Schema, is_id
+from homebase.core.schema import EntityDef, FieldDef, Schema, is_id
 from homebase.server.helpers import (
     Href,
     _base_context,
     _require_doc,
     _require_entity,
     page_href,
+    plural,
     record_status,
 )
-from homebase.server.home import plural
 from homebase.server.inventory import _refs, related_records
 
 router = APIRouter()
@@ -130,17 +130,6 @@ def need_fields(schema: Schema, entity: EntityDef) -> list[FieldDef]:
     return [f for f in found if f.is_relation]
 
 
-def _retired(entity: EntityDef, record: dict) -> bool:
-    section = entity.sections.get("lifecycle_status")
-    if not section or not section.predefined:
-        return False
-    # The last stage of the ready-made section is the end.
-    return any(
-        f.type == FieldType.ENUM and f.options and record.get(f.name) == f.options[-1]
-        for f in section.fields.values()
-    )
-
-
 def _targets(fdef: FieldDef, value: object) -> list[Key]:
     found = []
     for ref in _refs(value):
@@ -155,7 +144,7 @@ def _targets(fdef: FieldDef, value: object) -> list[Key]:
 def _node(entity: EntityDef, record: dict) -> Node:
     missing = record_status(entity.name, record)["missing_since"]
     notes = ["missing"] if missing else []
-    notes += ["retired"] if _retired(entity, record) else []
+    notes += ["retired"] if entity.stage(record) == "retired" else []
     name = str(record.get(entity.display_field) or f"#{record['id']}")
     key = (entity.name, record["id"])
     return Node(key, name, entity.icon, entity.color_id or 1, notes)

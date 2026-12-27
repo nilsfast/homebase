@@ -23,8 +23,9 @@ collector ── JSON ───────┘                     └─ Databa
 | `server/static/graph.js` | `<hb-graph>`: zooming, and highlighting what needs what |
 | `server/static/graphics.js` | `<hb-graphics>`: changing the start page's graphics |
 | `server/handbook.py`, `server/export.py` | Reader view; print page and PDF |
-| `server/home.py` | Start page and its "needs attention" list |
-| `server/static/home.js` | `<hb-todo>`: keeps the keyboard on the next row of that list; the Copy buttons |
+| `server/checks.py` | Works out all checks; the Checks page |
+| `server/home.py` | Start page, with the report of the checks |
+| `server/static/checks.js` | The buttons "Mark as reviewed" and "Renew"; `<hb-todo>` keeps the keyboard on the next task |
 | `server/sync.py` | Merges what a collector reports |
 | `server/timeline.py` | "Changelog": events from syncs, the owner's notes |
 | `server/helpers.py` | Filtering, references, page context |
@@ -70,6 +71,7 @@ A document:
   ],
   "related_entities": ["homebase://host/1"],
   "handbook": true,
+  "last_reviewed": "2026-12-27",
   "pinned": true
 }
 ```
@@ -124,6 +126,12 @@ Links to deleted records are skipped. Records that could have dependencies but h
 WeasyPrint may fetch only `data:` URLs. Document text is untrusted and there is no login, so a picture address must not make the server read local files or internal services.
 
 `homebase export` downloads the page or PDF, replaces the target file in one step, then records the export. There is no scheduler in homebase: cron and systemd timers already do that, and report failures.
+
+## Checks
+
+`run()` in `server/checks.py` turns plain data (records, documents, syncs, last export, time) into a list of `Check` objects; nothing about them is stored. A check has a number of things it looked at and a list of tasks. A task names the field that settles it, or a button (review, renew, link, delete), and may be urgent. `/checks` shows the tasks and `/checks?only=<key>` all tasks of one check; the start page shows the counts and what is urgent.
+
+Something never reviewed counts from `_created`, not `_updated`: a sync or a corrected typo is no review.
 
 ## Cross-site guard
 
@@ -180,7 +188,7 @@ FastAPI serves interactive API documentation at `/docs`. That page loads its scr
 | `DELETE /api/note/{id}`, `POST /api/note/{id}/restore` | Delete a note, and undo that |
 | `POST /api/document` | Create a document, form fields; `markdown` is the text |
 | `GET /api/document/{id}` | Title, description, `markdown`, `related`, `version` |
-| `PUT /api/document/{id}` | Save the given parts (`title`, `description`, `markdown`, `related`, `pinned`), JSON; 409 if `version` is outdated |
+| `PUT /api/document/{id}` | Save the given parts (`title`, `description`, `markdown`, `related`, `pinned`, `last_reviewed`), JSON; 409 if `version` is outdated |
 | `DELETE /api/document/{id}` | Delete a document |
 | `POST /api/document/{id}/restore` | Undo a deletion; 404 if there is nothing to restore |
 | `DELETE /api/deleted/{table}/{id}` | Remove one deleted entry for good (`table` is the type, or `_documents`) |
@@ -193,6 +201,7 @@ FastAPI serves interactive API documentation at `/docs`. That page loads its scr
 | `POST /api/document/{id}/handbook` | Make this document the handbook |
 | `GET /document/sidebar` | The side bar's documents, HTML |
 | `GET /graph` | The graph page, HTML |
+| `GET /checks?only=` | The Checks page, HTML; `only` is the key of one check |
 | `GET /api/connections/{type}/{id}` | A record and its connections by kind |
 | `GET /handbook`, `/handbook/document/{id}`, `/handbook/record/{type}/{id}` | Reader view |
 | `GET /handbook/print` | Printable page; 404 without a handbook |

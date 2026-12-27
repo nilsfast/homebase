@@ -5,6 +5,7 @@ controls (apart from one link for the owner), no JavaScript, no jargon.
 """
 
 import re
+import time
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Request
@@ -124,6 +125,7 @@ def _get_or_create() -> int:
                 "content": _template_content(),
                 "related_entities": [],
                 "handbook": True,
+                "_created": time.time(),
             }
         )
 

@@ -17,7 +17,6 @@ Reproduced on 2026-12-26 against a temporary database.
 
 ## Later
 
-- **Review reminders.** A "last checked" date for documents and a live block listing the overdue ones. Outdated instructions are the main risk of the whole idea.
 - **Attachments.** Photos of the rack, labels and the fuse box, pasted or dropped into a document. For someone without technical knowledge, often worth more than text.
 - **Calendar feed (`.ics`)** of renewal and warranty dates.
 - **History.** Keep old versions of records and documents. Committing a text export to git may be enough.

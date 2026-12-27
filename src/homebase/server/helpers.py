@@ -102,6 +102,46 @@ def record_status(entity_type: str, item: dict) -> dict:
 UNTITLED = "Untitled"
 
 
+DATES_AHEAD = 60  # days: what counts as "soon"
+
+
+def plural(n: int, word: str, many: str | None = None) -> str:
+    return f"{n} {word if n == 1 else many or word + 's'}"
+
+
+def ago(ts: float, now: float) -> str:
+    seconds = now - ts  # negative (clock skew) also counts as "just now"
+    if seconds < 60:
+        return "just now"
+    for size, unit in ((86400, "day"), (3600, "hour"), (60, "minute")):
+        if seconds >= size:
+            break
+    return f"{plural(int(seconds // size), unit)} ago"
+
+
+def _name(entity_type: str, record: dict) -> str:
+    field = schema.get_entity(entity_type).display_field
+    return str(record.get(field) or f"#{record['id']}")
+
+
+def _noun(entity_type: str, n: int) -> str:
+    entity = schema.get_entity(entity_type)
+    return plural(n, entity.label.lower(), entity.plural.lower())
+
+
+def _row(entity_type: str, record: dict, **extra) -> dict:
+    entity = schema.get_entity(entity_type)
+    return {
+        "entity": entity_type,
+        "id": record["id"],
+        "name": _name(entity_type, record),
+        "href": f"/inventory/{entity_type}/{record['id']}",
+        "icon": entity.icon,
+        "color": entity.color_id,
+        **extra,
+    }
+
+
 def record_entry(name: str, record: dict) -> dict:
     """A record as /api/links and /api/search list it."""
     edef = schema.get_entity(name)

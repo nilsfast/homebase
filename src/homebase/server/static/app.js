@@ -472,9 +472,14 @@ function recordMenu({ kind, id, name, label, warning, next }) {
 
 /* ── Buttons in templates: data-action="…" ── */
 
-/** Point another record at this one, e.g. choose a predecessor: its successor is this record. */
-async function linkFrom({ kind, field, id, label }) {
-    try { await loadLinks(); } catch (error) { return toast(error.message); }
+/** Point another record at this one, e.g. choose a predecessor: its successor is this record.
+ *  `type` is the type of this record, if it is not the same as `kind`. */
+async function linkFrom({ kind, field, id, label, type = kind }) {
+    let def;
+    try {
+        await loadLinks();
+        def = (await getSchema()).entities[kind].fields[field];
+    } catch (error) { return toast(error.message); }
     const save = async (url, value, undo) => {
         try {
             await api(url, { method: "PUT", body: { [field]: value } });
@@ -484,12 +489,13 @@ async function linkFrom({ kind, field, id, label }) {
     };
     pick({
         placeholder: `Choose: ${label}`,
-        items: linkItems(pickable().filter((l) => l.link.startsWith(`homebase://${kind}/`) && l.link !== `homebase://${kind}/${id}`)),
+        items: linkItems(pickable().filter((l) => l.link.startsWith(`homebase://${kind}/`) && l.link !== `homebase://${type}/${id}`)),
         onPick: async (item) => {
             const url = `/api/inventory/${kind}/${item.link.split("/").pop()}`;
             try {
                 const old = (await api(url))[field] ?? null;
-                await save(url, Number(id), () => save(url, old));
+                const link = def.target === "*" ? `homebase://${type}/${id}` : Number(id);
+                await save(url, def.many ? [...(old || []), link] : link, () => save(url, old));
             } catch (error) { toast(error.message); }
         },
     });
@@ -498,6 +504,7 @@ async function linkFrom({ kind, field, id, label }) {
 export const actions = {
     new: (el) => newRecord(el.dataset.kind, JSON.parse(el.dataset.prefill || "{}")),
     delete: (el) => deleteWithUndo(el.dataset.url, el.dataset.name, el.dataset.next && (() => navigate(el.dataset.next)), el.dataset.verb),
+    copy: (el) => copy(el.dataset.text),
     "link-from": (el) => linkFrom(el.dataset),
     "record-menu": (el) => recordMenu(el.dataset),
     palette: (el) => openPalette(el.dataset.query ?? el.value ?? ""),

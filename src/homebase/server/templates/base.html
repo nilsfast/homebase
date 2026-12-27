@@ -63,6 +63,10 @@
                     <i data-lucide="waypoints" class="icon" aria-hidden="true"></i>
                     <span class="nav-item-name">Graph</span>
                 </a>
+                <a class="nav-item" data-page {{ nav("/checks") }} {{ current("/checks") }}>
+                    <i data-lucide="list-checks" class="icon" aria-hidden="true"></i>
+                    <span class="nav-item-name">Checks</span>
+                </a>
             </details>
             {% endif %}
             <details class="nav-section" data-section="documentation" open>

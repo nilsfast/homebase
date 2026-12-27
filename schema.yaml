@@ -23,6 +23,8 @@ entities:
             - dependencies
             # Plain-language answers for the handbook
             - handover
+            # When someone last checked that all this is still true
+            - review
         # Custom sections can also be defined for more specific needs. They do not have to be enabled
         sections:
             hosting_information:
@@ -55,6 +57,8 @@ entities:
             - dependencies
             # Plain-language answers for the handbook
             - handover
+            # When someone last checked that all this is still true
+            - review
         sections:
             network_information:
                 label: Network Information
@@ -70,7 +74,34 @@ entities:
         plural: Capabilities
         icon: layout-grid
         list_columns: [name, description, depends_on, workaround]
-        enabled_sections: [dependencies, outage]
+        enabled_sections: [dependencies, outage, review]
+
+    backup:
+        label: Backup
+        icon: archive
+        list_columns: [name, covers, destination, schedule]
+        enabled_sections: [lifecycle_status, dependencies]
+        sections:
+            plan:
+                label: Plan
+                fields:
+                    covers:
+                        type: relation
+                        target: "*"
+                        many: true
+                        related_name: "Backed up by"
+                    destination: { type: string, label: "Copied to" }
+                    schedule: { type: enum, options: [hourly, daily, weekly, monthly] }
+
+# What the Checks page looks for, besides what it finds by itself
+checks:
+    review_days: 365 # documents, and records of types with the review section
+    coverage:
+        # Critical services that no backup covers. Leave out `where` to check all.
+        - label: Backups
+          entity: service
+          linked_by: backup.covers
+          where: { criticality: true }
 
 # What `homebase sync docker` fills in. Left: what it finds. Right: your field.
 collector:

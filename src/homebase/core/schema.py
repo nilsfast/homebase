@@ -67,6 +67,13 @@ _PREDEFINED_SECTIONS: dict[str, dict] = {
             "workaround": {"type": "markdown", "label": "What to do instead"},
         },
     },
+    # When someone last made sure that what is written here is still true.
+    "review": {
+        "label": "Review",
+        "fields": {
+            "last_reviewed": {"type": "date", "label": "Last Reviewed"},
+        },
+    },
 }
 
 # Fields always present in the information section
@@ -594,6 +601,12 @@ class EntityDef:
         section = self.sections.get("lifecycle_status")
         return section.fields.get("successor") if section else None
 
+    def stage(self, record: dict) -> str | None:
+        """planned, active, deprecated or retired; None if nobody said, or if the
+        type does not use the ready-made lifecycle_status."""
+        section = self.sections.get("lifecycle_status")
+        return record.get("status") if section and section.predefined else None
+
     @property
     def relation_fields(self) -> list[FieldDef]:
         return [f for f in self.fields.values() if f.is_relation]
@@ -667,6 +680,44 @@ class CollectorDef:
             )
 
 
+class CoverageDef:
+    """A link every record of a type should have, e.g. a backup that covers it."""
+
+    __slots__ = ("label", "entity", "source", "field", "where")
+
+    def __init__(self, raw: dict, entities: dict[str, EntityDef]):
+        self.entity = str(raw.get("entity", ""))
+        self.source, _, self.field = str(raw.get("linked_by", "")).partition(".")
+        self.where: dict = dict(raw.get("where") or {})
+        what = "checks, coverage"
+        for name in (self.entity, self.source):
+            if name not in entities:
+                raise SchemaError(f"{what}: unknown entity '{name}'")
+        field = entities[self.source].fields.get(self.field)
+        if (
+            field is None
+            or not field.is_relation
+            or field.target not in ("*", self.entity)
+        ):
+            raise SchemaError(
+                f"{what}: linked_by must be a relation that can point to "
+                f"'{self.entity}', written as entity.field"
+            )
+        for name, value in self.where.items():
+            wanted = entities[self.entity].fields.get(name)
+            if wanted is None:
+                raise SchemaError(f"{what}: unknown field '{name}' in where")
+            # A typo would match nothing, and the check would always pass.
+            if wanted.type == FieldType.ENUM and value not in (wanted.options or []):
+                raise SchemaError(f"{what}: '{name}' has no option '{value}'")
+            if isinstance(value, str):
+                try:
+                    parse_text(wanted.type, value)
+                except ValueError as e:
+                    raise SchemaError(f"{what}: '{name}' in where: {e}") from None
+        self.label = str(raw.get("label", entities[self.source].plural))
+
+
 class Schema:
     """
     The main schema manager.
@@ -718,6 +769,15 @@ class Schema:
             source: CollectorDef(source, cdef or {}, self.entities)
             for source, cdef in (raw.get("collector") or {}).items()
         }
+
+        checks = raw.get("checks") or {}
+        try:
+            self.review_days = int(checks.get("review_days", 365))
+            self.coverage = [
+                CoverageDef(c, self.entities) for c in checks.get("coverage") or []
+            ]
+        except (AttributeError, TypeError, ValueError) as e:
+            raise SchemaError(f"checks is not laid out as expected: {e}") from e
 
         self._validate_relations()
         self._build_reverse_relations()

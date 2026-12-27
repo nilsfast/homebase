@@ -195,12 +195,13 @@ def test_lifecycle(base_url: str) -> None:
     names = [f.name for f in _life_fields(entity, {})]
     assert names == ["launch_date", "retirement_date", "status"]
     # without the predefined section: the type's own date fields and choices
-    plain = SimpleNamespace(sections={}, fields=entity.fields)
+    sections = {k: v for k, v in entity.sections.items() if k != "lifecycle_status"}
+    plain = SimpleNamespace(sections=sections, fields=entity.fields)
     start, end, colour = _life_fields(plain, {})  # type: ignore[arg-type]
     assert start and end and colour
     assert (start.name, end.name, colour.name) == (
         "launch_date",
-        "renewal_date",  # the last date the type has
+        "renewal_date",  # the last date the type has, except the review
         "status",
     )
 

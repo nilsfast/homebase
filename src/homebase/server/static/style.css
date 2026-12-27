@@ -1540,6 +1540,42 @@ a.home-start:hover { background: color-mix(in srgb, var(--accent) 12%, var(--bg)
 .home-welcome h3::before { content: counter(step) ". "; }
 .home-welcome li > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin-top: var(--space-8); }
 
+/* Report on the start page, and the page with all checks */
+.check-icon { display: inline-flex; }
+.check-icon.good { color: var(--good); }
+.check-icon.warn { color: var(--warn); }
+.check-icon.bad { color: var(--bad); }
+.check-icon.none { color: var(--text-dim); }
+.check-icon .icon { width: 16px; height: 16px; }
+.report-head { display: flex; align-items: center; gap: var(--space-8); padding-top: var(--space-16); font-size: var(--size-15); }
+.report-head a { font-size: var(--size-13); }
+.report { list-style: none; }
+.report a {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) minmax(0, 1fr) 5em 9em;
+    align-items: center;
+    gap: var(--space-12);
+    min-height: 36px;
+    border-bottom: 1px solid var(--line-soft);
+    color: inherit;
+    text-decoration: none;
+}
+.report a:hover { background: var(--hover); }
+.report progress { appearance: none; width: 100%; height: 6px; border: 0; border-radius: var(--radius-4); overflow: hidden; background: var(--line-soft); color: var(--text-dim); }
+.report progress.good { color: var(--good); }
+.report progress.warn { color: var(--warn); }
+.report progress.bad { color: var(--bad); }
+.report progress::-webkit-progress-bar { background: var(--line-soft); }
+.report progress::-webkit-progress-value { background: currentColor; }
+.report progress::-moz-progress-bar { background: currentColor; }
+.report-count { color: var(--text-dim); font-size: var(--size-12); text-align: right; font-variant-numeric: tabular-nums; }
+.report-result { text-align: right; }
+.checks { display: block; overflow-wrap: anywhere; }
+.check { margin-top: var(--space-40); }
+.check h2 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); font-size: var(--size-15); }
+.check h2 a { color: inherit; }
+.check-result { margin-left: auto; color: var(--text-dim); font-size: var(--size-12); font-weight: 400; }
+
 /* Changelog: on the page of a record and on its own */
 .timeline { font-size: var(--size-13); line-height: 1.5; }
 .timeline p { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1559,10 +1595,13 @@ a.home-start:hover { background: color-mix(in srgb, var(--accent) 12%, var(--bg)
     .home-types { display: flex; }
     .home-list li.todo { grid-template-columns: minmax(0, 1fr); }
     .todo-do { justify-content: flex-start; }
+    .report a { grid-template-columns: 16px minmax(0, 1fr) auto; }
+    .report progress, .report-count { display: none; }
     .home-start { padding: var(--space-16); }
 }
 @media (pointer: coarse) {
     .home-main a { display: inline-flex; align-items: center; min-height: 44px; }
+    .report a { min-height: 44px; }
     .home-hint a { display: inline-flex; align-items: center; min-height: 44px; }
 }
 

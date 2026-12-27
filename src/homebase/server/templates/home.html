@@ -1,10 +1,6 @@
 {% extends base_template %}
 
-{% from "components.html" import nav, link_chip, notice %}
-
-{% macro command(text) -%}
-<code>{{ text }}</code> <button type="button" class="btn btn-ghost btn-sm needs-js" data-action="copy" data-text="{{ text }}" aria-label="Copy {{ text }}">Copy</button>
-{%- endmacro %}
+{% from "components.html" import nav, link_chip, notice, command, check_icon %}
 
 {# The action is in app.js; the plain form does the same without JavaScript. #}
 {% macro handbook_button() -%}
@@ -13,7 +9,6 @@
 {%- endmacro %}
 
 {% block content %}
-<script type="module" src="/static/home.js"></script>
 <div class="home">
     <h1 class="visually-hidden">Start page</h1>
 
@@ -66,91 +61,44 @@
         {% endfor %}
     </nav>
 
-    <hb-todo>
-    <section data-refresh="home:attention">
-        {% if open %}
-        <h2 class="section-label">Needs attention</h2>
-
-        {% if todo.dates %}
-        <h3>Coming up</h3>
-        <ul class="home-list">
-            {% for row in todo.dates %}
-            <li class="todo todo-date">
-                <div class="todo-what">
-                    {{ link_chip(row.href, row.name, row.icon, row.color) }}
-                    <span>{{ row.label }}</span>
-                </div>
-                <div class="todo-do">
-                    <span class="{{ 'overdue' if row.days < 0 else 'soon' }}">{{ row.when }}</span>
-                    {% if row.managed %}
-                    <span title="Filled in automatically">{{ row.value }}</span>
-                    {% else %}
-                    <hb-field data-entity="{{ row.entity }}" data-id="{{ row.id }}" data-name="{{ row.field }}" role="group" aria-label="{{ row.label }} of {{ row.name }}" data-message="{{ row.name }}: {{ row.label }} saved">{{ row.value }}</hb-field>
-                    {% endif %}
-                </div>
-            </li>
-            {% endfor %}
-        </ul>
-        {% endif %}
-
-        {% for group in todo.describe %}
-        <h3>{{ group.total }} not described yet</h3>
-        <ul class="home-list">
-            {% for row in group.rows %}
-            <li class="todo">
-                <div class="todo-what">
-                    {{ link_chip(row.href, row.name, row.icon, row.color) }}
-                    <span class="dim">{{ row.known }}</span>
-                </div>
-                <div class="todo-do">
-                    <hb-field data-entity="{{ row.entity }}" data-id="{{ row.id }}" data-name="{{ row.field }}" data-short role="group" aria-label="{{ row.label }} of {{ row.name }}" data-message="{{ row.name }} described"><span class="empty-value">Write what it is for…</span></hb-field>
-                </div>
-            </li>
-            {% endfor %}
-            {% if group.more %}
-            <li><a {{ nav(group.href) }}>… and {{ group.more }} more</a></li>
-            {% endif %}
-        </ul>
-        {% endfor %}
-
-        {% if todo.missing or todo.house %}
-        <h3>Housekeeping</h3>
-        <ul class="home-list">
-            {% for row in todo.missing %}
-            <li class="todo">
-                <div class="todo-what">{{ link_chip(row.href, row.name, row.icon, row.color) }}</div>
-                <div class="todo-do">
-                    <span class="home-main">Missing since a sync {{ row.when }}</span>
-                    <button type="button" class="btn btn-ghost btn-sm needs-js" data-action="delete" data-url="/api/inventory/{{ row.entity }}/{{ row.id }}" data-name="{{ row.name }}" aria-label="Delete {{ row.name }}">Delete</button>
-                </div>
-            </li>
-            {% endfor %}
-            {% for entry in todo.house %}
-            <li>
-                <i data-lucide="{{ entry.icon }}" class="icon" aria-hidden="true"></i>
-                <div class="home-main">
-                    {% if entry.href %}<a {{ nav(entry.href) }}>{{ entry.text }}</a>{% else %}{{ entry.text }}{% endif %}
-                    {% if entry.command %}{{ command(entry.command) }}{% endif %}
-                    {% if entry.pdf %}<a href="/handbook.pdf">Download the PDF</a>{% endif %}
-                    {% if entry.details %}<ul>{% for line in entry.details %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
-                </div>
-            </li>
-            {% endfor %}
-        </ul>
-        {% endif %}
-
-        {% else %}
-        <p class="home-done" tabindex="-1">
-            <i data-lucide="circle-check" aria-hidden="true"></i>
-            <span><strong>Everything looks up to date</strong>{% if up_to_date %}<br><span class="hint">{{ up_to_date }}.</span>{% endif %}</span>
+    <section data-refresh="home:report">
+        <h2 class="section-label">Report</h2>
+        <p class="report-head">
+            {% set state = "bad" if urgent else "good" if headline.startswith("Everything") else "warn" %}
+            {{ check_icon(state) }}
+            <strong>{{ headline }}</strong>
+            <a class="home-end" {{ nav("/checks") }}>All checks</a>
         </p>
+        {% if urgent %}
+        <h3>Urgent</h3>
+        <ul class="home-list">
+            {% for task in urgent[:show] %}
+            <li>
+                {% if task.name %}{{ link_chip(task.href, task.name, task.icon, task.color) }}{% endif %}
+                <span>{{ task.text }}{% if task.command %} {{ command(task.command) }}{% endif %}</span>
+            </li>
+            {% endfor %}
+            {% if urgent | length > show %}<li><a {{ nav("/checks") }}>… and {{ urgent | length - show }} more</a></li>{% endif %}
+        </ul>
         {% endif %}
-
-        {% for hint in todo.undated %}
-        <p class="home-hint">{{ hint.things }} {{ hint.verb }} no date for “{{ hint.label }}”. <a {{ nav(hint.href) }}>Show the list</a></p>
-        {% endfor %}
+        <h3>Checks</h3>
+        <ul class="report">
+            {% for check in checks %}
+            <li>
+                <a {{ nav("/checks?only=" ~ (check.key | urlencode)) }}>
+                    {{ check_icon(check.state) }}
+                    <span>{{ check.label }}</span>
+                    <progress class="{{ check.state }}" value="{{ check.passed }}" max="{{ check.total or 1 }}" aria-hidden="true"></progress>
+                    <span class="report-count">{% if check.total %}{{ check.passed }} of {{ check.total }}{% endif %}</span>
+                    <span class="report-result">{{ check.result }}</span>
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+        {% for check in checks if check.key in ("syncs", "copy") %}{% for note in check.notes %}
+        <p class="home-hint">{{ note }}</p>
+        {% endfor %}{% endfor %}
     </section>
-    </hb-todo>
 
     {% include "parts/graphics.html" %}
 
@@ -170,15 +118,6 @@
     </section>
     {% endif %}
     </div>
-
-    {% if status %}
-    <section>
-        <h2 class="section-label">Last syncs</h2>
-        {% for line in status %}
-        <p class="home-hint">{{ line }}</p>
-        {% endfor %}
-    </section>
-    {% endif %}
     {% endif %}
 </div>
 {% endblock %}

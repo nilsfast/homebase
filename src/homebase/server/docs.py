@@ -3,6 +3,8 @@
 import hashlib
 import json
 import re
+import time
+from datetime import date
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -150,6 +152,7 @@ def api_create_doc(
             "description": description,
             "content": to_items(markdown),
             "related_entities": related_entities,
+            "_created": time.time(),
         }
     )
     return _for_editor(_get_doc(created_id))
@@ -178,6 +181,12 @@ def api_update_doc(id: int, body: dict):
         if not isinstance(body["pinned"], bool):
             raise HTTPException(422, "pinned must be true or false")
         changes["pinned"] = body["pinned"] or None
+    if "last_reviewed" in body:
+        try:
+            when = body["last_reviewed"]
+            changes["last_reviewed"] = when and date.fromisoformat(when).isoformat()
+        except (TypeError, ValueError) as error:
+            raise HTTPException(422, "last_reviewed must be YYYY-MM-DD") from error
     if "related" in body:
         related = body["related"]
         if not isinstance(related, list) or not all(

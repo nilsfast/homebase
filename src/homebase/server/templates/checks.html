@@ -23,6 +23,9 @@
         <hb-field data-entity="{{ task.entity }}" data-id="{{ task.id }}" data-name="{{ task.fix.name }}" data-short role="group" aria-label="{{ task.fix.label }} of {{ task.name }}" data-message="{{ task.name }}: {{ task.fix.label }} saved">
             {%- if task.value is none or task.value == '' or task.value == [] %}<span class="empty-value">{{ task.fix.label }}…</span>{% else %}{{ value(task.fix, task.value) }}{% endif -%}
         </hb-field>
+        {% if task.renew %}
+        <button type="button" class="btn btn-sm needs-js" data-action="renew" data-url="/api/inventory/{{ task.entity }}/{{ task.id }}" data-field="{{ task.fix.name }}" data-label="{{ task.fix.label }}" data-old="{{ task.value }}" data-name="{{ task.name }}" data-choices="{{ task.renew | tojson | forceescape }}" aria-label="Renew {{ task.name }}">Renew</button>
+        {% endif %}
         {% endif %}
     </div>
 </li>
