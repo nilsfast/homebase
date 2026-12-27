@@ -33,4 +33,3 @@ Reproduced on 2026-12-26 against a temporary database.
 - **Storing passwords.** Password managers do it better and have emergency access. homebase should say where to look.
 - **Monitoring.** Link to Uptime Kuma or similar.
 - **Moving to SQL now.** TinyDB is enough for a few hundred records. It still writes the whole file for every change. Reconsider when history or several simultaneous editors arrive.
-- **The `modules/grc` placeholder.** It is empty; delete it unless there is a concrete plan.
