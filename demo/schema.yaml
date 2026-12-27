@@ -115,6 +115,66 @@ entities:
         list_columns: [name, description, depends_on, workaround]
         enabled_sections: [dependencies, outage, review]
 
+    # Compares a service with the controls it should meet, once a year
+    gap_assessment:
+        label: Gap Assessment
+        icon: clipboard-check
+        list_columns: [name, subject, assessed_on, result, target_date]
+        assessment: { of: service, every: 365 }
+        sections:
+            access_control:
+                label: Access control
+                fields:
+                    mfa:
+                        type: enum
+                        label: "Multi-factor authentication"
+                        options: [implemented, partly implemented, not implemented, not applicable]
+                    least_privilege:
+                        type: enum
+                        label: "Least privilege: no shared or unneeded admin accounts"
+                        options: [implemented, partly implemented, not implemented, not applicable]
+                    network_exposure:
+                        type: enum
+                        label: "Network exposure limited to what is needed"
+                        options: [implemented, partly implemented, not implemented, not applicable]
+            operations:
+                label: Operations
+                fields:
+                    patching:
+                        type: enum
+                        label: "Security updates installed regularly"
+                        options: [implemented, partly implemented, not implemented, not applicable]
+                    monitoring:
+                        type: enum
+                        label: "Monitoring and alerts"
+                        options: [implemented, partly implemented, not implemented, not applicable]
+            continuity:
+                label: Continuity
+                fields:
+                    backups:
+                        type: enum
+                        label: "Backups, with one copy off-site"
+                        options: [implemented, partly implemented, not implemented, not applicable]
+                    restore_tested:
+                        type: enum
+                        label: "Restore tested in the last 12 months"
+                        options: [implemented, partly implemented, not implemented, not applicable]
+                    documentation:
+                        type: enum
+                        label: "Documentation another person can follow"
+                        options: [implemented, partly implemented, not implemented, not applicable]
+            outcome:
+                label: Outcome
+                fields:
+                    result:
+                        type: enum
+                        label: "Result"
+                        options: [no gaps, minor gaps, major gaps]
+                        required: true
+                    gaps: { type: markdown, label: "Gaps and evidence" }
+                    remediation: { type: markdown, label: "Remediation plan" }
+                    target_date: { type: date, label: "Target date" }
+
 checks:
     review_days: 180
     coverage:
@@ -134,3 +194,5 @@ collector:
             ports: ports
             state: state
         documentation: [description, purpose, if_off]
+
+globals: { strict_fields: false }
