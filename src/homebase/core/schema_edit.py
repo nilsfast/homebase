@@ -11,7 +11,7 @@ import re
 
 import yaml
 
-from homebase.core.schema import FieldType, SchemaError
+from homebase.core.schema import FieldType, SchemaError, load_yaml
 
 _OPS = {"add", "set", "remove", "move"}
 _MAX_CHANGES, _MAX_PATH, _MAX_DEPTH, _MAX_ITEMS, _MAX_TEXT = 200, 12, 8, 2000, 10_000
@@ -153,7 +153,7 @@ def _at(data: object, path: list[str]) -> object:
 def _change(text: str, change: dict) -> str:
     """One change. A mapping set over a mapping changes only what differs."""
     op, path = change["op"], change["path"]
-    before = yaml.safe_load(text)
+    before = load_yaml(text)
     after = _apply(before, change)
     if op == "set" and change["value"] and isinstance(change["value"], dict):
         try:
@@ -170,7 +170,7 @@ def _change(text: str, change: dict) -> str:
     if _same(before, after, set()) and op != "move":
         return text
     out = _splice(text, change, before, after)
-    result = yaml.safe_load(out)
+    result = load_yaml(out)
     if not _same(result, after, set()) or (
         op == "move" and list(_at(result, path[:-1])) != list(_at(after, path[:-1]))  # type: ignore[call-overload]
     ):

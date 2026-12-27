@@ -1,5 +1,6 @@
 import re
 from collections.abc import Callable
+from functools import lru_cache
 
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
@@ -42,16 +43,35 @@ def _tasks_and_callouts(tokens: list[Token]) -> None:
             children.insert(0, Token("strong_open", "strong", 1))
 
 
-def render_markdown(
-    text: str, resolve: Callable[[str], tuple[str, str | None]]
-) -> Markup:
+Resolve = Callable[[str], tuple[str, str | None]]
+
+
+def render_markdown(text: str, resolve: Resolve) -> Markup:
     """Render untrusted Markdown to safe HTML.
 
     `resolve` turns a homebase:// link into (current name, URL or None).
     <homebase://host/1> shows the record's current name; [text](homebase://host/1)
     keeps its own text. Without a URL the name is shown as plain text.
     """
-    tokens = _md.parse(text or "")
+    html = _without_links(text or "")
+    return _render(text, resolve) if html is None else html
+
+
+@lru_cache(maxsize=4096)  # more than one printed handbook needs
+def _without_links(text: str) -> Markup | None:
+    """The HTML, or None if it depends on records, whose names can change."""
+    links: list[str] = []
+
+    def resolve(link: str) -> tuple[str, None]:
+        links.append(link)
+        return "", None
+
+    html = _render(text, resolve)
+    return None if links else html
+
+
+def _render(text: str, resolve: Resolve) -> Markup:
+    tokens = _md.parse(text)
     for token in tokens:
         plain = False
         children = token.children or []

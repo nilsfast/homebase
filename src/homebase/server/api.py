@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -61,6 +62,9 @@ def storage_error(request: Request, e: StorageError):
     detail = f"Could not save ({e.strerror}: {e.filename}). Nothing was changed."
     return JSONResponse({"detail": detail}, 500)
 
+
+# Pages are mostly repeated markup. Level 1: the default, 9, costs several times more.
+app.add_middleware(GZipMiddleware, compresslevel=1)
 
 # Optional, against DNS rebinding: the names under which homebase may be opened.
 if hosts := os.environ.get("HOMEBASE_ALLOWED_HOSTS"):

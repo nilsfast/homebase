@@ -34,6 +34,7 @@ from homebase.core.schema import (
     Schema,
     SchemaError,
     ValidationError,
+    load_yaml,
 )
 from homebase.core.schema_edit import apply_changes
 from homebase.server.helpers import UNTITLED, _base_context, ago, plural
@@ -205,7 +206,7 @@ def api_check_schema(body: SchemaText):
 
 def _load(text: str) -> dict:
     """The file as data, read the way the schema loader reads it."""
-    return json.loads(text) if SCHEMA_PATH.suffix == ".json" else yaml.safe_load(text)
+    return json.loads(text) if SCHEMA_PATH.suffix == ".json" else load_yaml(text)
 
 
 def _field_name(rest: list[str]) -> str | None:
@@ -322,12 +323,12 @@ def _tidy_columns(before: str, after: str) -> str:
     return apply_changes(after, changes, is_json=SCHEMA_PATH.suffix == ".json")
 
 
-def _state(text: str) -> dict:
+def _state(text: str) -> tuple[dict, Schema]:
     """What the forms work from: the file's data and what its schema makes of it."""
     parsed = parse_schema(text, is_json=SCHEMA_PATH.suffix == ".json")
     raw = _load(text)
     keys = ("entities", "tags", "checks", "collector", "globals")
-    return {
+    state = {
         "version": version_of(text),
         # default=str: an unquoted date in the file is a date object
         "data": json.loads(
@@ -339,6 +340,7 @@ def _state(text: str) -> dict:
         ),
         "types": {name: e.to_dict() for name, e in parsed.entities.items()},
     }
+    return state, parsed
 
 
 class Changes(BaseModel):
@@ -369,7 +371,7 @@ def api_change_schema(body: Changes):
             raise
         if isinstance(result, JSONResponse):
             return result
-        return result | _state(schema_text())
+        return result | _state(schema_text())[0]
 
 
 class NewCheckpoint(BaseModel):
@@ -522,8 +524,7 @@ def _forms(request: Request, template: str, name: str | None = None):
     """A page of forms: they show what is written in the file."""
     text = schema_text()
     try:
-        state = _state(text)
-        parsed = parse_schema(text, is_json=SCHEMA_PATH.suffix == ".json")
+        state, parsed = _state(text)
     except SchemaError as e:
         return _page(request, template, broken=_message(e), name=name)
     if name is not None and name not in parsed.entities:

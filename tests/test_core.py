@@ -89,6 +89,14 @@ def test_markdown_is_safe_and_resolves_links() -> None:
     assert "<span>&lt;gone&gt;</span>" in html and "<table>" in html
 
 
+def test_cached_markdown_follows_a_rename() -> None:
+    from homebase.core.markdown import render_markdown
+
+    for name in ("old", "new"):
+        html = render_markdown("on <homebase://host/1>", lambda _: (name, "/x"))
+        assert f">{name}</a>" in html
+
+
 def test_deleted_ids_stay_deleted_and_failed_writes_change_nothing(
     tmp_path, monkeypatch
 ):
@@ -138,6 +146,12 @@ def test_file_is_parsed_once_until_it_changes(tmp_path, monkeypatch) -> None:
     # A failed write must not be visible to later reads.
     with pytest.raises(TypeError):
         db.docs.update(doc_id, {"title": object()})
+    assert db.docs.get(doc_id) == {"id": doc_id, "title": "a"}
+
+    # Changing what a read returned changes nothing stored.
+    for record in (db.docs.get(doc_id), *db.docs.all()):
+        assert record
+        record["title"] = "x"
     assert db.docs.get(doc_id) == {"id": doc_id, "title": "a"}
 
     # A backup copied over the file is noticed.

@@ -52,6 +52,23 @@ def test_headers(base_url: str) -> None:
         assert "Access-Control-Allow-Origin" not in response.headers
 
 
+def test_pages_are_compressed_and_static_files_revalidate(base_url: str) -> None:
+    gzip = {"Accept-Encoding": "gzip"}
+    with urllib.request.urlopen(
+        urllib.request.Request(f"{base_url}/static/style.css", headers=gzip)
+    ) as r:
+        assert r.headers["Content-Encoding"] == "gzip"
+        assert r.headers["Cache-Control"] == "no-cache"
+        etag = r.headers["ETag"]
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(
+            urllib.request.Request(
+                f"{base_url}/static/style.css", headers=gzip | {"If-None-Match": etag}
+            )
+        )
+    assert e.value.code == 304 and e.value.headers["X-Content-Type-Options"]
+
+
 def test_no_external_assets(base_url: str) -> None:
     external = re.compile(
         r"""(<(script|link|img|iframe)\b[^>]*\b(src|href)\s*=|url\(|@import)"""

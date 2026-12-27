@@ -3,6 +3,7 @@ import math
 import re
 from datetime import date, datetime
 from enum import Enum
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -901,6 +902,16 @@ class CoverageDef:
         self.label = _name_text(raw, "label", entities[self.source].plural)
 
 
+@lru_cache(maxsize=2)  # the text before and after a change
+def load_yaml(text: str) -> Any:
+    """The text as data, read once for all who need it: never change the result.
+
+    Not CSafeLoader: libyaml accepts texts PyYAML refuses (some tabs and `?`) and
+    reads `!` differently, and schema_edit needs yaml.compose() to agree.
+    """
+    return yaml.safe_load(text)
+
+
 class Schema:
     """
     The main schema manager.
@@ -991,7 +1002,7 @@ class Schema:
     ) -> "Schema":
         """Every problem with the text is a SchemaError; `name` says where it is."""
         try:  # YAML also reads JSON
-            data = json.loads(text) if is_json else yaml.safe_load(text)
+            data = json.loads(text) if is_json else load_yaml(text)
             # A YAML alias can point at itself, which nothing later survives.
             json.dumps(data, default=str, skipkeys=True)
         except (ValueError, TypeError, RecursionError, yaml.YAMLError) as e:

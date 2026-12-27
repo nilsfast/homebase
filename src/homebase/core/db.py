@@ -14,10 +14,6 @@ from tinydb.storages import Storage
 from tinydb.table import Document
 
 
-def _with_id(doc: Document) -> dict:
-    return dict(doc) | {"id": doc.doc_id}
-
-
 # Attribute on Database -> table name. Entity tables use the entity's own name.
 BUILTIN_TABLES = {
     "docs": "_documents",
@@ -63,12 +59,10 @@ class AtomicJSONStorage(Storage):
         self._parsed: dict[str, dict[str, Any]] | None = None
         self._stamp: tuple[int, int, int] | None = None
 
-    def read(self) -> dict[str, dict[str, Any]] | None:
+    def parsed(self) -> dict[str, dict[str, Any]] | None:
         """The content of the file, parsed only when the file has changed.
 
-        TinyDB calls this for every lookup and changes the rows it gets before it
-        writes them, so it gets copies: a failed write must not change what later
-        reads see. Values inside a row are shared; replace them, never edit them.
+        Shared by all readers: hand out copies of rows, never the rows themselves.
         """
         try:
             stat = self._path.stat()
@@ -79,11 +73,18 @@ class AtomicJSONStorage(Storage):
                 self._stamp = stamp
         except FileNotFoundError:
             return None
-        if self._parsed is None:
+        return self._parsed
+
+    def read(self) -> dict[str, dict[str, Any]] | None:
+        """What TinyDB reads before a write. It changes the rows it gets, so it gets
+        copies: a failed write must not change what later reads see.
+        """
+        parsed = self.parsed()
+        if parsed is None:
             return None
         return {
             table: {row_id: dict(row) for row_id, row in rows.items()}
-            for table, rows in self._parsed.items()
+            for table, rows in parsed.items()
         }
 
     def write(self, data: dict[str, dict[str, Any]]) -> None:
@@ -101,16 +102,22 @@ class TableService:
         self._entity_type = entity_type
         self._lock = lock
 
+    # Reads go past TinyDB, which copies every table for each lookup. Values inside
+    # a row are shared between reads; replace them, never edit them.
+
+    def _rows(self) -> dict[str, dict]:
+        """The stored rows by id. Hold the lock, and copy what leaves this class."""
+        tables = self._db.storage.parsed()  # type: ignore[attr-defined]
+        return (tables or {}).get(self._entity_type, {})
+
     def all(self) -> list[dict]:
         with self._lock:
-            return [_with_id(d) for d in self._db.table(self._entity_type).all()]
+            return [row | {"id": int(i)} for i, row in self._rows().items()]
 
     def get(self, doc_id: int) -> dict | None:
         with self._lock:
-            doc = self._db.table(self._entity_type).get(doc_id=doc_id)
-        if doc is None or isinstance(doc, list):
-            return None
-        return _with_id(doc)
+            row = self._rows().get(str(doc_id))
+            return None if row is None else row | {"id": doc_id}
 
     def search(self, predicate: Callable) -> list[dict]:
         return [d for d in self.all() if predicate(d)]
@@ -130,7 +137,7 @@ class TableService:
             # it would hand out a deleted id again, and old links would silently
             # point to the new record.
             if mark := self._deleted_mark():
-                highest = max((d.doc_id for d in table.all()), default=0)
+                highest = max(map(int, self._rows()), default=0)
                 start = max(mark["last_id"], highest) + 1
                 docs = [Document(d, doc_id=i) for i, d in enumerate(docs, start)]
             return table.insert_multiple(docs)
@@ -254,13 +261,9 @@ class Database:
     def deleted(self) -> list[dict]:
         """What can still be restored, newest first: {table, id, at, record}."""
         oldest = time.time() - TRASH_SECONDS
-        with self.lock:
-            rows = self._db.table(BUILTIN_TABLES["trash"]).all()
-        return sorted(
-            (dict(r) for r in rows if r["at"] >= oldest),
-            key=lambda r: r["at"],
-            reverse=True,
-        )
+        with self.lock:  # raw rows: their "id" is the deleted record's
+            rows = [dict(r) for r in self.trash._rows().values() if r["at"] >= oldest]
+        return sorted(rows, key=lambda r: r["at"], reverse=True)
 
     def purge(
         self, key: tuple[str, int] | None = None, before: float = float("inf")
@@ -282,4 +285,5 @@ class Database:
 
     def counts(self, entity_names: Iterable[str]) -> dict[str, int]:
         with self.lock:
-            return {name: len(self._db.table(name)) for name in entity_names}
+            tables = self._db.storage.parsed() or {}  # type: ignore[attr-defined]
+            return {name: len(tables.get(name, ())) for name in entity_names}

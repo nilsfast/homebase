@@ -49,7 +49,7 @@ The CLI downloads `/api/schema` and builds its entity commands and flags from it
 
 [TinyDB](https://tinydb.readthedocs.io) stores one table per entity type, plus `_documents` (`db.docs`), `_syncs` (`db.syncs`: the last report per source and host), `_meta` (`db.meta`: the last export and the start page's graphics), `_trash` (`db.trash`: deleted rows) and `_events` (`db.events`: the timeline). Ids are integers, unique within a table.
 
-The file is parsed again only when it has changed. Values inside a record are shared between reads: replace a list, never edit it in place.
+The file is parsed again only when it has changed. Reads go past TinyDB and copy only the rows they return; writes go through TinyDB, which gets copies, so a failed write changes nothing. Values inside a record are shared between reads: replace a list, never edit it in place.
 
 Every write rewrites the file: to a temporary file, `fsync`, then `os.replace`. A crash leaves the old or the new data. One lock serialises all operations, and code holds `db.lock` around a read followed by a dependent write. The lock covers one process, so the server is the only writer.
 
@@ -102,6 +102,8 @@ A type with `assessment` is an ordinary entity type. `Schema` adds the section w
 
 ## Changing the schema
 
+`load_yaml()` (`core/schema.py`) keeps the data of the last two texts it parsed, keyed by the exact text, so a request reads the file's YAML at most once. Its result is shared: never change it. It uses PyYAML's Python loader, not libyaml, so that loading and `yaml.compose()` agree.
+
 Both ways of editing end in `save()` (`server/settings.py`): check, checkpoint, write, swap. A request carries the `version` (a hash of the file) it started from; if the file is different, also by hand, the answer is 409 with the present `text` and `version`. The file is replaced in one step, or written into if it cannot be replaced, as with a single file mounted into a container.
 
 The forms send changes (`add`, `set`, `remove`, `move`, each with a path such as `["entities", "host", "label"]`). `apply_changes()` splices them into the text at the positions `yaml.compose()` reports, which leaves all other lines alone. The result must load as exactly the data the change describes; otherwise nothing is saved. A JSON schema is rewritten as a whole.
@@ -128,7 +130,7 @@ A `query` item is a saved filter, not a copy of data: it is run each time the do
 
 `filter_records()` is the only filter implementation, used by list pages, the API, the CLI and live tables.
 
-User text is escaped. `core/markdown.py` renders Markdown, including to-dos (`- [ ]`) and boxes (`> [!warning]`), with raw HTML off and `javascript:`, `file:` and `data:` links refused.
+User text is escaped. `core/markdown.py` renders Markdown, including to-dos (`- [ ]`) and boxes (`> [!warning]`), with raw HTML off and `javascript:`, `file:` and `data:` links refused. The HTML of up to 4096 texts without `homebase://` links is cached; texts with such links are rendered every time, so they show present names.
 
 ### Charts
 
@@ -166,6 +168,8 @@ Something never reviewed counts from `_created`, not `_updated`: a sync or a cor
 ## Cross-site guard
 
 There is no login, so the browser must not be usable by other websites. Requests other than `GET`, `HEAD` and `OPTIONS` are refused with 403 when `Sec-Fetch-Site` (or else `Origin`) shows that another site started them. Clients that send neither, such as the CLI, pass. Therefore a `GET` must never change anything. The same middleware makes the daily [checkpoint](#checkpoints) before an accepted request of this kind. `HOMEBASE_ALLOWED_HOSTS` limits the accepted `Host` names, against DNS rebinding.
+
+Responses are compressed (gzip, level 1) for clients that accept it. Pages hold no secrets; before one does, such as a CSRF token, compression has to be reconsidered (BREACH).
 
 ## Collector
 
