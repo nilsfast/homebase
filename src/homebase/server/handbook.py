@@ -1,4 +1,4 @@
-"""The family handbook: one document marked as the starting point for relatives.
+"""The handbook: one document marked as the starting point for everyone else.
 
 The /handbook pages are written for someone without technical knowledge: no edit
 controls (apart from one link for the owner), no JavaScript, no jargon.
@@ -22,7 +22,7 @@ from homebase.server.helpers import (
 
 router = APIRouter()
 
-TITLE = "Family handbook"
+TITLE = "Handbook"
 
 # (heading, what the owner should write there)
 SECTIONS = [
@@ -37,7 +37,7 @@ SECTIONS = [
     ),
     (
         "What stops working if you do",
-        "what the family will notice (heating, door lock, photos, email) and "
+        "what people will notice (heating, door lock, photos, email) and "
         "what to do instead.",
     ),
     (
@@ -71,7 +71,7 @@ def count_todos(doc: dict) -> int:
 
 
 def get_handbook() -> dict | None:
-    """The document marked as the family handbook, if there is one."""
+    """The document marked as the handbook, if there is one."""
     return next((d for d in db.docs.all() if d.get("handbook")), None)
 
 
@@ -118,7 +118,7 @@ def _get_or_create() -> int:
         return db.docs.create(
             {
                 "title": TITLE,
-                "description": "Start here if you have to look after this home's "
+                "description": "Start here if you have to look after these "
                 "computers and devices.",
                 "content": _template_content(),
                 "related_entities": [],

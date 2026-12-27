@@ -149,3 +149,23 @@ def test_tasks_and_callouts() -> None:
     assert 'class="callout callout-warning"' in html
     assert "<strong>Hot &lt;b&gt;</strong><br" in html
     assert "<strong>Tip</strong>" in html and html.count("callout-") == 2
+
+
+def test_pinned_documents_are_in_the_side_bar(base_url: str) -> None:
+    doc = _create(base_url, title="Pin <me>", markdown="x")["id"]
+    url = f"{base_url}/api/document/{doc}"
+    row = f'data-pinned href="/document/{doc}"'
+    pages = (f"{base_url}/document/sidebar", f"{base_url}/")
+    try:
+        assert not any(row in _page(p) for p in pages)
+        _json(url, {"pinned": True}, "PUT")
+        assert all(row in _page(p) and "Pin <me>" not in _page(p) for p in pages)
+        _json(url, {"title": "Pin <me> too"}, "PUT")
+        assert row in _page(pages[0])  # saving the text keeps the pin
+        with pytest.raises(HTTPError) as error:
+            _json(url, {"pinned": "yes"}, "PUT")
+        assert error.value.code == 422
+        _json(url, {"pinned": False}, "PUT")
+        assert not any(row in _page(p) for p in pages)
+    finally:
+        _json(url, method="DELETE")

@@ -2,9 +2,6 @@
 .graph { display: flex; flex-direction: column; height: calc(100dvh - 72px); min-height: 420px; }
 .graph .page-head { margin-bottom: var(--space-4); }
 .graph .page-actions { align-items: center; }
-.graph-kinds { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0 0 var(--space-8) calc(-1 * var(--space-8)); }
-.graph-kinds .btn { padding: 0 var(--space-8); font-size: var(--size-13); }
-.graph-kinds [aria-current] { background: var(--hover); color: var(--text); font-weight: 600; }
 .graph-help { margin-bottom: var(--space-12); color: var(--text-dim); line-height: 1.5; }
 
 .graph-frame { position: relative; flex: 1; min-height: 0; }
@@ -14,23 +11,19 @@
 .graph-view > svg { display: block; margin: auto; }
 
 .graph-box { fill: var(--surface); stroke: var(--line); rx: var(--radius-12); }
-.graph-project { fill: var(--hover); rx: var(--radius-6); }
 .graph-view text { fill: var(--text); font-size: var(--size-13); }
 .graph-view .graph-note { fill: var(--text-dim); font-size: var(--size-12); font-weight: 400; }
-.graph-view .graph-title, .graph-view .graph-head text { font-size: var(--size-15); font-weight: 600; }
 
 .graph-node { cursor: pointer; outline: none; }
 .graph-node > rect { fill: var(--bg); stroke: var(--line); rx: var(--radius-6); }
-.graph-head > rect { fill: transparent; stroke: transparent; rx: var(--radius-12); }
 .graph-node:hover > rect { stroke: var(--accent); }
 .graph-node:focus-visible > rect { stroke: var(--accent); stroke-width: 3; }
 .graph-icon { fill: none; color: light-dark(var(--ink), color-mix(in srgb, var(--ink) 70%, var(--text))); }
-/* Missing, retired, broken link: a dashed edge, dim, and it says so. */
+/* Missing or retired: a dashed edge, dim, and it says so. */
 .graph-off > rect { stroke: var(--text-dim); stroke-dasharray: 5 4; }
 .graph-view .graph-off text { fill: var(--text-dim); }
 
 .graph-line { fill: none; stroke: var(--text-dim); stroke-width: 1.5; }
-.graph-line[data-tie] { stroke-dasharray: 2 4; }
 
 .selecting :is(.graph-node, .graph-line):not(.selected, .needed, .stops) { opacity: 0.2; }
 .selecting .selected > rect { stroke: var(--text); stroke-width: 3; }
@@ -51,7 +44,6 @@
 
 .graph-list { margin-top: var(--space-16); }
 .graph-list summary { min-height: 24px; cursor: pointer; }
-.graph-list h2 { margin: var(--space-16) 0 var(--space-8); font-size: var(--size-15); overflow-wrap: anywhere; }
 .graph-list ul { list-style: none; columns: 280px; }
 .graph-list li { padding: var(--space-4) 0; break-inside: avoid; line-height: 1.6; overflow-wrap: anywhere; }
 .graph-list a { color: var(--text); }

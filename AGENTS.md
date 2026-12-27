@@ -1,7 +1,7 @@
 # homebase
 
 Self-hosted inventory and documentation for homelabs. Two audiences: the
-homelabber who maintains it, and relatives who may have to understand the
+homelabber who maintains it, and people who may have to understand the
 setup without them. Anything the second group reads must be plain language and
 must work when the server is gone (print, PDF).
 

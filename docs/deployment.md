@@ -142,7 +142,7 @@ earlier still contain them.
 
 **A PDF that only exists on this server is lost together with the server.** It
 is meant for the day the server is off or nobody knows how to start it. Write it
-into a folder that is copied elsewhere (Syncthing, Nextcloud, a relative's cloud
+into a folder that is copied elsewhere (Syncthing, Nextcloud, another person's cloud
 storage), and print it from time to time.
 
 `homebase export FILE` asks the running server for the handbook and saves it on

@@ -10,6 +10,12 @@
 href="{{ url }}" hx-get="{{ url }}" hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true"
 {%- endmacro %}
 
+{# The row of the page you are on, or of the list it belongs to. syncNav in base.html does the same. Needs context. #}
+{% macro current(url) -%}
+{%- set path = request.url.path -%}
+{%- if path == url %}aria-current="page"{% elif url != "/" and path.startswith(url.rstrip("/") ~ "/") %}aria-current="true"{% endif -%}
+{%- endmacro %}
+
 {# A linked record or document, the same as chip() in static/editor.js.
    Without a url it is gone: {{ link_chip(url, name, icon, color) }} #}
 {% macro link_chip(url, name, icon=None, color=None) -%}

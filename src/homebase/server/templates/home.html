@@ -8,8 +8,8 @@
 
 {# The action is in app.js; the plain form does the same without JavaScript. #}
 {% macro handbook_button() -%}
-<span class="needs-js"><button type="button" class="btn btn-primary" data-action="handbook">New family handbook</button></span>
-<noscript><form method="post" action="/handbook"><button class="btn btn-primary">New family handbook</button></form></noscript>
+<span class="needs-js"><button type="button" class="btn btn-primary" data-action="handbook">New handbook</button></span>
+<noscript><form method="post" action="/handbook"><button class="btn btn-primary">New handbook</button></form></noscript>
 {%- endmacro %}
 
 {% block content %}
@@ -20,7 +20,7 @@
     {% if first_start %}
     <section class="home-welcome">
         <h2>Welcome to homebase</h2>
-        <p>Write down what runs in your home, so that you, and your family when you cannot be asked, know what it is and what to do.</p>
+        <p>Write down what you run, so that you, and others when you cannot be asked, know what it is and what to do.</p>
         <ol>
             <li>
                 <h3>Add a record</h3>
@@ -35,8 +35,8 @@
             </li>
             {% endfor %}
             <li>
-                <h3>Write the family handbook</h3>
-                It tells your family what to do and whom to call.
+                <h3>Write the handbook</h3>
+                It says what to do and whom to call.
                 <div>{{ handbook_button() }}</div>
             </li>
         </ol>
@@ -48,14 +48,14 @@
     <a class="home-start" href="/handbook">
         <i data-lucide="book-open" aria-hidden="true"></i>
         <span>
-            <strong>Start here: family handbook</strong>
-            If you are looking for help with the computers and devices in this home, open this first.
+            <strong>Start here: the handbook</strong>
+            If you are looking for help with these computers and devices, open this first.
         </span>
         <i data-lucide="arrow-right" aria-hidden="true"></i>
     </a>
     {% else %}
-    {% call notice("warning", "There is no family handbook yet") %}
-    <p>It tells your family what to do and whom to call when you cannot be asked.</p>
+    {% call notice("warning", "There is no handbook yet") %}
+    <p>It says what to do and whom to call when you cannot be asked.</p>
     {{ handbook_button() }}
     {% endcall %}
     {% endif %}
@@ -158,7 +158,7 @@
     {% if recent %}
     <section>
         <h2 class="section-label">Recently changed</h2>
-        <p class="home-hint">Updates and notes are in <a {{ nav("/timeline") }}>What changed?</a></p>
+        <p class="home-hint">Updates and notes are in the <a {{ nav("/timeline") }}>Changelog</a></p>
         <ul class="home-list">
             {% for row in recent %}
             <li>

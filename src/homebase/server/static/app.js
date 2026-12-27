@@ -70,8 +70,8 @@ export function navigate(url) {
     } else location.href = url;
 }
 
-/** The side bar rows marked data-page, for the lists that also lead there. */
-export const sidebarPages = () => [...document.querySelectorAll(".sidebar [data-page]")].map((a) => ({
+/** The side bar rows marked data-page or data-pinned, for the lists that also lead there. */
+export const sidebarPages = (rows = "[data-page]") => [...document.querySelectorAll(`.sidebar ${rows}`)].map((a) => ({
     name: a.querySelector(".nav-item-name").textContent,
     icon: a.querySelector("[data-lucide]").dataset.lucide,
     run: () => navigate(a.getAttribute("href")),
@@ -96,6 +96,9 @@ export function count(kind, by) {
     // "Recently deleted" (_trash) shows no number when there is nothing in it.
     if (el) el.textContent = Number(el.textContent) + by || (kind === "_trash" ? "" : 0);
 }
+
+/** The side bar's documents are loaded again (parts/sidebar_documents.html). */
+export const documentsChanged = () => document.dispatchEvent(new Event("hb:documents"));
 
 /** The short "new record" dialog: the form of /inventory/<kind>/new. `done` gets the new link. */
 export async function newRecord(kind, prefill = {}, done) {
@@ -160,6 +163,7 @@ export async function deleteWithUndo(apiUrl, name, after, verb = "deleted") {
     } catch (error) { return toast(`Not deleted: ${error.message}`); }
     count(kind, -1);
     count("_trash", 1);
+    if (!kind) documentsChanged();
     if (after) await after();
     else if (onItsPage) navigate(page.replace(/\/\d+$/, "") + (kind ? "" : "/"));
     else await refreshPage();
@@ -169,6 +173,7 @@ export async function deleteWithUndo(apiUrl, name, after, verb = "deleted") {
         } catch (error) { return toast(`Not restored: ${error.message}`); }
         count(kind, 1);
         count("_trash", -1);
+        if (!kind) documentsChanged();
         if (onItsPage) navigate(page);
         else refreshPage();
     });
@@ -376,6 +381,15 @@ export function pickFilter(entity, done, taken = []) {
     });
 }
 
+/** Choose a record; done gets the {{connections …}} line that draws its links. */
+export async function pickConnections(done) {
+    await loadLinks();
+    pick({
+        placeholder: "Connections of which record?", items: linkItems(pickable().filter((l) => !l.link.startsWith("homebase://document/"))),
+        onPick: (record) => done(`{{connections ${record.link.replace("homebase://", "")}}}`),
+    });
+}
+
 /** Choose a record, then one of its fields; done gets the {{value …}} line. */
 export async function pickValue(done) {
     const [schema] = await Promise.all([getSchema(), loadLinks()]);
@@ -422,7 +436,7 @@ export async function openPalette(query = "") {
                 ...kinds.map((e) => ({ name: `New ${e.label.toLowerCase()}`, icon: "plus", group: "Actions", run: () => newRecord(e.name) })),
                 { name: "Start page", icon: "house", group: "Go to", run: go("/") },
                 { name: "Documents", icon: "book-open", color: 8, group: "Go to", run: go("/document/") },
-                { name: "Family handbook", icon: "heart-handshake", color: 1, group: "Go to", run: go("/handbook") },
+                { name: "Handbook", icon: "heart-handshake", color: 1, group: "Go to", run: go("/handbook") },
                 ...sidebarPages().map((p) => ({ ...p, group: "Go to" })),
                 ...kinds.map((e) => ({ name: e.plural, icon: e.icon, color: e.color_id, group: "Go to", run: go(`/inventory/${e.name}`) })),
                 ...linkItems().map((l) => ({ ...l, group: "Records and documents", run: go(l.url) })),
@@ -458,9 +472,33 @@ function recordMenu({ kind, id, name, label, warning, next }) {
 
 /* ── Buttons in templates: data-action="…" ── */
 
+/** Point another record at this one, e.g. choose a predecessor: its successor is this record. */
+async function linkFrom({ kind, field, id, label }) {
+    try { await loadLinks(); } catch (error) { return toast(error.message); }
+    const save = async (url, value, undo) => {
+        try {
+            await api(url, { method: "PUT", body: { [field]: value } });
+            await refreshPage();
+            toast(`${label} saved`, undo);
+        } catch (error) { toast(`Not saved: ${error.message}`); }
+    };
+    pick({
+        placeholder: `Choose: ${label}`,
+        items: linkItems(pickable().filter((l) => l.link.startsWith(`homebase://${kind}/`) && l.link !== `homebase://${kind}/${id}`)),
+        onPick: async (item) => {
+            const url = `/api/inventory/${kind}/${item.link.split("/").pop()}`;
+            try {
+                const old = (await api(url))[field] ?? null;
+                await save(url, Number(id), () => save(url, old));
+            } catch (error) { toast(error.message); }
+        },
+    });
+}
+
 export const actions = {
     new: (el) => newRecord(el.dataset.kind, JSON.parse(el.dataset.prefill || "{}")),
     delete: (el) => deleteWithUndo(el.dataset.url, el.dataset.name, el.dataset.next && (() => navigate(el.dataset.next)), el.dataset.verb),
+    "link-from": (el) => linkFrom(el.dataset),
     "record-menu": (el) => recordMenu(el.dataset),
     palette: (el) => openPalette(el.dataset.query ?? el.value ?? ""),
 };

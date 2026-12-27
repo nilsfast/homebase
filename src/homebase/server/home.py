@@ -1,4 +1,4 @@
-"""Start page: the handbook for relatives, then what the owner should look at."""
+"""Start page: the handbook, then what the owner should look at."""
 
 import time
 from datetime import date

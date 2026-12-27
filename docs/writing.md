@@ -70,6 +70,14 @@ Only the record type is required. Records without an answer are shown as "Not an
 
 A **lifecycle chart** takes its dates from `from:` and `to:` (any two date fields) and its colour from `by:` (a choice such as a status). Without them it uses the launch date, retirement date and status of the schema's `lifecycle_status` section, or else the first and last date field. A dashed bar means nobody wrote down the start or the end. It also says when something has ended, ends soon, or ends before it starts.
 
+### Connections
+
+```
+{{connections service/3}}
+```
+
+A record on the left and its connections to the right, by kind and with their number: "Depends On 2 Network Devices". Click a kind to list its records, and a record to see its own connections, and so on. The icon of a record opens its page; "Back" and "Forward" go through your steps. Insert it with `/` ("Connections chart"). The same diagram is on the page of every record that is linked to another. In the handbook and on paper the names are written beside each kind.
+
 ### On the start page
 
 The start page has the same charts, tables and values. It begins with a few suggestions made from your schema and records. Point at one, or tab into it, to change it with the same buttons; the "…" button moves it, deletes it (with Undo) or lets you edit its line. On a touch screen that button holds everything. "Add graphic" adds one and can go back to the suggestions. The list is stored on the server, so everyone sees the same page.
@@ -81,7 +89,11 @@ The start page has the same charts, tables and values. It begins with a few sugg
 > The phone stops working.
 ```
 
-The kinds are `note`, `tip`, `important`, `warning` and `caution`. Boxes and to-dos also appear in the family handbook and its PDF.
+The kinds are `note`, `tip`, `important`, `warning` and `caution`. Boxes and to-dos also appear in the handbook and its PDF.
+
+## Keep a document at hand
+
+The pin at the top of a document, or in its row on the Documents page, lists it in the side bar. On a phone it is under "More". Everyone sees the same pins.
 
 ## If something goes wrong
 

@@ -1,6 +1,6 @@
 # Roadmap
 
-homebase should answer two questions: "how did I set this up?" for the owner, and "what is this, and what do I do now?" for relatives when the owner cannot be asked. The second one sets the priorities: the answer has to be findable, readable without technical knowledge, and available when the server is off.
+homebase should answer two questions: "how did I set this up?" for the owner, and "what is this, and what do I do now?" for everyone else when the owner cannot be asked. The second one sets the priorities: the answer has to be findable, readable without technical knowledge, and available when the server is off.
 
 ## Known bugs
 
@@ -18,10 +18,10 @@ Reproduced on 2026-12-26 against a temporary database.
 ## Later
 
 - **Review reminders.** A "last checked" date for documents and a live block listing the overdue ones. Outdated instructions are the main risk of the whole idea.
-- **Attachments.** Photos of the rack, labels and the fuse box, pasted or dropped into a document. For relatives, often worth more than text.
+- **Attachments.** Photos of the rack, labels and the fuse box, pasted or dropped into a document. For someone without technical knowledge, often worth more than text.
 - **Calendar feed (`.ics`)** of renewal and warranty dates.
 - **History.** Keep old versions of records and documents. Committing a text export to git may be enough.
-- **Read-only access** for relatives, separate from the owner's login. Until then, use a reverse proxy.
+- **Read-only access** for readers, separate from the owner's login. Until then, use a reverse proxy.
 - **Translations** of the interface and the handbook template.
 - **More sources for the collector:** Proxmox, then a network scan whose results the owner confirms.
 

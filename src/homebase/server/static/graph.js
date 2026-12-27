@@ -6,15 +6,12 @@ import { h, navigate } from "./app.js";
 const SMALLEST = 0.2, LARGEST = 2;
 const READABLE = 0.9; // the first view never goes below this; it scrolls instead
 
-/** Everything reachable from `start`, as [direct, further along]. */
+/** Everything reachable from `start`, nearest first. */
 function reach(start, steps) {
     const seen = new Set([start]);
-    const rounds = [];
-    for (let at = [start]; at.length; ) {
-        at = at.flatMap((key) => steps.get(key) || []).filter((key) => !seen.has(key) && seen.add(key));
-        rounds.push(at);
-    }
-    return [rounds[0], rounds.slice(1).flat()];
+    for (const key of seen) for (const next of steps.get(key)) seen.add(next);
+    seen.delete(start);
+    return seen;
 }
 
 customElements.define("hb-graph", class extends HTMLElement {
@@ -174,41 +171,36 @@ customElements.define("hb-graph", class extends HTMLElement {
 
     select(key) {
         this.selected = key;
-        const [needs, needsFurther] = key ? reach(key, this.needs) : [[], []];
-        const [stops, stopsFurther] = key ? reach(key, this.neededBy) : [[], []];
-        const up = new Set([...needs, ...needsFurther]), down = new Set([...stops, ...stopsFurther]);
+        const needs = key ? reach(key, this.needs) : new Set();
+        const stops = key ? reach(key, this.neededBy) : new Set();
         this.svg.classList.toggle("selecting", !!key);
         for (const [k, el] of this.nodes) {
             el.classList.toggle("selected", k === key);
-            el.classList.toggle("needed", up.has(k));
-            el.classList.toggle("stops", down.has(k));
+            el.classList.toggle("needed", needs.has(k));
+            el.classList.toggle("stops", stops.has(k));
         }
-        const within = (set, line) => [line.dataset.from, line.dataset.to].every((k) => k === key || set.has(k));
+        // A line joins two frames; it counts if someone at both ends does.
+        const within = (set, line) => [line.dataset.needed, line.dataset.by]
+            .every((end) => end.split(" ").some((k) => k === key || set.has(k)));
         for (const line of this.svg.querySelectorAll(".graph-line")) {
-            const follows = key && !("tie" in line.dataset);
-            const tied = key && !follows && [line.dataset.from, line.dataset.to].includes(key);
-            line.classList.toggle("needed", !!(tied || (follows && within(up, line))));
-            line.classList.toggle("stops", !!(follows && within(down, line)));
+            line.classList.toggle("needed", !!key && within(needs, line));
+            line.classList.toggle("stops", !!key && within(stops, line));
         }
         this.panel.hidden = !key;
-        if (key) this.describe(this.nodes.get(key), needs, needsFurther, stops, stopsFurther);
+        if (key) this.describe(this.nodes.get(key), [...needs], [...stops]);
     }
 
-    describe(node, needs, needsFurther, stops, stopsFurther) {
-        const names = (keys) => keys.map((k) => h("button", { type: "button", class: "graph-jump", "data-jump": k }, this.nodes.get(k).dataset.name));
-        const row = (label, keys, cls) => keys.length > 0 && h("p", { class: cls }, h("strong", {}, label), " ", names(keys));
-        const { name, notes, more } = node.dataset;
-        const total = stops.length + stopsFurther.length;
+    describe(node, needs, stops) {
+        const row = (label, keys, cls) => h("p", { class: cls }, h("strong", {}, label), " ",
+            keys.map((k) => h("button", { type: "button", class: "graph-jump", "data-jump": k }, this.nodes.get(k).dataset.name)));
+        const { name, notes } = node.dataset;
         this.panel.replaceChildren(...[
             h("div", { class: "graph-panel-head" },
                 h("strong", {}, name, notes && h("span", { class: "graph-label" }, ` ${notes}`)),
                 h("a", { class: "btn btn-sm", href: node.getAttribute("href") }, "Open"),
-                h("button", { type: "button", class: "btn btn-sm btn-ghost", title: "Clear (Esc)", onclick: () => this.select(null) }, "Clear")),
-            more && h("p", { class: "stops" }, h("strong", {}, "Also stops, not in this picture:"), ` ${more}`),
-            total ? row(`Stops working without it (${total}):`, stops, "stops") : !more && h("p", {}, "Nothing else is known to need it."),
-            row("and after that:", stopsFurther, "stops"),
-            row(`Needs (${needs.length + needsFurther.length}):`, needs, "needed"),
-            row("which need:", needsFurther, "needed"),
+                h("button", { type: "button", class: "btn btn-sm btn-ghost", title: "Close (Esc)", onclick: () => this.select(null) }, "Close")),
+            stops.length ? row("Required by:", stops, "stops") : h("p", {}, "Not required by anything."),
+            needs.length > 0 && row("Depends on:", needs, "needed"),
         ].filter(Boolean));
     }
 });

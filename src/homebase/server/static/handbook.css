@@ -1,4 +1,4 @@
-/* Reader pages for relatives: large, high-contrast, no app styles. */
+/* Reader pages of the handbook: large, high-contrast, no app styles. */
 :root {
     color-scheme: light dark;
     --bg: #fff;
@@ -36,8 +36,8 @@ img { max-width: 100%; height: auto; }
 pre { overflow-x: auto; }
 .block { overflow-x: auto; }
 .block-text { white-space: pre-wrap; }
-table { border-collapse: collapse; width: 100%; }
-th, td { border: 1px solid var(--line); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; overflow-wrap: normal; }
+table { border-collapse: collapse; width: 100%; margin: 1rem 0 1.5rem; }
+th, td { border-bottom: 1px solid var(--line); padding: 0.4rem 0.75rem 0.4rem 0; text-align: left; vertical-align: top; overflow-wrap: normal; }
 blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 4px solid var(--line); color: var(--muted); }
 dt { font-weight: 700; margin-top: 1.25rem; }
 dd { margin: 0; }
@@ -68,11 +68,11 @@ td .markdown > :last-child { margin-bottom: 0; }
 .task { list-style: none; margin-left: -1.2em; }
 .callout { border: 2px solid var(--line); border-left-width: 8px; padding: 0.25rem 1rem; color: var(--text); }
 
-/* Charts, see graphics.css: large print for relatives. */
+/* Charts, see graphics.css: large print. */
 /* The names graphics.css uses, in the terms of this page. */
-.chart {
+.chart, .links {
     --size-12: 0.95rem; --size-13: 1rem; --size-34: 2.2rem;
     --space-4: 4px; --space-8: 8px; --space-12: 12px; --space-16: 16px; --space-24: 24px;
-    --radius-6: 6px;
+    --radius-6: 6px; --radius-999: 999px;
     --text-dim: var(--muted); --warn: var(--text); --accent: var(--link); --bad: var(--text);
 }

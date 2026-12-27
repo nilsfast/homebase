@@ -166,7 +166,7 @@ export function blockBar(item, { change, record, source, as = {}, actions }) {
     };
     getSchema().then((schema) => {
         const entity = schema.entities[item?.entity];
-        if (item?.type === "field") return finish([chipButton("record", "Change", record, "arrow-left-right")], []);
+        if (["field", "connections"].includes(item?.type)) return finish([chipButton("record", "Change", record, "arrow-left-right")], []);
         if (!entity) return finish([], []);
         if (item.type === "chart") return finish(...chartChips(schema, entity, item, change, as));
         finish([

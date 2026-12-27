@@ -4,7 +4,7 @@
 
 {# The page is the editor: static/editor.js replaces this read-only version. #}
 {% block content %}
-<hb-document class="doc" {% if doc.id %}doc-id="{{ doc.id }}"{% endif %} related="{{ (doc.related_entities or []) | tojson | forceescape }}" {% if doc.handbook %}handbook{% endif %}>
+<hb-document class="doc" {% if doc.id %}doc-id="{{ doc.id }}"{% endif %} related="{{ (doc.related_entities or []) | tojson | forceescape }}" {% if doc.handbook %}handbook{% endif %} {% if doc.pinned %}pinned{% endif %}>
     <h1 class="doc-title">{{ doc.title }}</h1>
     {% if doc.description %}<p class="doc-description">{{ doc.description }}</p>{% endif %}
     <p class="doc-related">

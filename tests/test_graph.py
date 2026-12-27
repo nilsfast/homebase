@@ -52,11 +52,10 @@ def _environment(base_url: str) -> None:
     """The module opens the database on import, so it must be the temporary one."""
 
 
-def _draw(tables: dict[str, list[dict]], raw: dict = SCHEMA, kind: str = "") -> Any:
-    from homebase.server.graph import collect, default_kind, place
+def _draw(tables: dict[str, list[dict]], raw: dict = SCHEMA) -> Any:
+    from homebase.server.graph import collect, place
 
-    schema = Schema(raw)
-    return place(collect(schema, tables, kind or default_kind(schema)))
+    return place(collect(Schema(raw), tables))
 
 
 def _app(number: int, *needs: int, **more: Any) -> dict:
@@ -64,120 +63,86 @@ def _app(number: int, *needs: int, **more: Any) -> dict:
     return {"id": number, "name": f"app{number}", "depends_on": links, **more}
 
 
-def _names(graph: Any) -> dict[str, list[str]]:
-    return {box.title: [n.name for n in box.members] for box in graph.boxes}
+def _pairs(graph: Any) -> set[tuple[str, str]]:
+    return {(line["by"], line["needed"]) for line in graph.lines}
 
 
-def _pairs(graph: Any) -> list[tuple[str, str]]:
-    return [(line["from"], line["to"]) for line in graph.lines]
-
-
-def test_a_box_per_host_and_projects_together() -> None:
+def test_only_dependencies_and_the_host_count() -> None:
     graph = _draw(
         {
             "machine": [{"id": 1, "title": "nas"}, {"id": 2, "title": "unused"}],
-            "app": [
-                _app(1, 3, box=1, stack="s"),
-                _app(2, box=1, stack="t"),
-                _app(3, box=1, stack="s"),
-                _app(4, 1),
-            ],
+            "app": [_app(1, 2, box=1), _app(2, box=1), _app(3, box=1), _app(4)],
+            "disk": [{"id": 1, "title": "d1", "used_by": 1}],
+            "wire": [{"id": 1, "a": 1, "b": 2}],
         }
     )
-    assert _names(graph).keys() == {"nas", "Box: not set"}
-    # Being on a machine is shown by the box, not by a line, but it is a need.
-    assert _pairs(graph) == [("app/1", "app/3"), ("app/4", "app/1")]
-    assert (("app", 1), ("machine", 1)) in graph.needs
-    one, three = graph.nodes["app", 1], graph.nodes["app", 3]
-    assert one.x == three.x and one.y < three.y
-    assert [label[0] for label in graph.boxes[0].labels] == ["s", "t"]
+    assert graph.needs == {
+        ("app", 1): {("machine", 1), ("app", 2)},
+        ("app", 2): {("machine", 1)},
+        ("app", 3): {("machine", 1)},
+    }
+    assert [n.name for n in graph.loose] == ["app4"]
+    x = {n.name: n.x for n in graph.nodes.values()}
+    assert x["nas"] < x["app2"] < x["app1"]
+
+
+def test_same_connections_share_a_frame_and_a_line() -> None:
+    graph = _draw(
+        {
+            "machine": [{"id": 1, "title": "nas"}],
+            "app": [_app(1, box=1), _app(2, box=1)],
+        }
+    )
+    assert [len(g.members) for g in graph.groups] == [2, 1]
+    assert _pairs(graph) == {("app/1 app/2", "machine/1")}
 
 
 def test_circles_selflinks_and_deleted_targets() -> None:
-    from homebase.server.graph import _texts
-
     graph = _draw({"app": [_app(1, 2), _app(2, 3), _app(3, 1), _app(4, 4, 99)]})
-    assert _pairs(graph) == [
+    assert _pairs(graph) == {
         ("app/1", "app/2"),
         ("app/2", "app/3"),
         ("app/3", "app/1"),
-    ]
-    assert graph.nodes["app", 4].notes == ["broken link"]
-    assert _texts(graph)["app", 4] == [
-        ("Depends On", [("app4", "/inventory/app/4"), ("App #99 (deleted)", None)])
-    ]
-    odd = {"id": 1, "name": "x", "box": "abc", "depends_on": ["homebase://gone/1"]}
-    assert graph.kind.name == "app" and _pairs(_draw({"app": [odd]})) == []
-
-
-def test_other_types_only_where_they_are_connected() -> None:
-    tables = {
-        "machine": [{"id": 1, "title": "nas"}],
-        "app": [_app(1, box=1), _app(2, box=1)],
-        "disk": [{"id": 1, "title": "d1", "used_by": 1}, {"id": 2, "title": "d2"}],
-        "wire": [{"id": 1, "a": 1, "b": 2}, {"id": 2, "a": 1, "b": 77}],
     }
-    graph = _draw(tables)
-    assert _names(graph) == {"nas": ["app1", "app2"], "Disks": ["d1"]}
-    assert list(graph.ties) == [(("machine", 1), ("app", 2))]
-    # Machines: the apps on them are counted, not drawn again.
-    machines = _draw(tables, kind="machine")
-    assert machines.nodes["machine", 1].left_out["app"] == {("app", 1)}
+    assert [n.name for n in graph.loose] == ["app4"]
+    # Several circles through the same records
+    everyone = [_app(i, *range(1, 7)) for i in range(1, 7)]
+    assert len(_draw({"app": everyone}).lines) == 30
+    odd = {"id": 1, "name": "x", "box": "abc", "depends_on": ["homebase://gone/1"]}
+    assert _draw({"app": [odd]}).lines == []
 
 
 def test_retired_and_missing_are_said_in_words() -> None:
     source = {"source": "docker", "host": "h", "key": "k", "missing_since": 5}
-    graph = _draw({"app": [_app(1, status="retired"), _app(2, _source=source)]})
-    assert [n.notes for n in graph.boxes[0].members] == [["retired"], ["missing"]]
-    assert all(n.off for n in graph.boxes[0].members)
-
-
-def test_schema_without_a_collector() -> None:
-    from homebase.server.graph import default_kind
-
-    raw = {
-        "entities": {
-            "note": {"fields": {"title": "string"}},
-            "thing": {
-                "fields": {
-                    "title": "string",
-                    "parent": {"type": "relation", "target": "thing"},
-                }
-            },
-        }
-    }
-    assert default_kind(Schema(raw)) == "thing"
-    graph = _draw(
-        {"thing": [{"id": 1, "title": "a", "parent": 2}, {"id": 2, "title": "b"}]}, raw
-    )
-    assert _names(graph) == {"Things": ["a", "b"]}
-    assert _pairs(graph) == [("thing/1", "thing/2")]
-    raw["entities"].pop("thing")
-    assert default_kind(Schema(raw)) == "note"
+    graph = _draw({"app": [_app(1, 2, status="retired"), _app(2, _source=source)]})
+    assert [n.notes for n in graph.nodes.values()] == [["retired"], ["missing"]]
 
 
 def test_large_picture_is_stable_and_nothing_overlaps() -> None:
     tables = {
         "machine": [{"id": i, "title": f"m{i}"} for i in range(1, 6)],
         "app": [
-            _app(i, i % 60 + 1, i * 7 % 60 + 1, box=i % 5 + 1, stack=f"s{i % 9}")
-            for i in range(1, 61)
+            _app(i, *([i // 3, i // 7] if i % 2 else []), box=i % 5 + 1)
+            for i in range(1, 91)
         ],
     }
     graph = _draw(tables)
     again = _draw({name: rows[::-1] for name, rows in tables.items()})
-    assert graph.lines == again.lines
-    assert [(b.title, b.x, b.y) for b in graph.boxes] == [
-        (b.title, b.x, b.y) for b in again.boxes
-    ]
-    members = [n for box in graph.boxes for n in box.members]
-    assert len(members) == 60
-    for i, a in enumerate(members):
-        assert a.x + a.w <= graph.width and a.y + a.h <= graph.height
-        for b in members[i + 1 :]:
-            assert abs(a.x - b.x) >= a.w or abs(a.y - b.y) >= a.h
-    # Lines that would run behind a node go around instead.
-    assert any("Q" in line["path"] for line in graph.lines)
+    assert graph.lines == again.lines and graph.nodes == again.nodes
+    nodes = list(graph.nodes.values())
+    assert len(nodes) == 95
+    for a in nodes:
+        assert 0 <= a.x <= graph.width - 184 and 0 <= a.y <= graph.height - 40
+        for target in graph.needs.get(a.key, ()):
+            assert graph.nodes[target].x < a.x
+    for i, one in enumerate(graph.groups):
+        for two in graph.groups[i + 1 :]:
+            assert (
+                one.x + one.w <= two.x
+                or two.x + two.w <= one.x
+                or one.y + one.h <= two.y
+                or two.y + two.h <= one.y
+            )
 
 
 def test_long_names_are_cut() -> None:
@@ -202,14 +167,12 @@ def test_page_and_fragment(base_url: str) -> None:
     link = f"homebase://service/{needed}"
     db.table("service").create({"name": "graph-app", "host": host, "depends_on": link})
     page = _page(f"{base_url}/graph")
-    assert 'hx-push-url="true" aria-current="page"' in page and "<!doctype" in page
+    assert "<!doctype" in page
     assert f'href="/inventory/service/{needed}"' in page
     assert "graph &lt;db&gt;" in page and "graph <db>" not in page
-    assert re.search(r"Needed by:</span> <a [^>]*>graph-app</a>", page)
-    fragment = _page(f"{base_url}/graph?type=host", htmx=True)
+    assert re.search(r">graph-app</a> depends on <a [^>]*>graph &lt;db&gt;</a>", page)
+    fragment = _page(f"{base_url}/graph", htmx=True)
     assert "<!doctype" not in fragment and "graph-host" in fragment
-    with pytest.raises(urllib.error.HTTPError, match="404"):
-        _page(f"{base_url}/graph?type=nonsense")
 
 
 def test_empty_inventory(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -218,7 +181,7 @@ def test_empty_inventory(monkeypatch: pytest.MonkeyPatch) -> None:
     from homebase.core.db import TableService
     from homebase.server.graph import html_graph
 
-    assert _draw({}).boxes == []
+    assert _draw({}).groups == []
     monkeypatch.setattr(TableService, "all", lambda self: [])
     scope: dict[str, Any] = {
         "type": "http",
@@ -228,4 +191,72 @@ def test_empty_inventory(monkeypatch: pytest.MonkeyPatch) -> None:
     }
     scope |= {"query_string": b"", "server": ("test", 80), "scheme": "http"}
     page = bytes(html_graph(Request(scope)).body).decode()
-    assert "No services yet." in page and "graph-view" not in page
+    assert "Nothing is connected yet." in page and "graph-view" not in page
+
+
+def test_connections_of_one_record(base_url: str) -> None:
+    from homebase.core.config import db
+    from homebase.server.blocks import render_block
+    from homebase.server.doctext import parse_command, to_command
+    from homebase.server.export import _references
+    from homebase.server.graph import connections
+
+    host = db.table("host").create({"name": "links-host"})
+    base = db.table("service").create({"name": "links-<db>", "host": host})
+    needs = [f"homebase://service/{base}", "homebase://service/99999"]
+    app = db.table("service").create({"name": "links-app", "depends_on": needs})
+    found = connections("service", base)
+    # Both directions, each with its number and kind
+    groups = {g["label"]: (g["count"], g["records"]) for g in found["groups"]}
+    assert groups.keys() == {"Host", "Required by"}
+    assert groups["Required by"][0] == "1 Service"
+    assert [r["id"] for r in groups["Required by"][1]] == [app]
+
+    line = f"{{{{connections service/{base}}}}}"
+    item = parse_command(line)
+    assert item and to_command(item) == line
+    html = str(render_block(item))
+    assert "links-&lt;db&gt;" in html and "links-<db>" not in html
+    assert "<hb-links" in html
+    # The handbook and paper get it written out, without a script.
+    assert "<hb-links" not in render_block(item, lambda *ref: "#")
+    records, _ = _references({"content": [item]})
+    assert records == {("service", base), ("service", app), ("host", host)}
+    assert "deleted" in render_block({**item, "ref": "homebase://service/99999"})
+
+    page = _page(f"{base_url}/inventory/service/{base}")
+    assert "<hb-links" in page and ">Connections</h2>" in page
+    assert '"name":"links-app"' in _page(f"{base_url}/api/connections/service/{app}")
+    lonely = db.table("host").create({"name": "links-lonely"})
+    assert ">Connections</h2>" not in _page(f"{base_url}/inventory/host/{lonely}")
+    with pytest.raises(urllib.error.HTTPError, match="404"):
+        _page(f"{base_url}/api/connections/service/99999")
+
+
+def test_connections_through_other_fields_and_junctions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from homebase.server import graph, inventory
+
+    rows = {
+        "machine": {1: {"id": 1, "title": "nas"}},
+        "app": {1: _app(1, box=1)},
+        "disk": {1: {"id": 1, "title": "d1", "used_by": 1}},
+        "wire": {1: {"id": 1, "a": 1, "b": 1}},
+    }
+
+    def table(name: str) -> SimpleNamespace:
+        return SimpleNamespace(
+            get=rows[name].get,
+            search=lambda test: [r for r in rows[name].values() if test(r)],
+        )
+
+    for module in (graph, inventory):
+        monkeypatch.setattr(module, "schema", Schema(SCHEMA))
+        monkeypatch.setattr(module, "db", SimpleNamespace(table=table))
+    found = graph.connections("app", 1)
+    names = {g["label"]: [r["name"] for r in g["records"]] for g in found["groups"]}
+    # A junction shows the record at its other end.
+    assert names == {"Box": ["nas"], "Used By this": ["d1"], "Wire": ["nas"]}

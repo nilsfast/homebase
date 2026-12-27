@@ -21,7 +21,7 @@ entities:
             - lifecycle_status
             # Dependencies will include diagrams and lists of related services and hosts, as well as impact analysis tools
             - dependencies
-            # Plain-language answers for relatives
+            # Plain-language answers for the handbook
             - handover
         # Custom sections can also be defined for more specific needs. They do not have to be enabled
         sections:
@@ -53,7 +53,7 @@ entities:
         enabled_sections:
             - lifecycle_status
             - dependencies
-            # Plain-language answers for relatives
+            # Plain-language answers for the handbook
             - handover
         sections:
             network_information:

@@ -27,7 +27,7 @@ The editor introduced a way of working that the rest of homebase does not follow
 2. **One way for each thing.** One picker, one filter bar, one link chip, one message with Undo.
 3. **Say what is true.** "—" means nobody answered. Automatic values show a lock. Old data shows its age.
 4. **Never lose work.** Undo comes before "Are you sure?". A question is only for what cannot be undone.
-5. **Two readers.** The owner gets speed and the keyboard. Relatives get large text, plain words and paper. They share words and symbols, not density.
+5. **Two readers.** The owner gets speed and the keyboard. Readers of the handbook get large text, plain words and paper. They share words and symbols, not density.
 
 ### Words
 
@@ -93,7 +93,7 @@ Each step can be released on its own. Sizes are relative to the new editor (L).
 | 3. Records | Property rows, notes, name-only creation, delete with Undo | M | Describing a new service takes no page change |
 | 4. Lists and search | Filter bar, cell editing, one search | M | Ten services can be given a status without leaving the list |
 | 5. Start page and phone | Work-through list, bottom bar | S | Everything works at 390 px with a thumb |
-| 6. Try it on people | One homelabber, one relative | S | See below |
+| 6. Try it on people | One homelabber, one person who is not | S | See below |
 
 Step 1 comes first because every later step would otherwise add more one-off styles.
 
@@ -105,7 +105,7 @@ Watch people instead of counting features. Without help:
 
 1. The owner documents a new service, with a live table and a link, in under two minutes.
 2. The owner finds and corrects an IP address in under ten seconds.
-3. A relative finds out what to do when the internet is down, in the handbook and on paper, in under a minute.
+3. Someone without technical knowledge finds out what to do when the internet is down, in the handbook and on paper, in under a minute.
 
 Write down where they hesitate; that is the next plan.
 
@@ -116,4 +116,4 @@ A theme builder, drag-and-drop dashboards, a separate mobile app, and a front-en
 ## Open decisions
 
 - **Look:** keep the current calm, dense style (assumed here), or something with more character of its own?
-- **Pictures:** upload is missing in the editor and matters for relatives. It is a storage and backup question, so it is in the [roadmap](../ROADMAP.md), but could be moved before step 3.
+- **Pictures:** upload is missing in the editor and matters for the handbook. It is a storage and backup question, so it is in the [roadmap](../ROADMAP.md), but could be moved before step 3.

@@ -164,12 +164,15 @@ def validate_block(item: dict) -> dict:
         return cleaned | ({"filled_only": True} if item.get("filled_only") else {})
     if kind == "chart":
         return _chart(item)
-    if kind == "field":
+    if kind in ("field", "connections"):
         ref = item.get("ref")
         name, _, id_text = str(ref).removeprefix("homebase://").partition("/")
         if not str(ref).startswith("homebase://") or not id_text.isdecimal():
             raise ValueError("Please choose the record this item should show.")
-        _field(_entity(name), item.get("field"))
+        entity = _entity(name)
+        if kind == "connections":
+            return {"type": kind, "ref": ref}
+        _field(entity, item.get("field"))
         return {"type": kind, "ref": ref, "field": item["field"]}
     raise ValueError(f"Unknown kind of content item: “{kind}”.")
 
@@ -315,6 +318,11 @@ def render_block(item: dict, href: Href = page_href) -> Markup:
             from homebase.server.graphics import chart_html
 
             return chart_html(item, href)
+        if item["type"] == "connections":
+            from homebase.server.graph import connections_html
+
+            kind, _, number = item["ref"].removeprefix("homebase://").partition("/")
+            return connections_html(kind, int(number), href)
         return Markup('<div class="block-text">{}</div>').format(item["text"])
     except ValueError as error:
         return _notice(str(error))
@@ -375,7 +383,7 @@ def _value(field: FieldDef, value, href: Href) -> Markup:
 def record_fields(
     entity: EntityDef, record: dict, href: Href, technical: bool = False
 ) -> list[tuple[str, Markup]]:
-    """(label, value) for every filled field, the family's questions first.
+    """(label, value) for every filled field, the handover questions first.
 
     `technical` selects the facts a collector reads (image, ports, ...) instead of
     everything else.

@@ -26,7 +26,7 @@ collector ── JSON ───────┘                     └─ Databa
 | `server/home.py` | Start page and its "needs attention" list |
 | `server/static/home.js` | `<hb-todo>`: keeps the keyboard on the next row of that list; the Copy buttons |
 | `server/sync.py` | Merges what a collector reports |
-| `server/timeline.py` | "What changed?": events from syncs, the owner's notes |
+| `server/timeline.py` | "Changelog": events from syncs, the owner's notes |
 | `server/helpers.py` | Filtering, references, page context |
 | `collector.py` | Reads Docker on a host; used by the CLI only |
 | `cli/cli.py` | `serve`, and an HTTP client for everything else |
@@ -69,17 +69,18 @@ A document:
     {"type": "field", "ref": "homebase://host/1", "field": "ip"}
   ],
   "related_entities": ["homebase://host/1"],
-  "handbook": true
+  "handbook": true,
+  "pinned": true
 }
 ```
 
-`text` items (`{"type": "text", "text": "..."}`) are plain text. At most one document has `handbook`.
+`text` items (`{"type": "text", "text": "..."}`) are plain text. At most one document has `handbook`. Documents with `pinned` are listed in the side bar.
 
 ## Editor
 
 The document page is the editor. The server sends a readable version of the page, and `<hb-document>` replaces it with CodeMirror. Marks such as `**` are hidden unless the cursor is next to them, so the text on screen looks like the result.
 
-- **One text.** `doctext.py` turns the content items into one Markdown text. A `query`, `field` or `chart` item is a line like `{{table service status=active show:name,host}}`, `{{value host/1 ip}}` or `{{chart service by:status}}`. An item that cannot be written that way becomes `{{json {...}}}`, so opening and saving never loses anything. A command that cannot work stays in the text and shows its error.
+- **One text.** `doctext.py` turns the content items into one Markdown text. A `query`, `field`, `chart` or `connections` item is a line like `{{table service status=active show:name,host}}`, `{{value host/1 ip}}` or `{{chart service by:status}}`. An item that cannot be written that way becomes `{{json {...}}}`, so opening and saving never loses anything. A command that cannot work stays in the text and shows its error.
 - **Saving.** 0.8 seconds after the last key, and when the focus or the page is left. A save sends only the changed parts and the `version` (a hash) it started from. If the document changed elsewhere the answer is 409 with the current document, and the person chooses. Until the server confirms, the text is also in the browser's `localStorage`.
 - **Live tables** come rendered from `GET /api/block`, which also writes the command line when a filter is changed by mouse.
 - **Lists** keep their state in the address: `<field>=<value>`, `q`, `offset`, `_sort=field` or `-field`, `_show=field,field` and `_undocumented=1`. Unknown fields in `_sort` and `_show` are ignored. Cells are `<hb-field>`; `static/list.js` has the filter bar and the arrow keys.
@@ -103,14 +104,16 @@ A `chart` item is drawn on the server with no JavaScript, so it is the same in t
 
 ## Graph
 
-`/graph?type=<type>` draws all records of one type. Without `type` it is the one a collector fills, or else the first type with the `dependencies` section, with any relation, or at all.
+`/graph` is one picture of everything that needs something or is needed, read from left to right: if something stops, what is connected to its right stops too.
 
-- **Boxes** come from the collector's `host_field`, or else from the first single relation to another type. Inside, the field that receives the fact `project` keeps records together.
-- **Arrows** are all other relations, from the record that has the field to its target: the target is what it needs. The schema does not say which relations are dependencies, so an "owner" counts as needed too. A junction record is a dashed line without a direction and is not followed.
-- **Other types** appear when a shown record or a box needs them or is needed by them, directly or further along. Only the records of the main type (the one shown without `type`) are left out of the picture of their hosts and counted instead; they have a picture of their own.
-- **Placement** (`place()`) depends only on the data, so the picture stays the same between visits. A line that would run behind a node goes around, between the columns and above the row of boxes.
+- **Connections** are only the `dependencies` section and a collector's `host_field`. Other relations, such as "covers" or "used by", do not say that one thing stops without the other, so they are left out.
+- **Columns** follow from the connections: a record stands to the right of everything it needs. If records need each other in a circle, one link of the circle is ignored when choosing columns, but still drawn.
+- **Frames** hold records with exactly the same connections, which share one line instead of having one each.
+- **Placement** (`place()`) depends only on the data, so the picture stays the same between visits.
 
-Every table is read once per page. Links that lead nowhere are listed as "(deleted)" and mark the record with "broken link"; a record that links to itself gets no arrow. The script only adds zoom and highlighting: moving the picture is ordinary scrolling, and the same relations are listed as text below it.
+`connections()` lists all relations of one record, in both directions, by relation and type of record. It is used on record pages and for `{{connections}}` lines. The server writes everything out for the handbook and the PDF; in the app `<hb-links>` (`static/links.js`) turns it into a tree and gets further records from `/api/connections/{type}/{id}`.
+
+Links to deleted records are skipped. Records that could have dependencies but have no connection are listed below the picture. The script only adds zoom and highlighting: moving the picture is ordinary scrolling, and the same connections are listed as text.
 
 ## Handbook, print and PDF
 
@@ -155,6 +158,7 @@ Page templates extend `base_template`, which `_base_context()` sets to `base.htm
 - `[data-refresh]` regions and `<hb-field>` elements are fetched again after a save (`refreshPage`).
 - `data-action="restore"`, `"purge"` and `"empty-trash"` are the buttons of `/deleted` (`list.js`). Purging is the only action that asks first.
 - Side bar rows with `data-page` are also listed by Ctrl+K and the phone's More menu (`sidebarPages`).
+- The theme (`setTheme` in `frame.js`) is `data-theme` on `<html>`, kept in the browser; without it the system decides. The handbook always follows the system.
 - `data-action="new"` (`data-kind`, `data-prefill` as JSON), `"delete"` (`data-url`, `data-name`, `data-next`) and `"palette"` on a button or link; pages add their own to `actions`.
 - The new-record dialog is `/inventory/{type}/new` loaded as a fragment. The form announces success with a cancelable `hb:created` event.
 
@@ -176,7 +180,7 @@ FastAPI serves interactive API documentation at `/docs`. That page loads its scr
 | `DELETE /api/note/{id}`, `POST /api/note/{id}/restore` | Delete a note, and undo that |
 | `POST /api/document` | Create a document, form fields; `markdown` is the text |
 | `GET /api/document/{id}` | Title, description, `markdown`, `related`, `version` |
-| `PUT /api/document/{id}` | Save the given parts, JSON; 409 if `version` is outdated |
+| `PUT /api/document/{id}` | Save the given parts (`title`, `description`, `markdown`, `related`, `pinned`), JSON; 409 if `version` is outdated |
 | `DELETE /api/document/{id}` | Delete a document |
 | `POST /api/document/{id}/restore` | Undo a deletion; 404 if there is nothing to restore |
 | `DELETE /api/deleted/{table}/{id}` | Remove one deleted entry for good (`table` is the type, or `_documents`) |
@@ -187,7 +191,9 @@ FastAPI serves interactive API documentation at `/docs`. That page loads its scr
 | `GET /api/search?q=` | The same entries, only those containing the text, with `match` saying where |
 | `POST /api/handbook` | Create the handbook from the template, or return its id |
 | `POST /api/document/{id}/handbook` | Make this document the handbook |
-| `GET /graph?type=` | The graph page, HTML |
+| `GET /document/sidebar` | The side bar's documents, HTML |
+| `GET /graph` | The graph page, HTML |
+| `GET /api/connections/{type}/{id}` | A record and its connections by kind |
 | `GET /handbook`, `/handbook/document/{id}`, `/handbook/record/{type}/{id}` | Reader view |
 | `GET /handbook/print` | Printable page; 404 without a handbook |
 | `GET /handbook.pdf` | PDF; 501 if WeasyPrint or Pango is missing |

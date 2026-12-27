@@ -2,6 +2,7 @@
 {% block title %}Documents — homebase{% endblock %}
 {% from "components.html" import nav, link_chip, page_head, notice, empty %}
 {% block content %}
+<div class="page-column">
 {% call page_head("Documents") %}
 <a class="btn btn-primary" {{ nav("/document/new") }}><i data-lucide="plus"></i> New document</a>
 {% endcall %}
@@ -17,10 +18,10 @@
 
 <div data-refresh="documents">
 {% if not has_handbook %}
-{% call notice("tip", "There is no family handbook yet") %}
-<p>One page that tells your relatives what to do.</p>
+{% call notice("tip", "There is no handbook yet") %}
+<p>One page that says what to do and whom to call when you cannot be asked.</p>
 <button type="button" class="btn" hx-post="/api/handbook" hx-swap="none" hx-on::after-request="if (event.detail.successful) window.location.href = '/document/' + JSON.parse(event.detail.xhr.responseText).id">
-        <i data-lucide="heart-handshake"></i> New family handbook
+        <i data-lucide="heart-handshake"></i> New handbook
     </button>
 {% endcall %}
 {% endif %}
@@ -31,11 +32,14 @@
     <li class="doc-row">
         <div class="doc-row-head">
             <a class="doc-row-title" {{ nav("/document/" ~ doc.id) }}>{{ doc.title or 'Untitled' }}</a>
-            {% if doc.handbook %}<a class="badge" href="/handbook">Family handbook</a>{% endif %}
+            {% if doc.handbook %}<a class="badge" href="/handbook">Handbook</a>{% endif %}
         </div>
         {% if excerpt %}<p>{{ excerpt }}</p>{% endif %}
         {% if chips %}<span class="chips">{% for url, name, icon, color in chips %}{{ link_chip(url, name, icon, color) }}{% endfor %}</span>{% endif %}
-        <button type="button" class="icon-button row-delete needs-js" data-action="delete-row" data-url="/api/document/{{ doc.id }}" data-name="{{ doc.title or 'Untitled' }}" aria-label="Delete {{ doc.title or 'Untitled' }}" title="Delete"><i data-lucide="trash-2" class="icon" aria-hidden="true"></i></button>
+        <div class="row-actions needs-js">
+            <button type="button" class="icon-button row-pin" data-action="pin" data-url="/api/document/{{ doc.id }}" aria-pressed="{{ 'true' if doc.pinned else 'false' }}" aria-label="Pin {{ doc.title or 'Untitled' }} to the side bar" title="{{ 'Unpin from' if doc.pinned else 'Pin to' }} the side bar"><i data-lucide="pin" class="icon" aria-hidden="true"></i></button>
+            <button type="button" class="icon-button row-delete" data-action="delete-row" data-url="/api/document/{{ doc.id }}" data-name="{{ doc.title or 'Untitled' }}" aria-label="Delete {{ doc.title or 'Untitled' }}" title="Delete"><i data-lucide="trash-2" class="icon" aria-hidden="true"></i></button>
+        </div>
     </li>
     {% endfor %}
 </ul>
@@ -45,5 +49,6 @@
 {% if deleted_count() %}<a class="btn btn-ghost" {{ nav("/deleted") }}>Recently deleted</a>{% endif %}
 {% endcall %}
 {% endif %}
+</div>
 </div>
 {% endblock %}

@@ -28,6 +28,12 @@ _PREDEFINED_SECTIONS: dict[str, dict] = {
             },
             "launch_date": {"type": "date", "label": "Launch Date"},
             "retirement_date": {"type": "date", "label": "Retirement Date"},
+            # The target is the entity type itself, see _build_from_sections.
+            "successor": {
+                "type": "relation",
+                "label": "Successor",
+                "related_name": "Predecessors",
+            },
         },
     },
     "dependencies": {
@@ -41,9 +47,9 @@ _PREDEFINED_SECTIONS: dict[str, dict] = {
             },
         },
     },
-    # Written for relatives, not for the owner: plain language only.
+    # Written for the handbook's readers, not for the owner: plain language only.
     "handover": {
-        "label": "For the family",
+        "label": "Handover",
         "fields": {
             "purpose": {"type": "markdown", "label": "What is this for?"},
             "if_off": {
@@ -543,8 +549,18 @@ class EntityDef:
                 raise SchemaError(
                     f"Entity '{self.name}': unknown predefined section '{section_key}'"
                 )
+            template = _PREDEFINED_SECTIONS[section_key]
+            fields = dict(template["fields"])
+            if "successor" in fields:
+                fields["successor"] = {**fields["successor"], "target": self.name}
+                # Schemas from before this field existed may have their own.
+                custom = (raw.get("sections") or {}).values()
+                if "successor" in info_fields or any(
+                    "successor" in ((s or {}).get("fields") or {}) for s in custom
+                ):
+                    del fields["successor"]
             self.sections[section_key] = SectionDef(
-                section_key, _PREDEFINED_SECTIONS[section_key], predefined=True
+                section_key, {**template, "fields": fields}, predefined=True
             )
 
         # 3. Custom sections
@@ -564,6 +580,12 @@ class EntityDef:
             fname: FieldDef(fname, fdef if isinstance(fdef, dict) else {"type": fdef})
             for fname, fdef in raw_fields.items()
         }
+
+    @property
+    def successor(self) -> FieldDef | None:
+        """The ready-made field that says what replaces a record."""
+        section = self.sections.get("lifecycle_status")
+        return section.fields.get("successor") if section else None
 
     @property
     def relation_fields(self) -> list[FieldDef]:

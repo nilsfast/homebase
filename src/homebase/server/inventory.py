@@ -68,6 +68,26 @@ def _referencing(rel: dict, entity_type: str, doc_id: int) -> list[dict]:
     )
 
 
+def related_records(entity_type: str, doc_id: int) -> list[tuple[dict, list[dict]]]:
+    """The reverse relations of a record, with a heading, and who points at it."""
+    reverse_rels = schema.get_reverse_relations_for(entity_type)
+    typed = [rel["entity"] for rel in reverse_rels if not rel["wildcard"]]
+    related = []
+    for rel in reverse_rels:
+        found = _referencing(rel, entity_type, doc_id)
+        # Any record type may point here: only show the links that exist.
+        if rel["wildcard"] and not found:
+            continue
+        other = schema.get_entity(rel["entity"])
+        heading = rel["related_name"] or other.plural
+        if not rel["related_name"] and (
+            rel["wildcard"] or typed.count(rel["entity"]) > 1
+        ):
+            heading += f": {other.fields[rel['field']].label} this"
+        related.append(({**rel, "heading": heading}, found))
+    return related
+
+
 def _delete_warning(entity_type: str, doc_id: int) -> str:
     """Text telling how much links to a record, shown beside Delete."""
     records = {
@@ -93,7 +113,8 @@ def _client_data(body: dict) -> dict:
 
 
 def _check_links(entity: EntityDef, data: dict, stored: dict) -> None:
-    """Refuse a new link to a record that does not exist.
+    """Refuse a new link to a record that does not exist, and a successor that is
+    the record itself or one of its predecessors.
 
     Links that were there before may stay: their record can have been deleted.
     """
@@ -105,6 +126,18 @@ def _check_links(entity: EntityDef, data: dict, stored: dict) -> None:
                 continue
             if _resolve_relation(f.target or "*", ref)[1] is None:
                 errors[f.name] = f"there is no record “{ref}”"
+            elif f is entity.successor and "id" in stored:
+                step, seen = ref, set()
+                while step is not None and step not in seen:
+                    if step == stored["id"]:
+                        errors[f.name] = (
+                            "a record cannot succeed itself"
+                            if ref == step
+                            else "this is already a predecessor of the record"
+                        )
+                        break
+                    seen.add(step)
+                    step = (db.table(entity.name).get(step) or {}).get(f.name)
     if errors:
         raise HTTPException(422, detail=errors)
 
@@ -584,22 +617,6 @@ def html_detail(request: Request, entity_type: str, doc_id: int):
     entity = _require_entity(entity_type)
     item = _require_doc(entity_type, doc_id)
 
-    reverse_rels = schema.get_reverse_relations_for(entity_type)
-    typed = [rel["entity"] for rel in reverse_rels if not rel["wildcard"]]
-    related = []
-    for rel in reverse_rels:
-        found = _referencing(rel, entity_type, doc_id)
-        # Any record type may point here: only show the links that exist.
-        if rel["wildcard"] and not found:
-            continue
-        other = schema.get_entity(rel["entity"])
-        heading = rel["related_name"] or other.plural
-        if not rel["related_name"] and (
-            rel["wildcard"] or typed.count(rel["entity"]) > 1
-        ):
-            heading += f": {other.fields[rel['field']].label} this"
-        related.append(({**rel, "heading": heading}, found))
-
     return templates.TemplateResponse(
         request,
         "entity_detail.html",
@@ -607,7 +624,7 @@ def html_detail(request: Request, entity_type: str, doc_id: int):
             **_base_context(entity_type, request),
             "entity": entity,
             "item": item,
-            "related": related,
+            "related": related_records(entity_type, doc_id),
             "docs": documents_about(f"homebase://{entity_type}/{doc_id}"),
         },
     )

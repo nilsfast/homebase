@@ -59,6 +59,13 @@
 {% endif %}
 {% endmacro %}
 
+{# A predecessor exists already: it is chosen, not made. #}
+{% macro choose(rel) -%}
+<button type="button" class="bar-chip" data-action="link-from" data-kind="{{ rel.entity }}" data-field="{{ rel.field }}" data-id="{{ item.id }}" data-label="Predecessor">
+    <i data-lucide="link" class="icon"></i> Predecessor
+</button>
+{%- endmacro %}
+
 {% block content %}
 {% set status = record_status(entity.name, item) %}
 {% set managed = status.managed %}
@@ -120,6 +127,16 @@
     <section class="section" data-refresh="section:">{{ fields(entity.fields.items(), managed, main_note) }}</section>
     {% endif %}
 
+    <div data-refresh=":connections">
+        {% set picture = connections_html(entity.name, item.id) if not entity.junction %}
+        {% if picture and "block-empty" not in picture %}
+        <section class="section">
+            <h2 class="section-label">Connections</h2>
+            {{ picture }}
+        </section>
+        {% endif %}
+    </div>
+
     {# ── Related records ─────────────────── #}
     <div data-refresh=":related">
         {% set nothing = [] %}
@@ -172,9 +189,11 @@
                     </tbody>
                 </table>
             </div>
+            {% if other.successor and rel.field == other.successor.name %}{{ choose(rel) }}{% else %}
             <button type="button" class="bar-chip" data-action="new" data-kind="{{ rel.entity }}" data-prefill="{{ prefill | tojson | forceescape }}">
                 <i data-lucide="{{ 'link' if linking else 'plus' }}" class="icon"></i> {{ new_label }}
             </button>
+            {% endif %}
         </section>
         {% endif %}
         {% endfor %}
@@ -182,11 +201,14 @@
         <div class="add-line section">
             <span>Nothing linked yet:</span>
             {% for rel, prefill, linking in nothing %}
+            {% set other = schema_entities[rel.entity] %}
+            {% if other.successor and rel.field == other.successor.name %}{{ choose(rel) }}{% else %}
             {% set action = "Link" if linking else "New " ~ schema_entities[rel.entity].label | lower %}
             <button type="button" class="bar-chip" title="{{ action }}" aria-label="{{ action }} ({{ rel.heading }})"
                 data-action="new" data-kind="{{ rel.entity }}" data-prefill="{{ prefill | tojson | forceescape }}">
                 <i data-lucide="{{ 'link' if linking else 'plus' }}" class="icon"></i> {{ rel.heading }}
             </button>
+            {% endif %}
             {% endfor %}
         </div>
         {% endif %}
@@ -206,7 +228,7 @@
 
     <section class="section">
         {% set link = "homebase://" ~ entity.name ~ "/" ~ item.id %}
-        <h2 class="section-label">What changed?</h2>
+        <h2 class="section-label">Changelog</h2>
         {{ note_form(link) }}
         <div data-refresh=":timeline">
             {% set timeline = record_timeline(link) %}

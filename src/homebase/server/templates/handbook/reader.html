@@ -19,11 +19,11 @@
         <h1>{{ title }}</h1>
 
         {% if view == "empty" %}
-        <p>There is no family handbook yet.</p>
-        <p>It is one page for the people close to you: what to do, who to call and what not to switch off, if you
+        <p>There is no handbook yet.</p>
+        <p>It is one page for whoever has to step in: what to do, who to call and what not to switch off, if you
             cannot be asked. You start from a list of headings and fill them in at your own pace.</p>
         <form method="post" action="/handbook">
-            <button type="submit">Create the family handbook</button>
+            <button type="submit">Create the handbook</button>
         </form>
 
         {% elif view == "missing" %}

@@ -1,4 +1,4 @@
-{% from "components.html" import nav %}
+{% from "components.html" import nav, current with context %}
 <!doctype html>
 <html lang="en">
 
@@ -8,15 +8,18 @@
     <title>{% block title %}homebase{% endblock %}</title>
     <meta name="htmx-config" content='{"refreshOnHistoryMiss": true}' />
     <script>
-        // Before the first paint, so a hidden side bar never flashes.
+        // Before the first paint, so neither the side bar nor the theme flashes.
         try {
             if (localStorage.getItem("homebase-sidebar") === "hidden") document.documentElement.dataset.sidebar = "hidden";
+            const theme = localStorage.getItem("homebase-theme");
+            if (theme) document.documentElement.dataset.theme = theme;
         } catch { }
     </script>
     <script src="/static/htmx.min.js"></script>
     <script src="/static/lucide.min.js"></script>
     <script type="module" src="/static/app.js"></script>
     <script type="module" src="/static/list.js"></script>
+    <script type="module" src="/static/links.js"></script>
     <script type="module" src="/static/frame.js"></script>
     <link rel="stylesheet" href="/static/style.css" />
     <link rel="stylesheet" href="/static/editor.css" />
@@ -26,12 +29,6 @@
 </head>
 
 <body>
-    {# The row of the page you are on, or of the list it belongs to. syncNav below does the same. #}
-    {% macro current(url) -%}
-    {%- set path = request.url.path -%}
-    {%- if path == url %}aria-current="page"{% elif url != "/" and path.startswith(url.rstrip("/") ~ "/") %}aria-current="true"{% endif -%}
-    {%- endmacro %}
-
     <a class="skip-link" href="#main-content">Skip to content</a>
 
     <nav class="sidebar" aria-label="Main">
@@ -74,20 +71,14 @@
                     <i data-lucide="heart-handshake" class="icon nav-icon bg-rb-1" aria-hidden="true"></i>
                     <span class="nav-item-name">Handbook</span>
                 </a>
-                <div class="nav-row">
-                    <a class="nav-item" {{ nav("/document/") }} {{ current("/document/") }}>
-                        <i data-lucide="book-open" class="icon nav-icon bg-rb-8" aria-hidden="true"></i>
-                        <span class="nav-item-name">Documents</span>
-                        {% if document_count is defined %}<span class="nav-count">{{ document_count() }}</span>{% endif %}
-                    </a>
-                    <a class="icon-button nav-new" {{ nav("/document/new") }} title="New document" aria-label="New document">
-                        <i data-lucide="plus" class="icon" aria-hidden="true"></i>
-                    </a>
+                {# Loaded again when a document is made, renamed, pinned or deleted. #}
+                <div hx-get="/document/sidebar" hx-trigger="hb:documents from:document">
+                    {% include "parts/sidebar_documents.html" %}
                 </div>
             </details>
             <a class="nav-item nav-quiet" data-page {{ nav("/timeline") }} {{ current("/timeline") }}>
                 <i data-lucide="history" class="icon" aria-hidden="true"></i>
-                <span class="nav-item-name">What changed?</span>
+                <span class="nav-item-name">Changelog</span>
             </a>
             {% if deleted_count is defined %}
             <a class="nav-item nav-quiet" data-page {{ nav("/deleted") }} {{ current("/deleted") }}>
@@ -96,6 +87,11 @@
                 <span class="nav-count" id="count-_trash" data-refresh="count-_trash">{{ deleted_count() or "" }}</span>
             </a>
             {% endif %}
+        </div>
+        <div class="theme-switch needs-js" role="group" aria-label="Theme">
+            {% for theme, label, icon in [("", "Same as the system", "monitor"), ("light", "Light", "sun"), ("dark", "Dark", "moon")] %}
+            <button type="button" class="icon-button" data-action="theme" data-value="{{ theme }}" aria-pressed="false" title="{{ label }}" aria-label="{{ label }}"><i data-lucide="{{ icon }}" class="icon" aria-hidden="true"></i></button>
+            {% endfor %}
         </div>
     </nav>
     <script>
@@ -133,6 +129,7 @@
         // Re-init Lucide icons and extract partial title after every HTMX swap.
         document.addEventListener("htmx:afterSwap", (e) => {
             lucide.createIcons();
+            syncNav();
             const titleEl = e.target.querySelector?.(".htmx-title");
             if (titleEl) {
                 document.title = titleEl.textContent.trim();

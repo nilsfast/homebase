@@ -105,9 +105,9 @@ sent at all, so if it already has a record, that record is shown as missing.
   what it is for: all the `documentation` fields below are empty. Fill one in,
   by label or by hand.
 
-## What changed?
+## Changelog
 
-Each run adds what it noticed to the page **What changed?**, and to the pages of
+Each run adds what it noticed to the page **Changelog**, and to the pages of
 the record and its host: containers that appeared, went missing or came back, and
 changed facts with the old and new value, or for a list, such as ports, what was
 added and removed. An unchanged run adds nothing, and the first run of a host adds

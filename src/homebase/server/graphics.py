@@ -2,7 +2,7 @@
 of the start page.
 
 Everything is HTML and inline SVG made here, without JavaScript, so a chart works
-in documents, in the family handbook, on paper and in the PDF. templates/blocks/
+in documents, in the handbook, on paper and in the PDF. templates/blocks/
 chart.html draws what this module works out; static/graphics.css colours it.
 """
 
@@ -225,7 +225,7 @@ def _default_by(entity: EntityDef, records: list[dict], form: str | None) -> str
     if form == "map":
         relations = sorted(
             (f for f in listed if f.type == FieldType.RELATION),
-            key=lambda f: f.target == "*",
+            key=lambda f: (f.target == "*", f is entity.successor),
         )
         return next(
             (f.name for f in relations if filled(f)),

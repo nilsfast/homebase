@@ -6,6 +6,7 @@ table or value is a line of its own:
     {{table service status=active show:name,host only:filled}}
     {{value host/1 ip}}
     {{chart service by:status as:donut}}
+    {{connections service/3}}
 
 An item that cannot be written like that becomes {{json {...}}}, so opening and
 saving a document never loses anything.
@@ -68,14 +69,21 @@ def parse_command(line: str) -> dict | None:
         if not isinstance(item, dict):
             raise ValueError("This is not a content item.")
         return item
-    if name not in ("table", "value", "chart"):
+    if name not in ("table", "value", "chart", "connections"):
         raise ValueError(
-            f"There is no command “{name}”. Try “table”, “value” or “chart”."
+            f"There is no command “{name}”. "
+            "Try “table”, “value”, “chart” or “connections”."
         )
     try:
         first, *words = shlex.split(rest)
     except ValueError as error:
         raise ValueError("A quotation mark is missing.") from error
+    if name == "connections":
+        kind, _, number = first.partition("/")
+        if words:
+            raise ValueError("Write it like this: {{connections type/number}}")
+        ref = f"homebase://{_entity_name(kind)}/{number}"
+        return validate_block({"type": "connections", "ref": ref})
     if name == "value":
         kind, _, number = first.partition("/")
         if len(words) != 1:
@@ -133,6 +141,9 @@ def to_command(item: dict) -> str:
         if valid["type"] == "field":
             ref = valid["ref"].removeprefix("homebase://")
             line = f"{{{{value {_quote(ref)} {_quote(valid['field'])}}}}}"
+        elif valid["type"] == "connections":
+            ref = valid["ref"].removeprefix("homebase://")
+            line = f"{{{{connections {_quote(ref)}}}}}"
         else:
             filters = [
                 f"{_quote(field)}={_quote(_as_text(value))}"

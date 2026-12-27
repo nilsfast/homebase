@@ -9,8 +9,8 @@ import {
     startCompletion, syntaxHighlighting, syntaxTree, tags as t, undo,
 } from "./codemirror.js";
 import {
-    api, button, createItems, createRecord, deleteWithUndo, getSchema, h, icon, keys, linkItems, links, loadLinks, navigate, pick,
-    pickValue, pickable, rank, toast, copy,
+    api, button, createItems, createRecord, deleteWithUndo, documentsChanged, getSchema, h, icon, keys, linkItems, links, loadLinks, navigate, pick,
+    pickConnections, pickValue, pickable, rank, toast, copy,
 } from "./app.js";
 import { blockBar, datedItems, entityItems } from "./blockbar.js";
 
@@ -318,7 +318,7 @@ class CommandWidget extends WidgetType {
                     replaceBlock(view, dom, answer.line);
                 } catch (error) { toast(error.message); }
             },
-            record: () => pickValue((line) => replaceBlock(view, dom, line)),
+            record: () => (item.type === "connections" ? pickConnections : pickValue)((line) => replaceBlock(view, dom, line)),
             source: () => editSource(view, dom),
         });
     }
@@ -687,6 +687,7 @@ const slashSource = (withBlocks) => async (context) => {
             const schema = await getSchema();
             options.push(
                 option("Value of a record", "tag", (v) => pickValue((line) => insertBlock(v, line)), { section: live, words: "field live" }),
+                option("Connections chart", "waypoints", (v) => pickConnections((line) => insertBlock(v, line)), { section: live, words: "graph network depends needs diagram record" }),
                 option("Lifecycle chart", "chart-gantt", (v) => pick({
                     placeholder: "The lifecycle of what?",
                     items: datedItems(schema).map((e) => ({ ...e, run: () => insertBlock(v, `{{chart ${e.entity} as:lifecycle size:large}}`) })),
@@ -1217,6 +1218,7 @@ export function mountDocument(root) {
                     body: { ...Object.fromEntries(dirty.map((k) => [k, sent[k]])), version: stored.version },
                 });
             }
+            if (dirty.includes("title") || !stored.version) documentsChanged();
             stored = { ...sent, version: answer.version };
             keepDraft();
             if (!changed().length) say("Saved", "ok");
@@ -1253,6 +1255,19 @@ export function mountDocument(root) {
 
     const flush = () => { if (changed().length) save(); };
 
+    const pin = button("Pin to the side bar", "pin", async () => {
+        await save();
+        if (!id) return toast("Write something first");
+        const pinned = !root.hasAttribute("pinned");
+        try {
+            await api(`/api/document/${id}`, { method: "PUT", body: { pinned } });
+        } catch (error) { return toast(error.message); }
+        root.toggleAttribute("pinned", pinned);
+        pin.setAttribute("aria-pressed", pinned);
+        documentsChanged();
+        toast(pinned ? "Pinned to the side bar" : "No longer in the side bar");
+    }, { "aria-pressed": String(root.hasAttribute("pinned")) });
+
     async function menu() {
         await save();
         const handbook = root.hasAttribute("handbook");
@@ -1261,8 +1276,8 @@ export function mountDocument(root) {
             items: [
                 { name: "Shortcuts and commands", icon: "keyboard", run: showShortcuts },
                 { name: "Copy as Markdown", icon: "copy", run: () => copy(`# ${now.title}\n\n${now.markdown}`) },
-                handbook ? { name: "Open the family view", icon: "heart-handshake", run: () => navigate("/handbook") }
-                    : id && { name: "Use as family handbook", icon: "heart-handshake", run: () => api(`/api/document/${id}/handbook`, { method: "POST" }).then(() => { root.setAttribute("handbook", ""); toast("This is now the family handbook"); }, (e) => toast(e.message)) },
+                handbook ? { name: "Open the reader view", icon: "heart-handshake", run: () => navigate("/handbook") }
+                    : id && { name: "Use as handbook", icon: "heart-handshake", run: () => api(`/api/document/${id}/handbook`, { method: "POST" }).then(() => { root.setAttribute("handbook", ""); toast("This is now the handbook"); }, (e) => toast(e.message)) },
                 handbook && { name: "Print or save as PDF", icon: "printer", run: () => navigate("/handbook/print") },
                 id && { name: "Delete document", icon: "trash-2", danger: true, run: remove },
             ].filter(Boolean),
@@ -1299,7 +1314,7 @@ export function mountDocument(root) {
         }
         root.replaceChildren(
             h("div", { class: "doc-bar" }, h("a", { href: "/document/", onclick: (e) => { e.preventDefault(); navigate("/document/"); } }, "Documents"), status,
-                button("More", "ellipsis", menu)),
+                pin, button("More", "ellipsis", menu)),
             banner, title, description, related, body);
         view = await createEditor({
             parent: body, doc: now.markdown, label: "Document text",

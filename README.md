@@ -11,13 +11,13 @@ homebase keeps track of what runs in your homelab and how to look after it. You 
 
 - **Inventory you define.** Entity types and their fields come from a [YAML file](docs/schema.md), not from the code. The example has services and hosts; you can add domains, subscriptions or anything else.
 - **Links between things.** A service points to its host, and the host page lists its services. Lists can be searched and filtered.
-- **A graph** of all services: a box per host, arrows for what needs what. Select one to see what stops working without it.
+- **A dependency graph**, read from left to right. Select a record to highlight what it depends on and what requires it.
 - **Documents.** You write on the finished page: no edit mode, no Save button. Type `/` for headings, boxes, tables and live lists from your inventory, `[[` to link a record. See [Writing](docs/writing.md).
 - **Records.** Click a value to change it. Every change can be undone from the message that confirms it.
 - **Ctrl+K** jumps to any record, document or action.
-- **A family handbook** for the people close to you, readable on screen, on paper and as a PDF.
+- **A handbook** for whoever has to step in when you cannot be asked, readable on screen, on paper and as a PDF.
 - **Facts that update themselves.** A [collector](docs/collector.md) reads the Docker containers on your hosts.
-- **What changed?** A timeline of new, vanished and updated containers, with your own notes from the web page or the terminal.
+- **A changelog**: a timeline of new, vanished and updated containers, with your own notes from the web page or the terminal.
 - **A start page** that shows what needs attention: undescribed or vanished services, a silent collector, an old PDF copy, renewal dates.
 - **Web interface, JSON API and command line.** All use the same data.
 
@@ -72,9 +72,9 @@ Either way, open <http://localhost:8000> on the same machine. To reach it from e
 - **Back up the database and your `schema.yaml`.** Everything you enter is in one file, `data/db.json` (`/data/db.json` in Docker). It can be copied while homebase runs.
 - **Keep a copy of the handbook somewhere else.** A PDF that only exists on the server is lost with the server.
 
-## The family handbook
+## The handbook
 
-One document is the starting point for relatives. The start page has a button to create it from a template: who to call, what can be switched off, where the photos are, what costs money, how to get into the password manager, and what the devices are. Each section says what to write. You can also mark a document of your own as the handbook.
+One document is the starting point for someone who did not build the setup. The start page has a button to create it from a template: who to call, what can be switched off, where the photos are, what costs money, how to get into the password manager, and what the devices are. Each section says what to write. You can also mark a document of your own as the handbook.
 
 The reader view at `/handbook` has no edit buttons and no jargon. Entity types with the [`handover` section](docs/schema.md#ready-made-sections) add plain questions to their records, such as "What happens if it is switched off?", and the template shows the answers in tables.
 

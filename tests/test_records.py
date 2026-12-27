@@ -151,3 +151,38 @@ def test_a_new_link_needs_an_existing_record(base_url: str) -> None:
     _send("DELETE", f"{api}/host/{host}", {})
     kept = {"host": host, "depends_on": [ref], "port": 1}
     assert _send("PUT", f"{api}/service/{made}", kept) == {"id": made}
+
+
+def test_successor_and_predecessors(base_url: str) -> None:
+    from fastapi import HTTPException
+
+    from homebase.core.config import db
+    from homebase.core.schema import Schema
+    from homebase.server.graph import connections
+    from homebase.server.inventory import api_update_entity
+
+    old, mid, new = (
+        db.table("host").create({"name": f"succession-{n}"}) for n in range(3)
+    )
+    api_update_entity("host", old, {"successor": mid})
+    api_update_entity("host", mid, {"successor": new})
+    for wrong, reason in ((new, "itself"), (old, "predecessor"), (mid, "predecessor")):
+        with pytest.raises(HTTPException) as error:
+            api_update_entity("host", new, {"successor": wrong})
+        assert reason in error.value.detail["successor"]  # type: ignore[index]
+
+    found = {
+        g["label"]: [r["id"] for r in g["records"]]
+        for g in connections("host", mid)["groups"]
+    }
+    assert found == {"Successor": [new], "Predecessors": [old]}
+
+    # A field of that name in somebody's schema stays theirs.
+    own = {"enabled_sections": ["lifecycle_status"]}
+    for more in (
+        {"information": {"additional_fields": {"successor": "string"}}},
+        {"sections": {"x": {"fields": {"successor": "string"}}}},
+    ):
+        entity = Schema({"entities": {"thing": own | more}}).get_entity("thing")
+        assert entity.successor is None and not entity.relation_fields
+        assert entity.fields["successor"].type.value == "string"

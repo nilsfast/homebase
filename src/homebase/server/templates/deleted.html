@@ -3,7 +3,7 @@
 {% from "components.html" import page_head, empty %}
 {% block content %}
 {# Buttons are handled in static/list.js. #}
-<div data-refresh="deleted">
+<div class="page-column" data-refresh="deleted">
 {% call page_head("Recently deleted") %}
 {% if entries %}<button type="button" class="btn btn-ghost needs-js" data-action="empty-trash" data-before="{{ newest }}">Empty</button>{% endif %}
 {% endcall %}

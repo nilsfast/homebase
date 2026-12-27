@@ -1,11 +1,11 @@
 {% extends base_template %}
-{% block title %}What changed? — homebase{% endblock %}
+{% block title %}Changelog — homebase{% endblock %}
 {% from "components.html" import nav, page_head %}
 {% from "parts/timeline.html" import note_form, events %}
 {% block content %}
 {% macro page_url(start) %}/timeline?offset={{ start }}{% if about %}&record={{ about | urlencode }}{% endif %}{% endmacro %}
-<div class="timeline-page">
-    {{ page_head("What changed?", [(name, url)] if url else None) }}
+<div class="page-column">
+    {{ page_head("Changelog", [(name, url)] if url else None) }}
     {% if about and not url %}<p class="hint">{{ name }} (deleted)</p>{% endif %}
     {% if url or not about %}{{ note_form(about) }}{% endif %}
     <div data-refresh="timeline">

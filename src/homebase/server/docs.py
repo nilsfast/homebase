@@ -21,8 +21,8 @@ from homebase.server.helpers import (
 
 router = APIRouter()
 
-# Sidebar count, in every page that extends base.html
-templates.env.globals["document_count"] = lambda: len(db.docs.all())
+# Sidebar count and pinned documents, in every page that extends base.html
+templates.env.globals["all_documents"] = db.docs.all
 
 
 def _get_doc(id: int) -> dict:
@@ -103,6 +103,11 @@ def html_get_docs(request: Request):
     )
 
 
+@router.get("/document/sidebar", response_class=HTMLResponse)
+def html_sidebar_documents(request: Request):
+    return templates.TemplateResponse(request, "parts/sidebar_documents.html")
+
+
 @router.get("/document/new", response_class=HTMLResponse)
 def html_new_doc(request: Request, related: list[str] = Query([])):
     """An empty page. The document is created when something is typed."""
@@ -169,6 +174,10 @@ def api_update_doc(id: int, body: dict):
         changes["title"] = body["title"].strip() or UNTITLED
     if "description" in body:
         changes["description"] = body["description"].strip()
+    if "pinned" in body:
+        if not isinstance(body["pinned"], bool):
+            raise HTTPException(422, "pinned must be true or false")
+        changes["pinned"] = body["pinned"] or None
     if "related" in body:
         related = body["related"]
         if not isinstance(related, list) or not all(

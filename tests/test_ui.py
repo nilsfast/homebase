@@ -114,3 +114,12 @@ def test_side_bar_icons_are_visible_in_both_modes() -> None:
                 ink = _mix(ink, c["text"], 0.7)
             for background in (bar, active, c["bg"]):
                 assert _contrast(ink, background) >= 3, (mode, n, background)
+
+
+def test_dark_charts_are_the_same_by_choice_and_by_system() -> None:
+    dark = re.findall(
+        r":root(?::not\(\[data-theme\]\)|\[data-theme=\"dark\"\]) \.chart \{(.*?)\}",
+        CSS["graphics.css"],
+        re.S,
+    )
+    assert len(dark) == 2 and dark[0] == dark[1]

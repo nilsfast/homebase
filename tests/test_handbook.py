@@ -1,4 +1,4 @@
-"""The family handbook and its reader pages."""
+"""The handbook and its reader pages."""
 
 import json
 from urllib.error import HTTPError
@@ -24,7 +24,7 @@ def test_create_mark_and_read(base_url: str) -> None:
 
     before = get_handbook()
     if before is None:
-        assert "Create the family handbook" in _get(f"{base_url}/handbook")
+        assert "Create the handbook" in _get(f"{base_url}/handbook")
 
     created = _post(f"{base_url}/api/handbook")["id"]
     other = None

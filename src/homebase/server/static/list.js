@@ -1,5 +1,5 @@
 // List pages: the filter bar, moving between cells, deleting a row, "Recently deleted".
-import { actions, api, copy, count, deleteWithUndo, getSchema, h, navigate, pickColumns, pickFilter, pickFilterValue, refreshPage, toast } from "./app.js";
+import { actions, api, copy, count, deleteWithUndo, documentsChanged, getSchema, h, navigate, pickColumns, pickFilter, pickFilterValue, refreshPage, toast } from "./app.js";
 
 /* ── Filter bar: the state is the address, so Back works ── */
 
@@ -29,6 +29,15 @@ Object.assign(actions, {
     "filter-value": withEntity((el, entity) => pickFilterValue(entity, el.dataset.name, (value) => show({ [el.dataset.name]: value }, el.id))),
     columns: withEntity((el, entity) => pickColumns(entity, el.dataset.columns.split(","), (columns) => show({ _show: columns.join(",") }, el.id))),
     "copy-table": (el) => copy(el.dataset.line, "Copied. Paste it into a document"),
+    pin: async (el) => {
+        const { url } = el.dataset;
+        try {
+            await api(url, { method: "PUT", body: { pinned: el.getAttribute("aria-pressed") !== "true" } });
+        } catch (error) { return toast(error.message); }
+        documentsChanged();
+        await refreshPage();
+        document.querySelector(`.row-pin[data-url="${CSS.escape(url)}"]`)?.focus();
+    },
     "delete-row": (el) => {
         const row = el.closest("tr, li");
         const at = [...row.parentElement.children].indexOf(row);
@@ -157,6 +166,7 @@ Object.assign(actions, {
             await api(`${url}/restore`, { method: "POST" });
             count(kind, 1);
             count("_trash", -1);
+            documentsChanged();
             toast(`${name} restored`, () => navigate(open), "Open");
         } catch (error) { toast(`Not restored: ${error.message}`); }
         await afterRemoval(at);

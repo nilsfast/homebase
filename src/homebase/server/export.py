@@ -17,6 +17,7 @@ from homebase.server.blocks import (
     long_date,
     query_records,
     record_fields,
+    render_block,
     render_blocks,
     validate_block,
 )
@@ -30,7 +31,7 @@ _REFERENCE = re.compile(r"homebase://([\w-]+)/(\d{1,18})(?!\d)")
 _STALE_AFTER = 2 * 24 * 3600
 
 _NO_HANDBOOK = """<!doctype html><html lang="en"><meta charset="utf-8">
-<title>No handbook yet</title><h1>There is no family handbook yet</h1>
+<title>No handbook yet</title><h1>There is no handbook yet</h1>
 <p>Nothing can be printed until one document is marked as the handbook.
 <a href="/handbook">Create the handbook</a>.</p></html>"""
 
@@ -69,6 +70,8 @@ def _references(doc: dict) -> tuple[set[tuple[str, int]], set[int]]:
                 chart_html(validate_block(item), lambda *ref: records.add(ref))
             except ValueError:
                 continue
+        elif item.get("type") == "connections":
+            render_block(item, lambda *ref: records.add(ref))
     documents = set()
     for kind, number in _REFERENCE.findall(" ".join(map(str, texts))):
         if kind in schema.entities:

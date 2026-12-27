@@ -13,12 +13,30 @@ function toggleSidebar() {
     }
 }
 
+/** "light", "dark" or "" for what the system says. Kept in this browser. */
+function setTheme(theme) {
+    const root = document.documentElement;
+    if (theme) root.dataset.theme = theme;
+    else delete root.dataset.theme;
+    try {
+        if (theme) localStorage.setItem("homebase-theme", theme);
+        else localStorage.removeItem("homebase-theme");
+    } catch { /* not remembered */ }
+    showTheme();
+}
+const themes = [...document.querySelectorAll(".theme-switch button")];
+function showTheme() {
+    for (const b of themes) b.setAttribute("aria-pressed", b.dataset.value === (document.documentElement.dataset.theme || ""));
+}
+showTheme();
+
 const kinds = async () => Object.values((await getSchema()).entities).filter((e) => !e.junction);
 // The schema cannot be read: the start page lists everything too.
 const home = () => navigate("/");
 
 Object.assign(actions, {
     sidebar: toggleSidebar,
+    theme: (el) => setTheme(el.dataset.value),
     create: () => kinds().then((all) => pick({
         placeholder: "New…",
         items: [
@@ -33,8 +51,19 @@ Object.assign(actions, {
                 name: e.plural, icon: e.icon, color: e.color_id, hint: document.getElementById(`count-${e.name}`)?.textContent,
                 run: () => navigate(`/inventory/${e.name}`),
             })),
-            { name: "Family handbook", icon: "heart-handshake", color: 1, run: () => navigate("/handbook") },
+            { name: "Handbook", icon: "heart-handshake", color: 1, run: () => navigate("/handbook") },
+            ...sidebarPages("[data-pinned]"),
             ...sidebarPages(),
+            {
+                name: "Theme", icon: "sun-moon",
+                run: () => pick({
+                    placeholder: "Theme…",
+                    items: themes.map((b) => ({
+                        name: b.title, icon: { light: "sun", dark: "moon" }[b.dataset.value] || "monitor",
+                        hint: b.getAttribute("aria-pressed") === "true" ? "Now" : "", run: () => setTheme(b.dataset.value),
+                    })),
+                }),
+            },
         ],
     }), home),
 });
