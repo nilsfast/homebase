@@ -22,7 +22,7 @@ kbd { font: 500 var(--size-12)/1 var(--font); padding: 3px 6px; border: 1px soli
 .doc-status[data-kind="ok"] { animation: settle 2.5s forwards; }
 .doc-status[data-kind="bad"] { color: var(--bad); font-weight: 600; }
 @keyframes settle { 60% { opacity: 1; } to { opacity: .45; } }
-.doc-title { font-size: var(--size-34); font-weight: 700; line-height: 1.2; letter-spacing: -.02em; outline: none; overflow-wrap: anywhere; }
+.doc-title { font-size: var(--size-22); font-weight: 600; line-height: 1.3; outline: none; overflow-wrap: anywhere; }
 .doc-description { margin-top: 8px; font-size: var(--size-15); color: var(--text-dim); outline: none; overflow-wrap: anywhere; }
 :is(.doc-title, .doc-description):empty::before { content: attr(data-placeholder); color: var(--text-dim); cursor: text; }
 .doc-related { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 16px 0 24px; padding-bottom: 20px; border-bottom: 1px solid var(--line-soft); }
@@ -210,7 +210,6 @@ hb-field.badge { display: inline-flex; align-items: center; margin: 0; padding: 
 @media (hover: none) { .field-edit, .doc-chip .icon-button, .cm-copy { opacity: 1; } }
 @media (max-width: 768px) {
     .doc { padding: 0 0 40vh; }
-    .doc-title { font-size: var(--size-22); }
     .doc .cm-editor { margin-left: 0; padding-left: 0; }
     .doc .cm-handle { left: auto; right: 0; background: var(--bg); border-radius: var(--radius-6); box-shadow: 0 1px 5px color-mix(in srgb, var(--shade) 15%, transparent); padding: 0; }
     .doc .cm-drop { left: 0; }
