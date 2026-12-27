@@ -2,6 +2,8 @@
 
 import io
 import json
+import os
+import subprocess
 import sys
 import threading
 import types
@@ -246,3 +248,51 @@ def test_wide_list_and_ascii_output(stub: str, monkeypatch: pytest.MonkeyPatch) 
         assert run(monkeypatch, "--api", stub, "thing", "list", "-o", output) == 0
         out.flush()
         assert expected in out.buffer.getvalue()  # type: ignore[attr-defined]
+
+
+def _serve(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """`homebase serve` in `cwd`, up to the point where it would start to listen."""
+    code = (
+        "import uvicorn; uvicorn.run = lambda *a, **k: None; "
+        "from homebase.cli import main; main()"
+    )
+    env = {k: v for k, v in os.environ.items() if not k.startswith("HOMEBASE_")}
+    return subprocess.run(
+        [sys.executable, "-c", code, "serve", *args],
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+def test_first_start(tmp_path: Path) -> None:
+    example = (Path(__file__).parents[1] / "schema.yaml").read_bytes()
+    first = _serve(tmp_path)
+    assert first.returncode == 0, first.stderr
+    assert "Created" in first.stdout and "serving" in first.stdout
+    schema = tmp_path / "schema.yaml"
+    assert schema.read_bytes() == example
+
+    schema.write_bytes(example + b"# mine\n")
+    again = _serve(tmp_path)
+    assert again.returncode == 0 and "Created" not in again.stdout
+    assert schema.read_bytes() == example + b"# mine\n"
+
+
+def test_missing_schema_that_was_asked_for(tmp_path: Path) -> None:
+    result = _serve(tmp_path, "--schema", "typo.yaml")
+    assert result.returncode != 0 and "typo.yaml" in result.stderr
+    assert "serving" not in result.stdout and not list(tmp_path.iterdir())
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes anywhere")
+def test_first_start_in_read_only_folder(tmp_path: Path) -> None:
+    tmp_path.chmod(0o500)
+    try:
+        result = _serve(tmp_path)
+    finally:
+        tmp_path.chmod(0o700)
+    assert result.returncode != 0 and "cannot create" in result.stderr
+    assert "Traceback" not in result.stderr

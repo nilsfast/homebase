@@ -7,7 +7,8 @@ WORKDIR /app
 # Dependencies first, so that code changes do not reinstall them.
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --extra pdf --no-install-project
-COPY README.md ./
+# schema.yaml is what src/homebase/example-schema.yaml links to.
+COPY README.md LICENSE schema.yaml ./
 COPY src ./src
 RUN uv sync --frozen --no-dev --extra pdf --no-editable
 
