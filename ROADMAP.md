@@ -12,7 +12,10 @@ Reproduced on 2026-12-26 against a temporary database.
 
 - **The handbook template is English only.** So are the interface and the headings of the print page.
 - **The collector covers only Docker.** Everything else is documented by hand.
-- **The interface has no common language yet.** The editor works differently from lists, forms and search. The [UI plan](docs/ui-plan.md) describes one and the order of the work.
+- **The interface has not been tried on people.** Watch a homelabber and someone who is not: document a new service with a live table and a link (under 2 minutes), correct an IP address (under 10 seconds), find in the handbook and on paper what to do when the internet is down (under 1 minute).
+- **Photos cannot be added in the new-record form.** Only on the record's page afterwards.
+- **A reader can open every record and document** in the read-only handbook view when they know its address, not only those the handbook links to.
+- **Unused photos are never deleted.**
 
 ## Later
 
