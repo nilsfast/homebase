@@ -25,6 +25,7 @@
 ```yaml
 tags:
   critical: { label: Critical }
+  priority: { label: Priority, options: [High, Medium, Low] }
 
 entities:
   host:
@@ -52,7 +53,7 @@ entities:
 | Key | Meaning |
 | --- | --- |
 | `entities` | Required. The things you record, by internal name. |
-| `tags` | Yes/no labels added to every entity type that uses sections. Shown as chips. |
+| `tags` | Labels added to every entity type that uses sections, except assessments. Yes/no, or with `options` one of several values. Shown under the record's title once set, and set from "Tags…" in the record's … menu. |
 | `globals.strict_fields` | `true` rejects fields the schema does not define. By default they are stored as they are. |
 | `collector` | Where collected facts go, see [Collector](#collector). |
 | `checks` | Settings of the Checks page, see [Checks](#checks). |
@@ -74,7 +75,7 @@ entities:
 | `junction` | | Marks a type that only connects two others, see below |
 | `assessment` | | Marks a type whose records answer questions about another record, see [Assessments](#assessments) |
 
-Every type that uses `information`, `enabled_sections` or `sections` starts with an Information section containing `name` (required), `description` and the tags.
+Every type that uses `information`, `enabled_sections` or `sections` starts with an Information section containing `name` (required) and `description`, and has the tags unless it is an assessment.
 
 Older schemas can put `fields` directly under the entity type instead. Such a type gets no default fields, tags or sections.
 
@@ -168,7 +169,7 @@ homebase adds two required fields: `subject`, the record it is about, and `asses
 - **The subject's page** compares the last four side by side, newest first, and marks the answers that changed. Questions none of them answered are only counted. With `every`, it says when the next one is due. "Repeat with the last answers" fills in the form from the newest one.
 - **Checks page:** with `every`, each assessment type lists what is due, with a button for a new one. With `of: service` that includes services never assessed. With `of: "*"` it covers only records assessed before. Planned and retired records are left out. More than another `every` days overdue is urgent.
 
-Not allowed in an assessment type: `junction`, `fields` directly under the type (use `sections`), your own section called `assessment`, and fields or tags called `subject` or `assessed_on`.
+Not allowed in an assessment type: `junction`, `fields` directly under the type (use `sections`), your own section called `assessment`, and fields called `subject` or `assessed_on`. Assessments have no tags.
 
 **Rewording a question also changes the wording shown for old answers.** When the meaning changes, add a new field instead.
 
@@ -201,7 +202,7 @@ These work for every type:
 | `default` | | Used when no value is given |
 | `searchable` | `true` | `false` leaves a text field out of search |
 | `hidden` | `false` | Leaves the field out of the automatically chosen `list_columns` |
-| `display` | | `chips` shows a `boolean` as a tag. It has no effect on other types. |
+| `display` | | `chips` makes a `boolean` or `enum` field a tag: shown under the title once set, not among the fields. It has no effect on other types. |
 
 ### Relations
 

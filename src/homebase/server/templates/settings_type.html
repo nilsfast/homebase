@@ -171,7 +171,7 @@
     <h3 class="set-group">Information</h3>
     <ul class="set-list">
         {% for f in info_fields.values() %}{{ locked(f.label, f.type, f.required) }}{% endfor %}
-        {% if parsed.tags %}{{ locked("Tags", "tags") }}{% endif %}
+        {% if parsed.tags and not e.assessment %}{{ locked("Tags", "tags") }}{% endif %}
     </ul>
     {{ field_rows(groups[0][0], (raw.get("information") or {}).get("additional_fields"), groups) }}
     <div data-list="sections">

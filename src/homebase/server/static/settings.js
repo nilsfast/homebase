@@ -750,8 +750,12 @@ customElements.define("hb-settings", class extends HTMLElement {
             },
             "new-tag": (el, path) => {
                 const { label, name, rows } = naming();
-                ask("New tag", rows, "New tag", () => this.save(
-                    () => [{ op: "add", path: [...path, name.value], value: { label: label.value.trim() } }],
+                const values = h("textarea", { rows: 3 });
+                ask("New tag", [...rows, row("Values", values, "One per line. Empty: yes/no")], "New tag", () => this.save(
+                    () => {
+                        const options = lines(values.value);
+                        return [{ op: "add", path: [...path, name.value], value: { label: label.value.trim(), ...(options.length && { options }) } }];
+                    },
                     "Tag added", { focus: JSON.stringify(["", [...path, name.value, "label"]]) }));
             },
             "new-rule": () => {

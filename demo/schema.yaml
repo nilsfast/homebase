@@ -1,7 +1,7 @@
 # Demo schema with made-up data in db.json next to it:
 #   uv run homebase serve --schema demo/schema.yaml --db demo/db.json
 tags:
-    criticality: { label: Critical }
+    criticality: { label: Criticality, options: [High, Medium, Low] }
     danger: { label: Dangerous }
 
 entities:
@@ -181,7 +181,7 @@ checks:
         - label: Backups
           entity: service
           linked_by: backup.covers
-          where: { criticality: true }
+          where: { criticality: High }
 
 collector:
     docker:

@@ -227,6 +227,8 @@ def _no(why: str):
 def _refuse_tag(tag: str, names: dict[str, set[str]]) -> None:
     """A new tag must not have the name of a field: it becomes a field itself."""
     for kind, fields in names.items():
+        if schema.entities[kind].assessment:  # they have no tags
+            continue
         if tag in fields and tag not in schema.tags:
             label = schema.entities[kind].label
             _no(f"{label} already has a field “{tag}”. Use another name.")

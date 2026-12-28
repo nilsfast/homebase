@@ -443,6 +443,14 @@ class FieldDef:
     def is_relation(self) -> bool:
         return self.type == FieldType.RELATION
 
+    @property
+    def is_tag(self) -> bool:
+        """Managed as a tag: shown under the record's title, not among its fields."""
+        return self.display == "chips" and self.type in (
+            FieldType.BOOLEAN,
+            FieldType.ENUM,
+        )
+
     def can_show(self, value: Any) -> bool:
         """Whether a stored value can be shown as this type. After a schema change
         it may not; then it is shown as plain text."""
@@ -487,6 +495,8 @@ class FieldDef:
             d["related_name"] = self.related_name
         if self.display:
             d["display"] = self.display
+        if self.is_tag:
+            d["tag"] = True
         # Forward any extra keys the user put in the field def
         extras = {
             k: v
@@ -504,6 +514,7 @@ class FieldDef:
                 "related_name",
                 "label",
                 "display",
+                "tag",
             }
         }
         d.update(extras)
@@ -513,18 +524,31 @@ class FieldDef:
 class TagDef:
     """A globally defined tag category available across all entities."""
 
-    __slots__ = ("name", "label")
+    __slots__ = ("name", "label", "options")
 
     def __init__(self, name: str, raw: dict):
         self.name = name
         self.label = _name_text(raw, "label", name.replace("_", " ").title())
+        # With options a tag has one of these values, without it is yes/no.
+        self.options = raw.get("options", [])
+        if "options" in raw:
+            try:
+                FieldDef(name, {"type": "enum", "options": self.options})
+            except SchemaError as e:
+                raise SchemaError(str(e).replace("field", "tag", 1)) from None
 
     def to_field_raw(self) -> dict:
         """Return a field definition dict suitable for use in an entity section."""
-        return {"type": "boolean", "label": self.label, "display": "chips"}
+        raw = {"type": "boolean", "label": self.label, "display": "chips"}
+        if self.options:
+            raw |= {"type": "enum", "options": self.options}
+        return raw
 
     def to_dict(self) -> dict:
-        return {"label": self.label}
+        d: dict[str, Any] = {"label": self.label}
+        if self.options:
+            d["options"] = self.options
+        return d
 
 
 class SectionDef:
@@ -629,7 +653,7 @@ class EntityDef:
         except SchemaError as e:
             raise SchemaError(f"Entity '{name}', assessment: {e}") from None
         if self.assessment:
-            self._check_assessment(raw, tags or {})
+            self._check_assessment(raw)
         color = str(raw.get("color_id"))  # anything but 1 to 12: assigned in order
         colors = map(str, range(1, MAX_COLORS + 1))
         self.color_id = int(color) if color in colors else None
@@ -639,7 +663,8 @@ class EntityDef:
         if self.assessment or any(
             k in raw for k in ("information", "enabled_sections", "sections")
         ):
-            self._build_from_sections(raw, tags or {})
+            # Assessments have no tags.
+            self._build_from_sections(raw, {} if self.assessment else tags or {})
         else:
             self._build_from_flat_fields(raw)
 
@@ -659,7 +684,9 @@ class EntityDef:
         if not self.list_columns and self.assessment:
             first = [Assessment.SUBJECT, Assessment.DATE]
             rest = [
-                n for n, f in self.fields.items() if not f.hidden and n not in first
+                n
+                for n, f in self.fields.items()
+                if not (f.hidden or f.is_tag) and n not in first
             ]
             rest.remove(self.display_field) if self.display_field in rest else None
             self.list_columns = [*first, *rest][:4]
@@ -670,7 +697,7 @@ class EntityDef:
                     self.fields.values(),
                     key=lambda f: (not f.required, f.name),
                 )
-                if not f.hidden and f.name != self.display_field
+                if not (f.hidden or f.is_tag) and f.name != self.display_field
             ][:4]
         # The title column links to the record, so every list needs it
         if self.display_field not in self.list_columns:
@@ -686,7 +713,7 @@ class EntityDef:
                     f"Entity '{name}': junction must contain 'left' and 'right' keys"
                 )
 
-    def _check_assessment(self, raw: dict, tags: dict[str, TagDef]) -> None:
+    def _check_assessment(self, raw: dict) -> None:
         where = f"Entity '{self.name}', assessment"
         if "junction" in raw:
             raise SchemaError(f"{where}: a type cannot also be a junction; remove one")
@@ -701,14 +728,13 @@ class EntityDef:
                 "rename yours"
             )
         info = (raw.get("information") or {}).get("additional_fields") or {}
-        own = [*tags, *info]
+        own = [*info]
         for section in sections.values():
             own += (section or {}).get("fields") or {}
         for taken in (Assessment.SUBJECT, Assessment.DATE):
             if taken in own:
                 raise SchemaError(
-                    f"{where}: homebase adds the field '{taken}', "
-                    "rename your field or tag"
+                    f"{where}: homebase adds the field '{taken}', rename your field"
                 )
 
     def _build_from_sections(self, raw: dict, tags: dict[str, TagDef]) -> None:

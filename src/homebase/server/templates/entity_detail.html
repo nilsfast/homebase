@@ -22,13 +22,12 @@
 {# The fields of one section: filled rows, then notes, then the empty ones as "Add" chips. #}
 {% macro fields(entries, managed, main_note) %}
 {% set rows = [] %}{% set notes = [] %}{% set unset = [] %}
-{% for fname, fdef in entries if fname != entity.display_field %}
+{% for fname, fdef in entries if fname != entity.display_field and not fdef.is_tag %}
     {% set val = item.get(fname) %}
     {% set is_note = fdef.type.value == 'markdown' %}
     {# The first long text is always there to write in. #}
     {% if (val is none or val == '' or val == []) and fname != main_note %}
         {% if fname not in managed %}{% set _ = unset.append((fname, fdef)) %}{% endif %}
-    {% elif val is true and fdef.display == 'chips' %}{# a tag below the title #}
     {% elif is_note %}{% set _ = notes.append((fname, fdef)) %}
     {% else %}{% set _ = rows.append((fname, fdef)) %}{% endif %}
 {% endfor %}
@@ -69,6 +68,7 @@
 {% block content %}
 {% set status = record_status(entity.name, item) %}
 {% set managed = status.managed %}
+{% set tag_fields = entity.fields.values() | selectattr('is_tag') | list %}
 {% set name = item.get(entity.display_field) %}
 {% set title_def = entity.fields.get(entity.display_field) %}
 {% set main_note = entity.fields.values() | selectattr('type.value', 'equalto', 'markdown') | map(attribute='name') | first | default(none) %}
@@ -78,6 +78,8 @@
         <button type="button" class="icon-button record-menu" title="More" aria-label="More" data-action="record-menu"
             data-kind="{{ entity.name }}" data-id="{{ item.id }}" data-name="{{ name or entity.label }}" data-label="{{ entity.label }}"
             data-next="{{ '/' if entity.junction else '/inventory/' ~ entity.name }}"
+            {%- if tag_fields %}
+            data-tags="{{ tag_fields | map(attribute='name') | reject('in', managed) | list | tojson | forceescape }}"{% endif %}
             data-warning="{{ delete_warning(entity.name, item.id) | trim }}"><i data-lucide="ellipsis" class="icon"></i></button>
     </div>
 
@@ -102,13 +104,26 @@
         </nav>
         {% endif %}
         {% endif %}
+        {# Only what is set; "no" is not. A value that no longer fits shows too. #}
+        {% set tagged = [] %}{% set editable = [] %}
+        {% for fdef in tag_fields %}
+        {% set val = item.get(fdef.name) %}
+        {% if val is not none and val is not false and val != '' and val != [] %}
+        {% set text = fdef.label if val is true and fdef.type.value == 'boolean' else fdef.label ~ ': ' ~ (val | plain) %}
+        {% set _ = tagged.append((fdef.name, text)) %}
+        {% if fdef.name not in managed %}{% set _ = editable.append(fdef.name) %}{% endif %}
+        {% endif %}
+        {% endfor %}
+        {% if tagged or status.undocumented %}
         <p class="record-tags">
-            {% for fname, fdef in entity.fields.items() if fdef.display == 'chips' and fdef.type.value == 'boolean' and item.get(fname) %}
-            {% if fname in managed %}<span class="badge">{{ fdef.label }}</span>
-            {% else %}<hb-field class="badge" data-entity="{{ entity.name }}" data-id="{{ item.id }}" data-name="{{ fname }}" role="button" aria-label="Change {{ fdef.label }}">{{ fdef.label }}</hb-field>{% endif %}
+            {% for fname, text in tagged %}
+            {% if fname in managed %}<span class="badge" title="Filled in automatically">{{ text }}</span>
+            {% else %}<button type="button" class="badge" data-action="edit-tags">{{ text }}</button>{% endif %}
             {% endfor %}
+            {% if editable %}<button type="button" class="icon-button" data-action="edit-tags" title="Edit tags" aria-label="Edit tags"><i data-lucide="tags" class="icon" aria-hidden="true"></i></button>{% endif %}
             {% if status.undocumented %}<span class="badge">Undocumented</span>{% endif %}
         </p>
+        {% endif %}
         {% set source = item.get('_source') %}
         {% if source %}
         <p class="hint">
@@ -129,7 +144,7 @@
     </div>
 
     {% if entity.sections %}
-        {% for sname, section in entity.sections.items() if section.fields %}
+        {% for sname, section in entity.sections.items() if section.fields.values() | rejectattr('is_tag') | list %}
         <section class="section" data-refresh="section:{{ sname }}">
             {# The first, built-in section needs no heading under the title. #}
             {% if sname != 'information' %}<h2 class="section-label">{{ section.label }}</h2>{% endif %}

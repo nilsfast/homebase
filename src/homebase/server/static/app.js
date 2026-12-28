@@ -258,13 +258,14 @@ export function pick({ placeholder = "Search…", items, extra, onPick, multi = 
             const row = h("li", {
                 id: `${id}-${i}`, role: "option", class: item.danger ? "danger" : null,
                 "aria-selected": String(multi ? !!item.selected : i === active),
+                "aria-checked": !multi && item.selected != null ? String(item.selected) : null,
                 onclick: () => choose(i),
                 onmousemove: () => { if (active !== i) { active = i; moved = true; mark(); } },
             },
                 item.icon && icon(item.icon, item.color),
                 h("span", { class: "picker-name" }, item.name),
                 item.hint && h("span", { class: "picker-hint" }, item.hint),
-                multi && item.selected && icon("check"));
+                item.selected && icon("check"));
             const head = !words.length && item.group !== group && item.group && h("li", { role: "presentation", class: "picker-group" }, item.group);
             group = item.group;
             return [head, row].filter(Boolean);
@@ -466,16 +467,63 @@ export async function openPalette(query = "") {
 
 /* ── The … menu of a record page ── */
 
-function recordMenu({ kind, id, name, label, warning, next }) {
+function recordMenu({ kind, id, name, label, warning, next, tags }) {
     const link = `homebase://${kind}/${id}`;
     pick({
         placeholder: `${label}…`,
         items: [
+            ...(tags ? [{ name: "Tags…", icon: "tags", run: () => editTags() }] : []),
             { name: "New document about this", icon: "file-plus", run: () => navigate(`/document/new?related=${encodeURIComponent(link)}`) },
             { name: "Copy link for documents", icon: "link", run: () => copy(`<${link}>`) },
             { name: `Delete ${label.toLowerCase()}`, hint: warning, icon: "trash-2", danger: true,
                 run: () => deleteWithUndo(`/api/inventory/${kind}/${id}`, name, () => navigate(next)) },
         ],
+    });
+}
+
+/** Save one field of a record from outside its <hb-field>. */
+async function saveValue(url, field, value, label, undo) {
+    try {
+        await api(url, { method: "PUT", body: { [field]: value } });
+        await refreshPage();
+        toast(`${label} saved`, undo);
+    } catch (error) { toast(`Not saved: ${error.message}`); }
+}
+
+/** Set and remove the tags of the record on this page, one choice at a time. */
+async function editTags() {
+    const { kind, id, label, tags } = document.querySelector("#main-content .record-menu").dataset;
+    const url = `/api/inventory/${kind}/${id}`;
+    let fields, record;
+    try {
+        [{ entities: { [kind]: { fields } } }, record] = await Promise.all([getSchema(), api(url)]);
+    } catch (error) { return toast(error.message); }
+    const items = JSON.parse(tags).flatMap((field) => {
+        const def = fields[field];
+        const old = record[field] ?? null;
+        const set = ![null, false, ""].includes(old);
+        const item = (name, value, selected) => ({ name, field, icon: "tag", selected, value: selected ? null : value, old, label: def.label });
+        if (def.type === "boolean") return [item(def.label, true, set)];
+        const rows = def.options.map((o) => item(`${def.label}: ${o}`, o, o === old));
+        // A value from before the options changed: listed, so it can be removed.
+        if (set && !def.options.includes(old)) {
+            rows.forEach((row) => { row.final = true; }); // it could not be saved again
+            rows.unshift({ ...item(`${def.label}: ${shown(def, old)}`, old, true), final: true });
+        }
+        return rows;
+    });
+    const save = async (field, value, label, undo) => {
+        await saveValue(url, field, value, label, undo);
+        // The badge that was used is gone or new: keep the keyboard next to it.
+        if (document.activeElement === document.body) {
+            const next = (at) => document.querySelector(`#main-content ${at}`);
+            (next('[aria-label="Edit tags"]') || next(".record-menu"))?.focus({ preventScroll: true });
+        }
+    };
+    pick({
+        placeholder: `Tags of this ${label.toLowerCase()}`,
+        items: [...items, { name: "Manage tags", icon: "settings", run: () => navigate("/settings/tags") }],
+        onPick: (i) => save(i.field, i.value, i.label, i.final ? undefined : () => save(i.field, i.old, i.label)),
     });
 }
 
@@ -489,13 +537,7 @@ async function linkFrom({ kind, field, id, label, type = kind }) {
         await loadLinks();
         def = (await getSchema()).entities[kind].fields[field];
     } catch (error) { return toast(error.message); }
-    const save = async (url, value, undo) => {
-        try {
-            await api(url, { method: "PUT", body: { [field]: value } });
-            await refreshPage();
-            toast(`${label} saved`, undo);
-        } catch (error) { toast(`Not saved: ${error.message}`); }
-    };
+    const save = (url, value, undo) => saveValue(url, field, value, label, undo);
     pick({
         placeholder: `Choose: ${label}`,
         items: linkItems(pickable().filter((l) => l.link.startsWith(`homebase://${kind}/`) && l.link !== `homebase://${type}/${id}`)),
@@ -516,6 +558,7 @@ export const actions = {
     copy: (el) => copy(el.dataset.text),
     "link-from": (el) => linkFrom(el.dataset),
     "record-menu": (el) => recordMenu(el.dataset),
+    "edit-tags": () => editTags(),
     palette: (el) => openPalette(el.dataset.query ?? el.value ?? ""),
 };
 // Capturing, so htmx does not also follow a link that has an action.
