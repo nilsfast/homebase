@@ -751,7 +751,7 @@ customElements.define("hb-settings", class extends HTMLElement {
             "new-tag": (el, path) => {
                 const { label, name, rows } = naming();
                 const values = h("textarea", { rows: 3 });
-                ask("New tag", [...rows, row("Values", values, "Optional, one per line: High, Medium, Low")], "New tag", () => this.save(
+                ask("New tag", [...rows, row("Values", values, "One per line. Empty: yes/no")], "New tag", () => this.save(
                     () => {
                         const options = lines(values.value);
                         return [{ op: "add", path: [...path, name.value], value: { label: label.value.trim(), ...(options.length && { options }) } }];

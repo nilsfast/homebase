@@ -506,7 +506,10 @@ async function editTags() {
         if (def.type === "boolean") return [item(def.label, true, set)];
         const rows = def.options.map((o) => item(`${def.label}: ${o}`, o, o === old));
         // A value from before the options changed: listed, so it can be removed.
-        if (set && !def.options.includes(old)) rows.unshift(item(`${def.label}: ${shown(def, old)}`, old, true));
+        if (set && !def.options.includes(old)) {
+            rows.forEach((row) => { row.final = true; }); // it could not be saved again
+            rows.unshift({ ...item(`${def.label}: ${shown(def, old)}`, old, true), final: true });
+        }
         return rows;
     });
     const save = async (field, value, label, undo) => {
@@ -520,7 +523,7 @@ async function editTags() {
     pick({
         placeholder: `Tags of this ${label.toLowerCase()}`,
         items: [...items, { name: "Manage tags", icon: "settings", run: () => navigate("/settings/tags") }],
-        onPick: (i) => save(i.field, i.value, i.label, () => save(i.field, i.old, i.label)),
+        onPick: (i) => save(i.field, i.value, i.label, i.final ? undefined : () => save(i.field, i.old, i.label)),
     });
 }
 

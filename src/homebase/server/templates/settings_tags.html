@@ -1,18 +1,29 @@
 {% extends "settings.html" %}
 {% import "parts/settings_controls.html" as c %}
 
-{% block about %}<p>A tag is a yes/no label, or one of several values, on every record type with sections; assessments have none.</p>{% endblock %}
+{% block about %}<p>Labels for all record types except assessments. A tag is yes/no, or has one of several values.</p>{% endblock %}
 
 {% block forms %}
 <ul class="set-list" data-list="tags">
     {% for tname, t in parsed.tags.items() %}
+    {% set path = ["tags", tname] %}
     <li class="set-row">
-        <label class="fact"><span><code>{{ tname }}</code></span>
-            <input type="text" value="{{ (data.tags[tname] or {}).get("label") or "" }}" placeholder="{{ tname.replace("_", " ").title() }}" autocomplete="off" {{ c.attrs(["tags", tname, "label"], "Label") }}>
-        </label>
-        {{ c.order(["tags", tname], t.label, loop.first, loop.last) }}
-        {{ c.button("remove", ["tags", tname], "Remove " ~ t.label, icon="trash-2") }}
-        {{ c.area(["tags", tname, "options"], "Values", t.options | join("\n"), kind="lines", hint="Optional, one per line: High, Medium, Low") }}
+        <details data-detail='{{ path | tojson }}'>
+            {% call c.summary(path, t.label, "tag") %}
+            <span class="set-meta">{{ t.options | join(", ") or "Yes/no" }}</span>
+            {% endcall %}
+            <div class="set-body">
+                <div class="set-grid">
+                    {{ c.text(path + ["label"], "Label", (data.tags[tname] or {}).get("label"), tname.replace("_", " ").title()) }}
+                    {{ c.area(path + ["options"], "Values", t.options | join("\n"), kind="lines", hint="One per line. Empty: yes/no") }}
+                </div>
+                <div class="set-foot">
+                    <code title="Internal name">{{ tname }}</code>
+                    {{ c.order(path, t.label, loop.first, loop.last) }}
+                    <button type="button" class="btn btn-sm btn-ghost set-remove" data-op="remove" data-path='{{ path | tojson }}' data-key='{{ ["remove", path] | tojson }}' aria-label="Remove {{ t.label }}"><i data-lucide="trash-2" class="icon" aria-hidden="true"></i>Remove</button>
+                </div>
+            </div>
+        </details>
     </li>
     {% endfor %}
 </ul>

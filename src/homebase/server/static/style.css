@@ -1960,11 +1960,6 @@ li.set-row > .fact {
     border: 0;
 }
 
-/* A second control of a row, on a line of its own. */
-li.set-row > .fact-wide {
-    flex-basis: 100%;
-}
-
 li.set-row > .set-actions,
 li.set-row > .icon-button {
     align-self: center;
