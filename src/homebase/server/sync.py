@@ -179,154 +179,192 @@ def _merge(
     return changes, sorted(managed), sorted(labelled)
 
 
+class _Sync:
+    """One report of one host being merged. Only used while holding db.lock."""
+
+    def __init__(self, source: str, collector: CollectorDef, report: Report):
+        self.source, self.collector = source, collector
+        self.host, self.items = report.host, report.items
+        self.entity = schema.get_entity(collector.entity)
+        self.table = db.table(collector.entity)
+        # The fact that carries the record's name, used to adopt
+        self.name_fact = next(
+            (
+                fact
+                for fact, fname in collector.fields.items()
+                if fname == self.entity.display_field
+            ),
+            "name",
+        )
+        self.now = time.time()
+        self.records = cache(lambda entity_type: db.table(entity_type).all())
+        self.warnings: list[str] = []
+        existing = self.table.all()
+        self.mine = {
+            r["_source"]["key"]: r
+            for r in existing
+            if r.get("_source", {}).get("source") == source
+            and r["_source"]["host"] == self.host
+        }
+        self.unclaimed = [r for r in existing if not r.get("_source")]
+        self.host_id = self._find_host()
+        found = db.syncs.search(
+            lambda r: r["source"] == source and r["host"] == self.host
+        )
+        self.previous = found[0] if found else None
+        self.known = set(self.previous.get("fields", []) if self.previous else ())
+        # For the timeline
+        self.seen: dict[str, list[dict]] = {
+            "appeared": [],
+            "missing": [],
+            "returned": [],
+        }
+        self.changed: list[tuple[dict, list[str]]] = []
+        self.updates: dict[int, dict] = {}
+        self.created = self.updated = 0
+
+    def _find_host(self) -> int | None:
+        """The record named like the reporting host, to link its records to."""
+        if not self.collector.host_field:
+            return None
+        target = self.entity.fields[self.collector.host_field].target
+        assert target  # CollectorDef requires a fixed target
+        display = schema.get_entity(target).display_field
+        for r in self.records(target):
+            if _same_name(r.get(display), self.host):
+                return r["id"]
+        if self.items:
+            self.warnings.append(
+                f"No {schema.get_entity(target).label} record is named "
+                f"'{self.host}', so these records are not linked to it"
+            )
+        return None
+
+    def _adopt(self, item: Item) -> dict | None:
+        """A record a person made for this thing: the only one with its name."""
+        name = item.facts.get(self.name_fact)
+        if not isinstance(name, str) or not name:
+            return None
+        link = self.collector.host_field
+        matches = [
+            r
+            for r in self.unclaimed
+            if _same_name(r.get(self.entity.display_field), name)
+            and (not link or _empty(r.get(link)) or r[link] == self.host_id)
+        ]
+        if len(matches) != 1:
+            return None
+        record = matches[0]
+        self.unclaimed.remove(record)
+        self.warnings.append(
+            f"adopted existing record '{record[self.entity.display_field]}'"
+        )
+        return record
+
+    def merge(self, item: Item) -> None:
+        record = self.mine.get(item.key)
+        adopted = None if record else self._adopt(item)
+        record = record or adopted
+        changes, fields, label_fields = _merge(
+            self.collector,
+            item,
+            record or {},
+            self.host_id,
+            self.records,
+            self.warnings,
+        )
+        meta = {
+            "source": self.source,
+            "host": self.host,
+            "key": item.key,
+            "fields": fields,
+            "label_fields": label_fields,
+            "last_seen": self.now,
+            "missing_since": None,
+        }
+        if record is None:
+            self._create(item.key, changes, meta)
+            return
+        if adopted:
+            self.seen["appeared"].append(record)
+        else:
+            if record["_source"].get("missing_since"):
+                self.seen["returned"].append(record)
+            if found := fact_changes(self.collector, record, changes, self.known):
+                self.changed.append((record | changes, found))
+        if changes:
+            changes["_updated"] = self.now
+        self.updated += bool(changes or adopted)
+        self.updates[record["id"]] = changes | {"_source": meta}
+
+    def _create(self, key: str, changes: dict, meta: dict) -> None:
+        try:  # full validation: applies defaults, checks required fields
+            new = schema.validate(self.collector.entity, changes)
+        except ValidationError as e:
+            self.warnings.append(f"{key}: not created, missing {', '.join(e.errors)}")
+            return
+        # ponytail: one file write per new record; only the first run
+        new |= {"_source": meta, "_created": self.now, "_updated": self.now}
+        self.seen["appeared"].append(new | {"id": self.table.create(new)})
+        self.created += 1
+
+    def mark_missing(self) -> None:
+        """This host's records that are not in the report any more."""
+        received = {item.key for item in self.items}
+        for key, record in self.mine.items():
+            if key not in received and not record["_source"].get("missing_since"):
+                self.updates[record["id"]] = {
+                    "_source": record["_source"] | {"missing_since": self.now}
+                }
+                self.seen["missing"].append(record)
+
+    def save(self) -> None:
+        """Write the changes, the timeline and when this host last reported."""
+        self.table.update_many(self.updates)
+        log_sync(
+            self.collector,
+            self.host,
+            self.host_id,
+            self.now,
+            not self.previous,
+            self.seen,
+            self.changed,
+        )
+        row = {
+            "source": self.source,
+            "host": self.host,
+            "last_synced": self.now,
+            "count": len(self.items),
+            "warnings": self.warnings,
+            # Every field this host has reported so far, see fact_changes()
+            "fields": sorted(
+                self.known.union(
+                    fname
+                    for fact, fname in self.collector.fields.items()
+                    if any(fact in item.facts for item in self.items)
+                )
+            ),
+        }
+        if self.previous:
+            db.syncs.update(self.previous["id"], row)
+        else:
+            db.syncs.create(row)
+
+
 @router.post("/api/sync/{source}")
 def api_sync(source: str, report: Report):
     collector = schema.collectors.get(source)
     if collector is None:
         raise HTTPException(404, f"Unknown collector source '{source}'")
-    entity = schema.get_entity(collector.entity)
-    table = db.table(collector.entity)
-    host = report.host
-    # The fact that carries the record's name, used to adopt and to create
-    name_fact = next(
-        (f for f, field in collector.fields.items() if field == entity.display_field),
-        "name",
-    )
-
     with db.lock:
-        now = time.time()
-        records = cache(lambda entity_type: db.table(entity_type).all())
-        warnings: list[str] = []
-        existing = table.all()
-        mine = {
-            r["_source"]["key"]: r
-            for r in existing
-            if r.get("_source", {}).get("source") == source
-            and r["_source"]["host"] == host
-        }
-        unclaimed = [r for r in existing if not r.get("_source")]
-
-        host_id = None
-        if collector.host_field:
-            target = entity.fields[collector.host_field].target
-            assert target  # CollectorDef requires a fixed target
-            display = schema.get_entity(target).display_field
-            host_id = next(
-                (r["id"] for r in records(target) if _same_name(r.get(display), host)),
-                None,
-            )
-            if host_id is None and report.items:
-                warnings.append(
-                    f"No {schema.get_entity(target).label} record is named '{host}', "
-                    "so these records are not linked to it"
-                )
-
-        previous = db.syncs.search(
-            lambda r: r["source"] == source and r["host"] == host
-        )
-        known = set(previous[0].get("fields", [])) if previous else set()
-        # For the timeline
-        seen: dict[str, list[dict]] = {"appeared": [], "missing": [], "returned": []}
-        changed: list[tuple[dict, list[str]]] = []
-
-        updates: dict[int, dict] = {}
-        created = updated = missing = 0
+        sync = _Sync(source, collector, report)
         for item in report.items:
-            record = mine.get(item.key)
-            adopted = False
-            name = item.facts.get(name_fact)
-            if record is None and isinstance(name, str) and name:
-                matches = [
-                    r
-                    for r in unclaimed
-                    if _same_name(r.get(entity.display_field), name)
-                    and (
-                        not collector.host_field
-                        or _empty(r.get(collector.host_field))
-                        or r[collector.host_field] == host_id
-                    )
-                ]
-                if len(matches) == 1:
-                    record = matches[0]
-                    unclaimed.remove(record)
-                    adopted = True
-                    warnings.append(
-                        f"adopted existing record '{record[entity.display_field]}'"
-                    )
-
-            changes, fields, label_fields = _merge(
-                collector, item, record or {}, host_id, records, warnings
-            )
-            meta = {
-                "source": source,
-                "host": host,
-                "key": item.key,
-                "fields": fields,
-                "label_fields": label_fields,
-                "last_seen": now,
-                "missing_since": None,
-            }
-
-            if record is None:
-                try:  # full validation: applies defaults, checks required fields
-                    new = schema.validate(collector.entity, changes)
-                except ValidationError as e:
-                    warnings.append(
-                        f"{item.key}: not created, missing {', '.join(e.errors)}"
-                    )
-                    continue
-                # ponytail: one file write per new record; only the first run
-                new |= {"_source": meta, "_created": now, "_updated": now}
-                seen["appeared"].append(new | {"id": table.create(new)})
-                created += 1
-                continue
-
-            if adopted:
-                seen["appeared"].append(record)
-            else:
-                if record["_source"].get("missing_since"):
-                    seen["returned"].append(record)
-                if found := fact_changes(collector, record, changes, known):
-                    changed.append((record | changes, found))
-            if changes:
-                changes["_updated"] = now
-            updated += bool(changes) or adopted
-            updates[record["id"]] = changes | {"_source": meta}
-
-        received = {item.key for item in report.items}
-        for key, record in mine.items():
-            if key not in received and not record["_source"].get("missing_since"):
-                updates[record["id"]] = {
-                    "_source": record["_source"] | {"missing_since": now}
-                }
-                seen["missing"].append(record)
-                missing += 1
-        table.update_many(updates)
-        log_sync(collector, host, host_id, now, not previous, seen, changed)
-
-        row = {
-            "source": source,
-            "host": host,
-            "last_synced": now,
-            "count": len(report.items),
-            "warnings": warnings,
-            # Every field this host has reported so far, see fact_changes()
-            "fields": sorted(
-                known.union(
-                    fname
-                    for fact, fname in collector.fields.items()
-                    if any(fact in item.facts for item in report.items)
-                )
-            ),
-        }
-        if previous:
-            db.syncs.update(previous[0]["id"], row)
-        else:
-            db.syncs.create(row)
-
+            sync.merge(item)
+        sync.mark_missing()
+        sync.save()
     return {
-        "created": created,
-        "updated": updated,
-        "missing": missing,
-        "warnings": warnings,
+        "created": sync.created,
+        "updated": sync.updated,
+        "missing": len(sync.seen["missing"]),
+        "warnings": sync.warnings,
     }
