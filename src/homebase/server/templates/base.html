@@ -1,139 +1,232 @@
+{% from "components.html" import nav, current with context %}
 <!doctype html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>{% block title %}homebase{% endblock %}</title>
-        <script src="https://unpkg.com/htmx.org@2.0.10"></script>
-        <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-        <link rel="stylesheet" href="/static/style.css" />
-        <link rel="preconnect" href="https://rsms.me/" />
-        <link rel="stylesheet" href="https://rsms.me/inter/inter.css" />
-        {% block head %}{% endblock %}
-    </head>
-    <body>
-        <nav class="menubar">
-            <div class="menubar-brand">
-                <i data-lucide="database"></i>
-                <span>homebase</span>
-            </div>
 
-            <div class="menubar-search">
-                <input
-                    type="search"
-                    name="q"
-                    placeholder="Search everything…"
-                    value="{{ q or '' }}"
-                    hx-get="/search"
-                    hx-target=".main"
-                    hx-trigger="input changed delay:300ms, search"
-                    hx-push-url="false"
-                />
-            </div>
-        </nav>
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>{% block title %}homebase{% endblock %}</title>
+    <meta name="htmx-config" content='{"refreshOnHistoryMiss": true}' />
+    <script>
+        // Before the first paint, so neither the side bar nor the theme flashes.
+        try {
+            if (localStorage.getItem("homebase-sidebar") === "hidden") document.documentElement.dataset.sidebar = "hidden";
+            const theme = localStorage.getItem("homebase-theme");
+            if (theme) document.documentElement.dataset.theme = theme;
+        } catch { }
+    </script>
+    <script src="/static/htmx.min.js"></script>
+    <script src="/static/lucide.min.js"></script>
+    <script type="module" src="/static/app.js"></script>
+    <script type="module" src="/static/list.js"></script>
+    <script type="module" src="/static/links.js"></script>
+    <script type="module" src="/static/frame.js"></script>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/editor.css" />
+    <link rel="stylesheet" href="/static/graphics.css" />
+    <link rel="stylesheet" href="/static/graph.css" />
+    {% block head %}{% endblock %}
+</head>
 
-        <div class="main-wrapper">
-            <aside class="sidebar">
+<body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
 
-                <div class="sidebar-section">
-                    <span class="sidebar-section-title">Inventory</span>
-                    {% for ename, edef in sidebar_entities.items() %}
-                    <a
-                        class="nav-item {% if active_entity == ename %}active{% endif %}"
-                        href="/inventory/{{ ename }}"
-                        hx-get="/inventory/{{ ename }}"
-                        hx-target="body"
-                        hx-push-url="true"
-                    >
-                        <i data-lucide="{{ edef.icon }}"></i>
-                        <span class="nav-item-name bg-rb-{{ edef.color_id }}"
-                            >{{ edef.plural }}</span
-                        >
-                        <span class="nav-count" id="count-{{ ename }}"
-                            >{{ counts.get(ename, 0) }}</span
-                        >
-                    </a>
-                    {% endfor %}
-                </div>
-            </aside>
-
-            <div class="main" id="main-content">
-                {% block content %}
-                <div class="page-header">
-                    <h1>Dashboard</h1>
-                </div>
-                <div class="empty">
-                    <i data-lucide="layout-dashboard"></i>
-                    <p>Select an entity from the sidebar to get started.</p>
-                </div>
-                {% endblock %}
-            </div>
+    <nav class="sidebar" aria-label="Main">
+        <div class="sidebar-head">
+            <a class="nav-item sidebar-brand settings-only" href="/" data-action="leave-settings">
+                <i data-lucide="arrow-left" class="icon" aria-hidden="true"></i>
+                <span class="nav-item-name">Settings</span>
+            </a>
+            <a class="nav-item sidebar-brand main-only" {{ nav("/") }} {{ current("/") }} title="Start page">
+                <i data-lucide="database" class="icon" aria-hidden="true"></i>
+                <span class="nav-item-name">homebase</span>
+            </a>
+            <button type="button" class="icon-button sidebar-hide" data-action="sidebar" title="Hide side bar (Ctrl+\)" aria-label="Hide side bar">
+                <i data-lucide="panel-left-close" class="icon" aria-hidden="true"></i>
+            </button>
         </div>
+        <a class="search-field" href="/search" data-action="palette"> <i data-lucide="search" class="icon" aria-hidden="true"></i> <span>Search everything…</span> <kbd data-keys="Ctrl+K">Ctrl+K</kbd> </a>
 
-        <div id="toast" class="toast"></div>
-        <div id="modal-container"></div>
-
-        <script>
-            // Re-init Lucide icons after every HTMX swap.
-            document.addEventListener("htmx:afterSwap", () =>
-                lucide.createIcons()
-            );
-            document.addEventListener("DOMContentLoaded", () =>
-                lucide.createIcons()
-            );
-
-            // Keep sidebar active state in sync with HTMX navigation.
-            document.addEventListener("htmx:pushedIntoHistory", (e) => {
-                document.querySelectorAll(".nav-item").forEach((el) => {
-                    el.classList.toggle(
-                        "active",
-                        el.getAttribute("href") === location.pathname
-                    );
-                });
+        {# Shown instead of the other one on the Settings pages (style.css). #}
+        <div class="sidebar-scroll settings-only" hx-get="/settings/menu" hx-trigger="hb:schema from:document">
+            {% include "parts/settings_menu.html" %}
+        </div>
+        <div class="sidebar-scroll main-only">
+            {% if sidebar_entities %}
+            <details class="nav-section" data-section="inventory" open>
+                <summary>Inventory <i data-lucide="chevron-down" class="icon" aria-hidden="true"></i></summary>
+                {# Loaded again when the schema changes. #}
+                <div hx-get="/settings/sidebar" hx-trigger="hb:schema from:document">
+                    {% include "parts/sidebar_inventory.html" %}
+                </div>
+                <a class="nav-item" data-page {{ nav("/graph") }} {{ current("/graph") }}>
+                    <i data-lucide="waypoints" class="icon" aria-hidden="true"></i>
+                    <span class="nav-item-name">Graph</span>
+                </a>
+                <a class="nav-item" data-page {{ nav("/checks") }} {{ current("/checks") }}>
+                    <i data-lucide="list-checks" class="icon" aria-hidden="true"></i>
+                    <span class="nav-item-name">Checks</span>
+                </a>
+            </details>
+            {% endif %}
+            <details class="nav-section" data-section="documentation" open>
+                <summary>Documentation <i data-lucide="chevron-down" class="icon" aria-hidden="true"></i></summary>
+                <a class="nav-item" href="/handbook">
+                    <i data-lucide="heart-handshake" class="icon nav-icon bg-rb-1" aria-hidden="true"></i>
+                    <span class="nav-item-name">Handbook</span>
+                </a>
+                {# Loaded again when a document is made, renamed, pinned or deleted. #}
+                <div hx-get="/document/sidebar" hx-trigger="hb:documents from:document">
+                    {% include "parts/sidebar_documents.html" %}
+                </div>
+            </details>
+            <a class="nav-item nav-quiet" data-page {{ nav("/timeline") }} {{ current("/timeline") }}>
+                <i data-lucide="history" class="icon" aria-hidden="true"></i>
+                <span class="nav-item-name">Changelog</span>
+            </a>
+            {% if deleted_count is defined %}
+            <a class="nav-item nav-quiet" data-page {{ nav("/deleted") }} {{ current("/deleted") }}>
+                <i data-lucide="trash-2" class="icon" aria-hidden="true"></i>
+                <span class="nav-item-name">Recently deleted</span>
+                <span class="nav-count" id="count-_trash" data-refresh="count-_trash">{{ deleted_count() or "" }}</span>
+            </a>
+            {% endif %}
+            <a class="nav-item nav-quiet" data-page {{ nav("/settings") }} {{ current("/settings") }}>
+                <i data-lucide="settings" class="icon" aria-hidden="true"></i>
+                <span class="nav-item-name">Settings</span>
+            </a>
+        </div>
+        {% if request.state.session %}
+        <form class="logout" method="post" action="/logout">
+            <button class="nav-item nav-quiet" data-exact><i data-lucide="log-out" class="icon" aria-hidden="true"></i><span class="nav-item-name">Log out</span></button>
+        </form>
+        {% endif %}
+        <div class="theme-switch needs-js" role="group" aria-label="Theme">
+            {% for theme, label, icon in [("", "Same as the system", "monitor"), ("light", "Light", "sun"), ("dark", "Dark", "moon")] %}
+            <button type="button" class="icon-button" data-action="theme" data-value="{{ theme }}" aria-pressed="false" title="{{ label }}" aria-label="{{ label }}"><i data-lucide="{{ icon }}" class="icon" aria-hidden="true"></i></button>
+            {% endfor %}
+        </div>
+    </nav>
+    <script>
+        // Sections stay as they were left. Here, so it happens before they are painted.
+        for (const section of document.querySelectorAll(".nav-section")) {
+            const key = `homebase-nav-${section.dataset.section}`;
+            try { if (localStorage.getItem(key) === "closed") section.open = false; } catch { }
+            section.addEventListener("toggle", () => {
+                try { localStorage.setItem(key, section.open ? "open" : "closed"); } catch { }
             });
+        }
+    </script>
 
-            // Toast helper with persistence support.
-            function showToast(msg) {
-                const t = document.getElementById("toast");
-                t.textContent = msg;
-                t.classList.add("show");
-                setTimeout(() => t.classList.remove("show"), 2000);
+    <button type="button" class="icon-button sidebar-show" data-action="sidebar" title="Show side bar (Ctrl+\)" aria-label="Show side bar">
+        <i data-lucide="panel-left-open" class="icon" aria-hidden="true"></i>
+    </button>
+
+    <!-- hx-history-elt: Back restores only this, so the scripts below run once. -->
+    <main class="main" id="main-content" tabindex="-1" hx-history-elt>
+        {% block content %}{% endblock %}
+    </main>
+
+    {# The phone's side bar. Without JavaScript "New" and "More" lead to the start page. #}
+    <nav class="bottombar" aria-label="Main, at the bottom">
+        <a class="nav-item" {{ nav("/") }} {{ current("/") }}><i data-lucide="house" class="icon" aria-hidden="true"></i>Start</a>
+        <a class="nav-item" href="/search" data-action="palette" {{ current("/search") }}><i data-lucide="search" class="icon" aria-hidden="true"></i>Search</a>
+        <a href="/" data-action="create"><i data-lucide="plus" class="icon" aria-hidden="true"></i>New</a>
+        <a class="nav-item" {{ nav("/document/") }} {{ current("/document/") }}><i data-lucide="book-open" class="icon" aria-hidden="true"></i>Documents</a>
+        <a href="/" data-action="more"><i data-lucide="menu" class="icon" aria-hidden="true"></i>More</a>
+    </nav>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script>
+        // Re-init Lucide icons and extract partial title after every HTMX swap.
+        document.addEventListener("htmx:afterSwap", (e) => {
+            lucide.createIcons();
+            syncNav();
+            const titleEl = e.target.querySelector?.(".htmx-title");
+            if (titleEl) {
+                document.title = titleEl.textContent.trim();
+                titleEl.remove();
             }
+        });
+        document.addEventListener("DOMContentLoaded", () => {
+            lucide.createIcons();
+            syncNav();
+        });
 
-            // Persist toast to sessionStorage before redirect.
-            function persistToast(msg) {
-                sessionStorage.setItem("pendingToast", msg);
+        // Keep the current row in sync with htmx navigation and Back.
+        function syncNav() {
+            // Where "← Settings" leads back to.
+            try {
+                if (!/^\/settings\b/.test(location.pathname)) sessionStorage.setItem("homebase-left", location.pathname + location.search);
+                document.querySelector('[data-action="leave-settings"]').href = sessionStorage.getItem("homebase-left") || "/";
+            } catch { }
+            document.querySelectorAll(".nav-item").forEach((el) => {
+                const href = el.pathname;
+                const below = !("exact" in el.dataset) && href !== "/" && location.pathname.startsWith(href.replace(/\/?$/, "/"));
+                if (location.pathname === href) el.setAttribute("aria-current", "page");
+                else if (below) el.setAttribute("aria-current", "true");
+                else el.removeAttribute("aria-current");
+            });
+        }
+        document.addEventListener("htmx:pushedIntoHistory", syncNav);
+        document.addEventListener("htmx:historyRestore", () => { syncNav(); lucide.createIcons(); });
+
+        // Error responses that name their own target (HX-Retarget) are shown.
+        document.addEventListener("htmx:beforeSwap", (e) => {
+            const xhr = e.detail.xhr;
+            if ([409, 422].includes(xhr.status) && xhr.getResponseHeader("HX-Retarget")) {
+                e.detail.shouldSwap = true;
             }
+        });
 
-            // Show persisted toast on page load.
-            window.addEventListener("load", () => {
-                const msg = sessionStorage.getItem("pendingToast");
-                if (msg) {
-                    showToast(msg);
-                    sessionStorage.removeItem("pendingToast");
-                }
-            });
+        // Toast helper with persistence support.
+        let toastTimer;
+        function showToast(msg, undo, label = "Undo") {
+            const t = document.getElementById("toast");
+            t.textContent = msg;
+            if (undo) {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.textContent = label;
+                b.onclick = () => { t.classList.remove("show"); undo(); };
+                t.append(b);
+            }
+            t.classList.add("show");
+            clearTimeout(toastTimer);
+            // It stays while the pointer or the keyboard is on it.
+            const hide = () => {
+                if (t.matches(":hover, :focus-within")) toastTimer = setTimeout(hide, 1000);
+                else t.classList.remove("show");
+            };
+            toastTimer = setTimeout(hide, undo ? 6000 : 3000);
+        }
 
-            // Listen for custom toast events from HTMX responses.
-            document.addEventListener("htmx:afterRequest", (e) => {
-                const trigger = e.detail.xhr?.getResponseHeader("HX-Trigger");
-                if (trigger) {
-                    try {
-                        const data = JSON.parse(trigger);
-                        if (data.showToast) {
-                            // Check if response indicates redirect
-                            if (
-                                e.detail.xhr.status === 303 ||
-                                e.detail.xhr.status === 302
-                            ) {
-                                persistToast(data.showToast);
-                            } else {
-                                showToast(data.showToast);
-                            }
-                        }
-                    } catch (_) {}
-                }
-            });
-        </script>
-    </body>
+        // Persist toast to sessionStorage before redirect.
+        function persistToast(msg) {
+            sessionStorage.setItem("pendingToast", msg);
+        }
+
+        // Show persisted toast on page load.
+        window.addEventListener("load", () => {
+            const msg = sessionStorage.getItem("pendingToast");
+            if (msg) {
+                showToast(msg);
+                sessionStorage.removeItem("pendingToast");
+            }
+        });
+
+        // Listen for custom toast events from HTMX response headers.
+        document.addEventListener("htmx:afterRequest", (e) => {
+            const trigger = e.detail.xhr?.getResponseHeader("HX-Trigger");
+            if (trigger) {
+                try {
+                    const data = JSON.parse(trigger);
+                    if (data.showToast) showToast(data.showToast);
+                } catch (_) { }
+            }
+        });
+    </script>
+</body>
+
 </html>

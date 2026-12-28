@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ "Choose a password" if setup else "Log in" }} — homebase</title>
+    <link rel="stylesheet" href="/static/handbook.css">
+</head>
+
+<body class="login">
+    <main>
+        <h1>{{ "Choose a password" if setup else "Log in" }}</h1>
+        {% if setup %}
+        <p>This password protects homebase. There is none yet.</p>
+        {% endif %}
+        <form method="post" action="{{ '/setup' if setup else '/login' }}">
+            {% if not setup %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+            <label for="password">Password</label>
+            {% if error %}<p class="error" id="error" role="alert">{{ error }}</p>{% endif %}
+            <input type="password" id="password" name="password" required autofocus
+                autocomplete="{{ 'new-password' if setup else 'current-password' }}"{% if setup %} minlength="{{ min }}" aria-describedby="rule{% if error %} error{% endif %}"{% elif error %} aria-describedby="error" aria-invalid="true"{% endif %}>
+            {% if setup %}
+            <p class="kind" id="rule">At least {{ min }} characters.</p>
+            <label for="again">Password again</label>
+            <input type="password" id="again" name="again" required minlength="{{ min }}" autocomplete="new-password">
+            {% endif %}
+            <button type="submit">{{ "Save password" if setup else "Log in" }}</button>
+        </form>
+    </main>
+    <script>
+        // Whoever gets here is logged out: forget the pages htmx kept. Drafts stay.
+        try {
+            localStorage.removeItem("htmx-history-cache");
+            sessionStorage.removeItem("htmx-history-cache");
+        } catch { }
+    </script>
+</body>
+
+</html>

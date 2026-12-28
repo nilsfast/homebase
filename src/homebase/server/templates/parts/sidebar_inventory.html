@@ -1,0 +1,14 @@
+{# The side bar's row of each record type. #}
+{% from "components.html" import nav, current with context %}
+{% for ename, edef in sidebar_entities.items() %}
+<div class="nav-row">
+    <a class="nav-item" {{ nav("/inventory/" ~ ename) }} {{ current("/inventory/" ~ ename) }} title="{{ edef.plural }}">
+        <i data-lucide="{{ edef.icon }}" class="icon nav-icon bg-rb-{{ edef.color_id }}" aria-hidden="true"></i>
+        <span class="nav-item-name">{{ edef.plural }}</span>
+        <span class="nav-count" id="count-{{ ename }}">{{ counts.get(ename, 0) }}</span>
+    </a>
+    <a class="icon-button nav-new" href="/inventory/{{ ename }}/new" data-action="new" data-kind="{{ ename }}" title="New {{ edef.label | lower }}" aria-label="New {{ edef.label | lower }}">
+        <i data-lucide="plus" class="icon" aria-hidden="true"></i>
+    </a>
+</div>
+{% endfor %}

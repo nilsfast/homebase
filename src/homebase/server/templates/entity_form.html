@@ -1,153 +1,173 @@
-{% extends "base.html" %} {% block title %}{{ 'Edit' if edit_mode else 'New' }}
-{{ entity.label }} — homebase{% endblock %} {% block content %}
-<div class="page-header">
-    <h1>{{ 'Edit' if edit_mode else 'New' }} {{ entity.label }}</h1>
-    <a class="btn" href="/{{ entity.name }}{% if edit_mode %}/{{ item.id }}{% endif %}" hx-get="/inventory/{{ entity.name }}{% if edit_mode %}/{{ item.id }}{% endif %}" hx-target="body" hx-push-url="true">
-        <i data-lucide="arrow-left"></i> Cancel
-    </a>
-</div>
+{% extends base_template %} {% block title %}New {{ entity.label | lower }} — homebase{% endblock %}
+{% from "components.html" import page_head, nav %}
+{% block content %}
 
-<div id="form-errors" style="
-        color: var(--red);
-        font-size: 12px;
-        margin-bottom: 12px;
-        display: none;
-    "></div>
+{% macro field_input(fname, fdef, item, relation_options) %}
+{% set val = item.get(fname, '') if item else '' %}
+{% set vals = val if val is sequence and val is not string else [val] %}
+{% set is_wide = fdef.type.value in ('markdown', 'tags', 'json', 'list') %}
+{% if entity.assessment and fdef.type.value == 'boolean' %}
+{# Yes, no, or left open: all three in sight. #}
+{% set chosen = val | string | lower if val is not none else '' %}
+<fieldset class="form-group full">
+    <legend>{{ fdef.label }}{% if fdef.required %}<span class="req">*</span>{% endif %}</legend>
+    <div class="choices">
+        {% for v, text in [('true', 'Yes'), ('false', 'No'), ('', 'Not answered')] %}
+        <label><input type="radio" name="{{ fname }}" value="{{ v }}" {% if chosen == v %}checked{% endif %} /> {{ text }}</label>
+        {% endfor %}
+    </div>
+</fieldset>
+{% else %}
+<fieldset class="form-group {% if is_wide %}full{% endif %}">
+    <label for="field-{{ fname }}">
+        {{ fdef.label }}{% if fdef.required %}<span class="req">*</span>{% endif %}
+    </label>
 
-<div class="form-grid">
-    {% for fname, fdef in entity.fields.items() %} {% set val = item.get(fname,
-    '') if item else '' %} {% set is_wide = fdef.type.value in ('markdown',
-    'tags', 'json') %}
+    {% if fdef.type.value in ('enum', 'boolean') %}
+    {% set options = [('true', 'Yes'), ('false', 'No')] if fdef.type.value == 'boolean' else fdef.options | pairs %}
+    {% set chosen = val | string | lower if fdef.type.value == 'boolean' else val %}
+    <select id="field-{{ fname }}" name="{{ fname }}">
+        <option value="">— select —</option>
+        {% for v, text in options %}
+        <option value="{{ v }}" {% if chosen == v %}selected{% endif %}>{{ text }}</option>
+        {% endfor %}
+    </select>
 
-    <div class="form-group {% if is_wide %}full{% endif %}">
-        <label for="field-{{ fname }}">
-            {{ fname | replace('_', ' ') }} {% if fdef.required %}<span class="req">*</span>{% endif %}
-        </label>
-
-        {% if fdef.type.value == 'enum' %}
-        <select id="field-{{ fname }}" name="{{ fname }}">
-            <option value="">— select —</option>
-            {% for opt in fdef.options %}
-            <option value="{{ opt }}" {% if val=="opt" %}selected{% endif %}>
-                {{ opt }}
-            </option>
-            {% endfor %}
-        </select>
-
-        {% elif fdef.type.value == 'boolean' %}
-        <select id="field-{{ fname }}" name="{{ fname }}">
-            <option value="">— select —</option>
-            <option value="true" {% if val==true %}selected{% endif %}>
-                Yes
-            </option>
-            <option value="false" {% if val==false %}selected{% endif %}>
-                No
-            </option>
-        </select>
-
-        {% elif fdef.type.value == 'markdown' %}
-        <textarea id="field-{{ fname }}" name="{{ fname }}" rows="4">
+    {% elif fdef.type.value == 'markdown' %}
+    <textarea id="field-{{ fname }}" name="{{ fname }}" rows="4">
 {{ val or '' }}</textarea>
 
-        {% elif fdef.type.value == 'tags' %}
-        <input id="field-{{ fname }}" name="{{ fname }}" type="text" value="{{ val | join(', ') if val else '' }}" placeholder="tag1, tag2, tag3" />
+    {% elif fdef.type.value == 'tags' %}
+    <input id="field-{{ fname }}" name="{{ fname }}" type="text" value="{{ vals | join(', ') }}" placeholder="tag1, tag2, tag3" />
 
-        {% elif fdef.type.value == 'number' %}
-        <input id="field-{{ fname }}" name="{{ fname }}" type="number" step="any" value="{{ val if val is not none else '' }}" />
+    {% elif fdef.type.value == 'list' %}
+    <textarea id="field-{{ fname }}" name="{{ fname }}" rows="4" placeholder="One per line">
+{{ vals | join('\n') }}</textarea>
 
-        {% elif fdef.type.value == 'date' %}
-        <input id="field-{{ fname }}" name="{{ fname }}" type="date" value="{{ val or '' }}" />
+    {% elif fdef.type.value == 'relation' %}
+    {% set targets = relation_options['@' ~ fname] if '@' ~ fname in relation_options else relation_options.get(fdef.target, []) %}
+    {% set chosen = vals | map('string') | list %}
+    <select id="field-{{ fname }}" name="{{ fname }}"{% if fdef.many %} multiple{% endif %}>
+        {% if not fdef.many %}<option value="">— none —</option>{% endif %}
+        {% for opt in targets %}
+        <option value="{{ opt.id }}" {% if opt.id|string in chosen %}selected{% endif %}>
+            {{ opt.display }}
+        </option>
+        {% endfor %}
+    </select>
 
-        {% elif fdef.type.value == 'datetime' %}
-        <input id="field-{{ fname }}" name="{{ fname }}" type="datetime-local" value="{{ val or '' }}" />
+    {% elif fdef.type.value == 'json' %}
+    <textarea id="field-{{ fname }}" name="{{ fname }}" rows="4" placeholder='{"key": "value"}'>
+{{ val | tojson if val is not none and val != '' else '' }}</textarea>
 
-        {% elif fdef.type.value == 'url' %}
-        <input id="field-{{ fname }}" name="{{ fname }}" type="url" value="{{ val or '' }}" placeholder="https://…" />
+    {% else %}
+    {% set type, placeholder = {
+        "number": ("number", ""),
+        "date": ("date", ""),
+        "datetime": ("datetime-local", ""),
+        "url": ("url", "https://…"),
+        "email": ("email", "user@example.com"),
+    }.get(fdef.type.value, ("text", "")) %}
+    {# 0 is a number somebody typed. #}
+    <input id="field-{{ fname }}" name="{{ fname }}" type="{{ type }}"{% if type == "number" %} step="any"{% endif %} value="{{ (val if val is not none else '') if type == 'number' else val or '' }}"{% if placeholder %} placeholder="{{ placeholder }}"{% endif %} />
+    {% endif %}
+    {% if entity.assessment and fname == 'name' %}<small class="form-hint">Leave empty to name it after the subject and the date.</small>{% endif %}
+</fieldset>
+{% endif %}
+{% endmacro %}
 
-        {% elif fdef.type.value == 'email' %}
-        <input id="field-{{ fname }}" name="{{ fname }}" type="email" value="{{ val or '' }}" placeholder="user@example.com" />
+{{ page_head('New ' ~ entity.label | lower, [] if entity.junction else [(entity.plural, "/inventory/" ~ entity.name)]) }}
 
-        {% elif fdef.type.value == 'relation' %} {% set targets =
-        relation_options.get(fdef.target, []) %} {% if fdef.many %}
-        <select id="field-{{ fname }}" name="{{ fname }}" multiple style="min-height: 80px">
-            {% for opt in targets %}
-            <option value="{{ opt.id }}" {% if val and opt.id in val %}selected{% endif %}>
-                {{ opt.display }}
-            </option>
-            {% endfor %}
-        </select>
-        {% else %}
-        <select id="field-{{ fname }}" name="{{ fname }}">
-            <option value="">— none —</option>
-            {% for opt in targets %}
-            <option value="{{ opt.id }}" {% if val and val|int == opt.id %}selected="selected" {%
-                endif
-                %}>
-                {{ opt.display }}
-            </option>
-            {% endfor %}
-        </select>
-        {% endif %} {% elif fdef.type.value == 'json' %}
-        <textarea id="field-{{ fname }}" name="{{ fname }}" rows="4" placeholder='{"key": "value"}'>
-{{ val | tojson if val else '' }}</textarea>
+<form onsubmit="submitForm(); return false" novalidate{% if entity.assessment %} class="questionnaire"{% endif %}>
+    <div id="form-errors" class="form-error" role="alert" hidden></div>
 
-        {% else %}
-        <input id="field-{{ fname }}" name="{{ fname }}" type="text" value="{{ val or '' }}" />
-        {% endif %}
+    {% if entity.assessment %}
+    {% if taken_from %}<p class="hint">Answers taken over from the assessment of {{ taken_from }}. Check each one.</p>{% endif %}
+    <div class="form-grid">
+        {% for fname in [entity.assessment.SUBJECT, entity.assessment.DATE] %}
+        {{ field_input(fname, entity.fields[fname], item, relation_options) }}
+        {% endfor %}
     </div>
+    {% for label, fields in sections %}
+    <section class="section">
+        <h2 class="section-label">{{ label }}</h2>
+        <div class="form-grid">
+            {% for fdef in fields %}
+            {{ field_input(fdef.name, fdef, item, relation_options) }}
+            {% endfor %}
+        </div>
+    </section>
     {% endfor %}
-</div>
+    <div class="form-grid section">{{ field_input('name', entity.fields['name'], item, relation_options) }}</div>
+    {% else %}
+    <div class="form-grid">
+        {% for fdef in form_fields %}
+        {{ field_input(fdef.name, fdef, item, relation_options) }}
+        {% endfor %}
+    </div>
+    {% endif %}
 
-<div style="margin-top: 20px; display: flex; gap: 8px">
-    <button class="btn btn-primary" onclick="submitForm()">
-        <i data-lucide="check"></i>
-        {{ 'Save changes' if edit_mode else 'Create' }}
-    </button>
-</div>
+    <div class="form-actions">
+        <button class="btn btn-primary">
+            <i data-lucide="check"></i> New {{ entity.label | lower }}
+        </button>
+        <a class="btn btn-ghost" {{ nav(back or ("/" if entity.junction else "/inventory/" ~ entity.name)) }}>Cancel</a>
+    </div>
+</form>
 
 <script>
+    function hasValue(el) {
+        if (!el) return false;
+        if (el.multiple) return el.selectedOptions.length > 0;
+        return (el.value || '').trim() !== '';
+    }
+
     async function submitForm() {
-        const fields = {{ fields_json| safe
-    }};
-    const body = {};
+        const fields = JSON.parse({{ fields_json | tojson }});
+        const body = {};
 
     for (const [fname, fdef] of Object.entries(fields)) {
-        const el = document.getElementById('field-' + fname);
-        if (!el) continue;
+        const el = document.getElementById('field-' + fname)
+            || document.querySelector(`.questionnaire input[name="${CSS.escape(fname)}"]:checked`);
+        if (!el || !hasValue(el)) {
+            // A question left open stays open, also if it has a default.
+            if (el?.closest('.questionnaire')) body[fname] = null;
+            continue;
+        }
 
         const type = fdef.type;
+        const toRef = v => fdef.target === '*' ? v : parseInt(v);
 
         if (type === 'boolean') {
-            if (el.value === 'true') body[fname] = true;
-            else if (el.value === 'false') body[fname] = false;
+            body[fname] = el.value === 'true';
         } else if (type === 'number') {
-            if (el.value !== '') body[fname] = parseFloat(el.value);
+            body[fname] = parseFloat(el.value);
         } else if (type === 'tags') {
-            if (el.value.trim()) body[fname] = el.value.split(',').map(s => s.trim()).filter(Boolean);
+            body[fname] = el.value.split(',').map(s => s.trim()).filter(Boolean);
+        } else if (type === 'list') {
+            const items = el.value.split('\n').map(s => s.trim()).filter(Boolean);
+            body[fname] = items.map(s => {
+                if (fdef.item_type === 'number') return Number(s);
+                if (fdef.item_type === 'boolean') return { true: true, false: false }[s.toLowerCase()] ?? s;
+                return s;
+            });
         } else if (type === 'relation' && fdef.many) {
-            body[fname] = Array.from(el.selectedOptions).map(o => parseInt(o.value));
+            body[fname] = Array.from(el.selectedOptions).map(opt => toRef(opt.value));
         } else if (type === 'relation') {
-            if (el.value !== '') body[fname] = parseInt(el.value);
+            body[fname] = toRef(el.value);
         } else if (type === 'json') {
-            if (el.value.trim()) {
-                try { body[fname] = JSON.parse(el.value); }
-                catch (e) { showError(fname, 'Invalid JSON'); return; }
-            }
+            try { body[fname] = JSON.parse(el.value); }
+            catch (e) { showError(`${fdef.label}: this is not valid JSON`); return; }
         } else {
-            if (el.value !== '') body[fname] = el.value;
+            body[fname] = el.value;
         }
     }
 
-    const editMode = {{ 'true' if edit_mode else 'false' }};
-    const entityName = '{{ entity.name }}';
-    const docId = {{ item.id if edit_mode else 'null' }};
-
-    const url = editMode ? `/api/${entityName}/${docId}` : `/api/${entityName}`;
-    const method = editMode ? 'PUT' : 'POST';
+    const entityName = {{ entity.name | tojson }};
 
     try {
-        const resp = await fetch(url, {
-            method,
+        const resp = await fetch(`/api/inventory/${entityName}`, {
+            method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
         });
@@ -155,30 +175,35 @@
         if (!resp.ok) {
             const err = await resp.json();
             if (err.detail && typeof err.detail === 'object') {
-                const msgs = Object.entries(err.detail).map(([k, v]) => `${k}: ${v}`).join(', ');
-                showError(null, msgs);
+                const msgs = Object.entries(err.detail).map(([k, v]) =>
+                    `${fields[k]?.label || k}: ${v === 'required' ? 'please fill this in' : v}`);
+                showError(msgs.join('. '));
             } else {
-                showError(null, err.detail || 'Error saving');
+                showError(err.detail || 'Not saved. Try again.');
             }
-            console.log('Error response:', err);
             return;
         }
 
-
-        const data = await resp.json();
-        const targetId = data.id || docId;
-        persistToast(editMode ? 'Updated!' : 'Created!');
-        htmx.ajax('GET', `/inventory/${entityName}/${targetId}`, { target: 'body', push: 'true' });
-
+        const { id } = await resp.json();
+        // The short dialog (newRecord in app.js) takes over by cancelling this.
+        const created = new CustomEvent('hb:created', { bubbles: true, cancelable: true, detail: { id } });
+        if (!document.getElementById('form-errors').dispatchEvent(created)) return;
+        persistToast({{ (entity.label ~ ' saved') | tojson }});
+        // An assessment leads back to what it is about.
+        const of = {{ (entity.assessment.of if entity.assessment else none) | tojson }};
+        const ref = of && String(body[{{ (entity.assessment.SUBJECT if entity.assessment else '') | tojson }}]);
+        window.location.href = !of ? `/inventory/${entityName}/${id}`
+            : `/inventory/${of === '*' ? ref.replace('homebase://', '') : `${of}/${ref}`}`;
     } catch (e) {
-        showError(null, 'Network error');
+        showError('The server cannot be reached. Try again.');
     }
     }
 
-    function showError(field, msg) {
+    function showError(msg) {
         const el = document.getElementById('form-errors');
         el.textContent = msg;
-        el.style.display = 'block';
+        el.hidden = false;
+        el.scrollIntoView({ block: 'nearest' });
     }
 </script>
 {% endblock %}

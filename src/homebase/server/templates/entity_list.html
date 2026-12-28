@@ -1,93 +1,116 @@
-{% extends "base.html" %} {% block title %}{{ entity.plural }} — homebase{%
-endblock %} {% block content %}
-<div class="page-header">
-    <h1>{{ entity.plural }}</h1>
-    <div style="display: flex; gap: 8px; align-items: center">
-        <a class="btn btn-primary" href="/inventory/{{ entity.name }}/new" hx-get="/inventory/{{ entity.name }}/new" hx-target="body" hx-push-url="true">
-            <i data-lucide="plus"></i> New
-        </a>
-    </div>
+{% extends base_template %} {% block title %}{{ entity.plural }} — homebase{% endblock %}
+
+{% from "components.html" import nav, value, page_head, empty with context %}
+
+{% block content %}
+{% set list_url = "/inventory/" ~ entity.name %}
+{% set new_query = where | urlencode %}
+{% set new_url = list_url ~ "/new" ~ ("?" ~ new_query if new_query else "") %}
+{% set new_attrs %}href="{{ new_url }}" data-action="new" data-kind="{{ entity.name }}" data-prefill='{{ where | tojson }}'{% endset %}
+<div data-refresh="list-head">
+{% call page_head(entity.plural) %}
+<a class="btn btn-primary" {{ new_attrs }}><i data-lucide="plus"></i> New {{ entity.label | lower }}</a>
+{% endcall %}
 </div>
 
-<div class="page-filter">
-    <div class="search-bar">
-        <input type="search" name="q" placeholder="Search {{ entity.plural | lower }}…" value="{{ q or '' }}" hx-get="/inventory/{{ entity.name }}" hx-target="body" hx-trigger="input changed delay:300ms, search" hx-push-url="true" style="width: 40em" />
+{# Typing swaps the results, the chips and the copy button, never the search input.
+   after-request stores the typed text in the HTML, so Back restores it.
+   The other buttons are in static/list.js. #}
+<form class="filter-bar" data-kind="{{ entity.name }}" hx-disinherit="*" method="get" action="{{ list_url }}" hx-get="{{ list_url }}" hx-target="#list-results" hx-select="#list-results" hx-select-oob="#filter-chips,#live-table" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-trigger="input[target.type == 'search'] delay:300ms, submit" hx-on::after-request="this.querySelectorAll('input').forEach(i => i.defaultValue = i.value)">
+    <div class="filter-search">
+        <input type="search" name="q" aria-label="Search {{ entity.plural | lower }}" placeholder="Search {{ entity.plural | lower }}…" value="{{ list_q }}" />
     </div>
+    {% for name, val in hidden.items() %}<input type="hidden" name="{{ name }}" value="{{ val }}" />{% endfor %}
 
-    <!-- Filters based on colums -->
-    {% for col in entity.list_columns %}
-    {% set field = entity.fields.get(col) %} {% if field and field.type.value in ['enum', 'boolean'] %}
-    <div class="filter-group">
-        <label>{{ field.label }}</label>
-        <select name="{{ col }}" hx-get="/inventory/{{ entity.name }}" hx-target="body" hx-trigger="change" hx-push-url="true">
-            <option value="">— all —</option>
-            {% if field.type.value == 'boolean' %}
-            <option value="true" {% if request.query_params.get(col) == 'true' %}selected{% endif %}>Yes</option>
-            <option value="false" {% if request.query_params.get(col) == 'false' %}selected{% endif %}>No</option>
-            {% elif field.type.value == 'enum' %}
-            {% for opt in field.options %}
-            <option value="{{ opt }}" {% if request.query_params.get(col) == opt %}selected{% endif %}>{{ opt }}</option>
-            {% endfor %}
-            {% endif %}
-        </select>
-    </div>
-    {% endif %} {% endfor %}
+    <span id="filter-chips">
+        {% for field, text, remove_url in active %}
+        <span class="bar-filter">
+            <button type="button" class="bar-chip" id="chip-{{ field.name }}" data-action="filter-value" data-name="{{ field.name }}">{{ field.label }}: {{ text }}</button>
+            <a aria-label="Remove filter {{ field.label }}" data-focus="add-filter" {{ nav(remove_url) }}><i data-lucide="x" class="icon" aria-hidden="true"></i></a>
+        </span>
+        {% endfor %}
+        <button type="button" class="bar-chip needs-js" id="add-filter" data-action="add-filter" data-taken="{{ where | join(',') }}"><i data-lucide="list-filter" class="icon" aria-hidden="true"></i>Filter</button>
+        {% if collected %}
+        <a class="bar-chip" id="chip-undocumented" data-focus="chip-undocumented" {% if undocumented %}aria-current="true"{% endif %} {{ nav(undocumented_url) }}><i data-lucide="{{ 'check' if undocumented else 'pencil-line' }}" class="icon" aria-hidden="true"></i>Not described yet</a>
+        {% endif %}
+        <button type="button" class="bar-chip needs-js" id="columns" data-action="columns" data-columns="{{ columns | join(',') }}"><i data-lucide="columns-3" class="icon" aria-hidden="true"></i>Columns</button>
+    </span>
+    <span id="live-table">
+        {% if live_table %}
+        <button type="button" class="bar-chip needs-js" data-action="copy-table" data-line="{{ live_table }}"><i data-lucide="copy" class="icon" aria-hidden="true"></i>Copy as live table</button>
+        {% endif %}
+    </span>
+    <noscript>
+        <button class="btn" type="submit">Search</button>
+        <p>{% for field, val, label, url in choices %}<a href="{{ url }}">{{ field.label }}: {{ label }}</a> {% endfor %}</p>
+    </noscript>
+</form>
 
-
-</div>
-
+<div id="list-results" data-refresh="list">
 {% if items %}
 <div class="table-wrap">
-    <table>
+    <table class="data-table list-table">
         <thead>
             <tr>
-                {% for col in entity.list_columns %}
-                <th>{{ col | replace('_', ' ') }}</th>
+                {% for col in columns %}
+                {% set url, order = headings[col] %}
+                <th scope="col" {% if order %}aria-sort="{{ order }}"{% endif %}>
+                    <a id="sort-{{ col }}" data-focus="sort-{{ col }}" {{ nav(url) }}>{{ entity.fields[col].label }}{% if order %}<i data-lucide="{{ 'arrow-up' if order == 'ascending' else 'arrow-down' }}" class="icon" aria-hidden="true"></i>{% endif %}</a>
+                </th>
                 {% endfor %}
-                <th style="width: 50px"></th>
+                <th scope="col" class="col-action"><span class="visually-hidden">Actions</span></th>
             </tr>
         </thead>
         <tbody>
             {% for item in items %}
-            <tr>
-                {% for col in entity.list_columns %}
-                <td>
-                    {% set field = entity.fields.get(col) %} {% set val =
-                    item.get(col, '') %} {% if col == entity.display_field %}
-                    <a href="/inventory/{{ entity.name }}/{{ item.id }}" hx-get="/inventory/{{ entity.name }}/{{ item.id }}" hx-target="body" hx-push-url="true">{{ val }}</a>
-                    {% elif field and field.type.value == 'enum' %}
-                    <span class="badge">{{ val or '—' }}</span>
-                    {% elif field and field.type.value == 'url' and val %}
-                    <a href="{{ val }}" target="_blank">{{ val | truncate(40) }}</a>
-                    {% elif field and field.type.value == 'relation' and val %}
-                    {% set display = resolve_relation(field.target, val) %}
-                    <a href="/inventory/{{ field.target }}/{{ val }}" hx-get="/inventory/{{ field.target }}/{{ val }}" hx-target="body" hx-push-url="true">{{ display }}</a>
-                    {% elif field and field.type.value == 'date' %} {{ val or
-                    '—' }} {% elif field and field.type.value == 'number' %} {{
-                    val if val is not none else '—' }} {% else %} {{ val or '—'
-                    }} {% endif %}
+            {% set status = record_status(entity.name, item) %}
+            {% set item_name = item.get(entity.display_field) %}
+            {% set item_name = item_name if item_name is not none and item_name != '' else '#' ~ item.id %}
+            <tr data-row="{{ item.id }}" data-row-name="{{ item_name }}">
+                {% for col in columns %}
+                {% set fdef = entity.fields[col] %}
+                {% if col == entity.display_field %}
+                <td class="name">
+                    <a data-cell {{ nav(list_url ~ "/" ~ item.id) }}>{{ item_name }}</a>
+                    {% if status.undocumented %}<span class="badge">undocumented</span>{% endif %}
+                    {% if status.missing_since %}<span class="badge">missing since {{ day(status.missing_since) }}</span>{% endif %}
                 </td>
-                {% endfor %}
+                {% elif col in status.managed %}
                 <td>
-                    <a class="btn btn-ghost btn-sm" href="/inventory/{{ entity.name }}/{{ item.id }}/edit" hx-get="/inventory/{{ entity.name }}/{{ item.id }}/edit" hx-target="body" hx-push-url="true">
-                        <i data-lucide="pencil"></i>
-                    </a>
+                    <div class="managed-cell" data-cell tabindex="0" title="Filled in automatically">{{ value(fdef, item.get(col)) }} <i data-lucide="lock" class="icon" aria-hidden="true"></i><span class="visually-hidden">Filled in automatically</span></div>
+                </td>
+                {% else %}
+                <td>
+                    <hb-field data-cell data-entity="{{ entity.name }}" data-id="{{ item.id }}" data-name="{{ col }}">{{ value(fdef, item.get(col)) }}</hb-field>
+                </td>
+                {% endif %}
+                {% endfor %}
+                <td class="col-action">
+                    <button type="button" class="icon-button row-delete needs-js" data-cell data-action="delete-row" data-url="/api/inventory/{{ entity.name }}/{{ item.id }}" data-name="{{ item_name }}" aria-label="Delete {{ item_name }}" title="Delete"><i data-lucide="trash-2" class="icon" aria-hidden="true"></i></button>
                 </td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
-{% if total > items | length %}
-<p style="margin-top: 12px; color: var(--text-dim); font-size: 12px">
-    Showing {{ items | length }} of {{ total }}
-</p>
-{% endif %} {% else %}
-<div class="empty">
-    <i data-lucide="inbox"></i>
-    <p>
-        No {{ entity.plural | lower }} found.
-        <a href="/inventory/{{ entity.name }}/new" hx-get="/inventory/{{ entity.name }}/new" hx-target="body" hx-push-url="true" style="color: var(--accent)">Create one</a>.
-    </p>
+{% if prev_url or next_url %}
+<nav class="pager" aria-label="Pages">
+    {% if prev_url %}<a class="btn btn-sm" {{ nav(prev_url) }}>Previous</a>{% endif %}
+    <span>{{ offset + 1 }}–{{ offset + items | length }} of {{ total }}</span>
+    {% if next_url %}<a class="btn btn-sm" {{ nav(next_url) }}>Next</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+{% if filtering %}
+{% call empty("filter-x", "No " ~ entity.plural | lower ~ " match these filters.") %}
+<a class="btn" {{ nav(all_url) }}>Show all</a>
+{% endcall %}
+{% else %}
+{% call empty("inbox", "No " ~ entity.plural | lower ~ " yet.") %}
+<a class="btn" {{ new_attrs }}><i data-lucide="plus"></i> New {{ entity.label | lower }}</a>
+{% if deleted_count() %}<a class="btn btn-ghost" {{ nav("/deleted") }}>Recently deleted</a>{% endif %}
+{% endcall %}
+{% endif %}
+{% endif %}
 </div>
-{% endif %} {% endblock %}
+{% endblock %}

@@ -1,135 +1,118 @@
+# Tags for all entities can be defined in a central location and then applied to any entity as needed. This allows for consistent categorization and filtering across the entire system.
+tags:
+    criticality:
+        label: Critical
+    danger:
+        label: Dangerous
+
 entities:
     service:
         icon: server
-        fields:
-            name: { type: string, required: true }
-            url: { type: url }
-            status:
-                {
-                    type: enum,
-                    options:
-                        [
-                            phase-in,
-                            active,
-                            inactive,
-                            deprecated,
-                            planned,
-                            phase-out,
-                        ],
-                }
-            host: { type: relation, target: host }
-            notes: { type: markdown }
-            tags: { type: tags }
-        list_columns: [name, status, url, host]
+        label: Service
+        list_columns: [name, project, host, state, status]
+        # Information Section will now include name, decription, and criticality by default.
+        # Additional fields can be speicified
+        information:
+            additional_fields:
+                category: { type: string }
+        # Certain sections can now be enabled. They come with predefined fields
+        enabled_sections:
+            # Lifecycle status will include fields like status, lifecycle dates, and retirement plans
+            - lifecycle_status
+            # Dependencies will include diagrams and lists of related services and hosts, as well as impact analysis tools
+            - dependencies
+            # Plain-language answers for the handbook
+            - handover
+            # When someone last checked that all this is still true
+            - review
+        # Custom sections can also be defined for more specific needs. They do not have to be enabled
+        sections:
+            hosting_information:
+                label: Hosting Information
+                fields:
+                    url: { type: url, label: "URL" }
+                    port: { type: number, label: "Port" }
+                    host:
+                        {
+                            type: relation,
+                            target: host,
+                            related_name: "Hosted Services",
+                        }
+            container:
+                label: Container
+                fields:
+                    project: { type: string, label: "Project" }
+                    image: { type: string, label: "Image" }
+                    ports: { type: tags, label: "Published Ports" }
+                    state: { type: string, label: "State" }
 
     host:
         icon: hard-drive
-        fields:
-            name: { type: string, required: true }
-            ip: { type: string }
-            os: { type: string }
-            ram_gb: { type: number }
-            role:
-                { type: enum, options: [hypervisor, bare-metal, vm, container] }
-            location: { type: relation, target: location }
-        list_columns: [name, ip, os, role]
+        label: Host
+        information:
+            additional_fields:
+                category: { type: string }
+        enabled_sections:
+            - lifecycle_status
+            - dependencies
+            # Plain-language answers for the handbook
+            - handover
+            # When someone last checked that all this is still true
+            - review
+        sections:
+            network_information:
+                label: Network Information
+                fields:
+                    ip: { type: string, label: "IP Address" }
+                    os: { type: string, label: "Operating System" }
+                    specs: { type: json, label: "Specifications" }
+                    location: { type: string, label: "Physical Location" }
 
-    backup_link:
-        icon: link
-        label: Backup Link
-        fields:
-            source_service:
-                {
-                    type: relation,
-                    target: service,
-                    required: true,
-                    related_name: "Backups To",
-                }
-            destination_host:
-                {
-                    type: relation,
-                    target: host,
-                    required: true,
-                    related_name: "Backups From",
-                }
-            frequency: { type: string }
-            notes: { type: markdown }
+    # What people use, whatever it runs on: Photos, TV, Internet, Heating
+    capability:
+        label: Capability
+        plural: Capabilities
+        icon: layout-grid
+        list_columns: [name, description, depends_on, workaround]
+        enabled_sections: [dependencies, outage, review]
 
-        list_columns: [source_service, destination_host, frequency]
-        junction:
-            left: service
-            right: host
+    backup:
+        label: Backup
+        icon: archive
+        list_columns: [name, covers, destination, schedule]
+        enabled_sections: [lifecycle_status, dependencies]
+        sections:
+            plan:
+                label: Plan
+                fields:
+                    covers:
+                        type: relation
+                        target: "*"
+                        many: true
+                        related_name: "Backed up by"
+                    destination: { type: string, label: "Copied to" }
+                    schedule: { type: enum, options: [hourly, daily, weekly, monthly] }
 
-    credential:
-        icon: key
-        fields:
-            name: { type: string, required: true }
-            storage_location: { type: string }
-            associated_service: { type: relation, target: service }
-        list_columns: [name, storage_location, associated_service]
+# What the Checks page looks for, besides what it finds by itself
+checks:
+    review_days: 365 # documents, and records of types with the review section
+    coverage:
+        # Critical services that no backup covers. Leave out `where` to check all.
+        - label: Backups
+          entity: service
+          linked_by: backup.covers
+          where: { criticality: true }
 
-    personal_device:
-        icon: laptop
+# What `homebase sync docker` fills in. Left: what it finds. Right: your field.
+collector:
+    docker:
+        entity: service
+        host_field: host
         fields:
-            name: { type: string, required: true }
-            type: { type: enum, options: [laptop, desktop, mobile] }
-            owner: { type: string }
-            os: { type: string }
-        list_columns: [name, type, owner]
-
-    location:
-        icon: map-pin
-        fields:
-            name: { type: string, required: true }
-            address: { type: string }
-            notes: { type: markdown }
-        list_columns: [name, address]
-
-    domain:
-        icon: globe
-        fields:
-            name: { type: string, required: true }
-            registrar: { type: string }
-            expiration_date: { type: date }
-            associated_services: { type: relation, target: service }
-        list_columns: [name, registrar, expiration_date]
-
-    software:
-        icon: code
-        plural: Software
-        fields:
-            name: { type: string, required: true }
-            version: { type: string }
-            license: { type: string }
-            associated_services:
-                {
-                    type: relation,
-                    target: service,
-                    related_name: "Uses Software",
-                }
-        list_columns: [name, version, license]
-    network:
-        icon: wifi
-        fields:
-            name: { type: string, required: true }
-            subnet: { type: string }
-            vlan_id: { type: number }
-        list_columns: [name, subnet, vlan_id]
-
-    service_network:
-        icon: cable
-        label: IP Assignment
-        fields:
-            service: { type: relation, target: service, required: true }
-            network: { type: relation, target: network, required: true }
-            ip: { type: string } # the IP this service has on this network
-            port: { type: number } # exposed port
-            protocol: { type: enum, options: [tcp, udp, both] }
-            notes: { type: markdown }
-            additional_info: { type: string }
-
-        list_columns:
-            [service, network, ip, port, protocol, notes, additional_info]
-        junction:
-            left: service
-            right: network
+            name: name
+            project: project # tells apart services with the same name
+            image: image
+            ports: ports
+            state: state
+        # A collected service is "undocumented" while all of these are empty
+        documentation: [description, purpose, if_off]

@@ -1,0 +1,105 @@
+/* Handbook on paper. Inlined into the page, so no external files or fonts. */
+@page {
+    size: A4;
+    margin: 18mm 17mm 20mm;
+    @bottom-left { font: 8.5pt sans-serif; color: #555; }
+    @bottom-right { content: counter(page) " of " counter(pages); font: 8.5pt sans-serif; color: #555; }
+}
+@page :first { @bottom-right { content: none; } }
+
+* { box-sizing: border-box; }
+html { font: 11pt/1.45 sans-serif; color: #111; background: #fff; }
+body { margin: 0; overflow-wrap: anywhere; }
+@media print { .screen-only { display: none; } }
+@media screen { body { max-width: 180mm; margin: 0 auto; padding: 1rem; } }
+
+h1, h2, h3, h4, h5, h6, dt { break-after: avoid; line-height: 1.25; }
+h1 { font-size: 1.5rem; }
+h2 { font-size: 1.25rem; margin: 1.4em 0 .5em; }
+h3 { font-size: 1.1rem; margin: 1.3em 0 .4em; }
+h4, h5, h6 { font-size: 1rem; }
+h2.title { font-size: 1.6rem; margin-top: 0; padding-bottom: .2em; border-bottom: 2pt solid #111; }
+p, li { orphans: 3; widows: 3; }
+a { color: inherit; }
+img { max-width: 100%; max-height: 220mm; }
+.photo, .photo img, .photo-caption, .photo-missing { display: block; }
+.photo { break-inside: avoid; margin: .4em 0; }
+.photo img { max-height: 120mm; }
+.photo-caption { font-size: .9em; }
+.photo-missing { border: .5pt dashed #999; padding: .6em; }
+pre, code { font-family: monospace; font-size: .92em; }
+pre { white-space: pre-wrap; background: #f3f3f3; padding: .6em; }
+.block-text { white-space: pre-wrap; }
+blockquote { margin-left: 0; padding-left: 1em; border-left: 3pt solid #bbb; }
+
+table { width: 100%; max-width: 100%; border-collapse: collapse; margin: .8em 0; font-size: .9em; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th, td { border: .5pt solid #999; padding: .25em .4em; text-align: left; vertical-align: top; }
+th { background: #eee; overflow-wrap: normal; }
+/* Long text may break anywhere, but a column keeps room for a word like "deprecated". */
+th, td { min-width: 6.5em; }
+
+.cover { break-after: page; padding-top: 65mm; }
+.cover h1 { font-size: 2.4rem; }
+.cover .date { font-size: 1.3rem; }
+
+nav { break-after: page; }
+nav ul { list-style: none; padding: 0; }
+nav ul ul { padding-left: 1.5em; }
+nav a { text-decoration: none; }
+nav a::after { content: leader(". ") target-counter(attr(href), page); }
+
+.chapter { break-before: page; }
+.kind { font-weight: normal; font-size: .85rem; color: #555; }
+.warning { font-weight: bold; }
+p.warning { border: 1.5pt solid #111; padding: .5em .7em; }
+
+dl { margin: 0; }
+dl > div { margin-bottom: .5em; }
+dt { font-weight: bold; font-size: .85rem; color: #444; }
+dd { margin: 0; }
+dd > p { margin: 0 0 .4em; }
+
+/* Paper cannot be clicked: say where a link leads. */
+main a[href^="#"]::after { content: " (page " target-counter(attr(href), page) ")"; }
+main a[href^="http"]:not(.bare)::after { content: " (" attr(href) ")"; }
+main a[href^="mailto:"]:not(.bare)::after,
+main a[href^="tel:"]:not(.bare)::after { content: " (" attr(href) ")"; }
+
+/* Controls of live tables make no sense on paper. */
+form, select, input, button { display: none; }
+
+/* Markdown inside a table cell brings its own paragraph margins */
+td .markdown > :first-child { margin-top: 0; }
+td .markdown > :last-child { margin-bottom: 0; }
+
+/* To-dos and callouts */
+.task { list-style: none; margin-left: -1.2em; }
+.callout { border: 1pt solid #555; border-left-width: 4pt; padding: .4em .8em; break-inside: avoid; }
+.callout > p { margin: .2em 0; }
+
+/* Charts, see graphics.css */
+.chart, .links {
+    --size-12: 9pt; --size-13: 10pt; --size-34: 24pt;
+    --space-4: 3pt; --space-8: 6pt; --space-12: 9pt; --space-16: 12pt; --space-24: 18pt;
+    --radius-6: 4pt; --radius-999: 999px;
+    --bg: #fff; --text: #111; --text-dim: #444; --line: #999; --warn: #8a5a00; --accent: #3a5ccc; --bad: #a11;
+    max-width: none; break-inside: avoid;
+}
+.chart-map, .chart-columns, .chart-bar, .chart-timeline, .chart-lifecycle { break-inside: auto; }
+.chart figcaption { break-after: avoid; }
+/* The PDF renderer is very slow with a long grid; a row of these is never torn. */
+/* Each row is a line of text to it: without this a heading is left on its own. */
+.chart .chart-boxes { display: block; orphans: 1; widows: 1; }
+.chart .chart-boxes > li { display: inline-block; vertical-align: top; box-sizing: border-box; width: 31%; margin: 0 1% var(--space-8) 0; overflow-wrap: break-word; }
+/* Each of these halves the time the PDF takes; a long name still breaks. */
+.chart .chart-boxes ul li { box-sizing: border-box; max-width: 100%; }
+.chart .chart-boxes small { display: inline; }
+@media screen and (max-width: 36rem) {
+    .chart .chart-boxes > li { width: 100%; margin-right: 0; }
+}
+.chart-times li, .chart-rows li { break-inside: avoid; }
+/* The PDF renderer misplaces the legend of a wrapping row. */
+.chart-ring { flex-wrap: nowrap; }
+.chart-columns { flex-wrap: wrap; }

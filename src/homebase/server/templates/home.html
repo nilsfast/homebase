@@ -1,0 +1,123 @@
+{% extends base_template %}
+
+{% from "components.html" import nav, link_chip, notice, command, check_icon %}
+
+{# The action is in app.js; the plain form does the same without JavaScript. #}
+{% macro handbook_button() -%}
+<span class="needs-js"><button type="button" class="btn btn-primary" data-action="handbook">New handbook</button></span>
+<noscript><form method="post" action="/handbook"><button class="btn btn-primary">New handbook</button></form></noscript>
+{%- endmacro %}
+
+{% block content %}
+<div class="home">
+    <h1 class="visually-hidden">Start page</h1>
+
+    {% if first_start %}
+    <section class="home-welcome">
+        <h2>Welcome to homebase</h2>
+        <p>Write down what you run, so that you, and others when you cannot be asked, know what it is and what to do.</p>
+        <ol>
+            <li>
+                <h3>Add a record</h3>
+                Start with something you would miss.
+                <div>{% for ename, edef in sidebar_entities.items() %}<a class="btn" href="/inventory/{{ ename }}/new" data-action="new" data-kind="{{ ename }}">New {{ edef.label | lower }}</a>{% endfor %}</div>
+            </li>
+            {% for source in collectors %}
+            <li>
+                <h3>Connect {{ source | title }}</h3>
+                Run this on a host, and what runs there is filled in automatically.
+                <div>{{ command("homebase sync " ~ source) }}</div>
+            </li>
+            {% endfor %}
+            <li>
+                <h3>Write the handbook</h3>
+                It says what to do and whom to call.
+                <div>{{ handbook_button() }}</div>
+            </li>
+        </ol>
+    </section>
+    {% else %}
+
+    {% if has_handbook %}
+    {# The handbook has its own layout, so this is a normal link, not htmx. #}
+    <a class="home-start" href="/handbook">
+        <i data-lucide="book-open" aria-hidden="true"></i>
+        <span>
+            <strong>Start here: the handbook</strong>
+            If you are looking for help with these computers and devices, open this first.
+        </span>
+        <i data-lucide="arrow-right" aria-hidden="true"></i>
+    </a>
+    {% else %}
+    {% call notice("warning", "There is no handbook yet") %}
+    <p>It says what to do and whom to call when you cannot be asked.</p>
+    {{ handbook_button() }}
+    {% endcall %}
+    {% endif %}
+
+    <nav class="home-types" aria-label="Inventory" data-refresh="home:types">
+        {% for ename, edef in sidebar_entities.items() %}
+        <a class="btn" {{ nav("/inventory/" ~ ename) }}><i data-lucide="{{ edef.icon }}" class="icon icon-box bg-rb-{{ edef.color_id }}" aria-hidden="true"></i>{{ edef.plural }} <strong>{{ counts.get(ename, 0) }}</strong></a>
+        {% endfor %}
+    </nav>
+
+    <section data-refresh="home:report">
+        <h2 class="section-label">Report</h2>
+        <p class="report-head">
+            {% set state = "bad" if urgent else "good" if headline.startswith("Everything") else "warn" %}
+            {{ check_icon(state) }}
+            <strong>{{ headline }}</strong>
+            <a class="home-end" {{ nav("/checks") }}>All checks</a>
+        </p>
+        {% if urgent %}
+        <h3>Urgent</h3>
+        <ul class="home-list">
+            {% for task in urgent[:show] %}
+            <li>
+                {% if task.name %}{{ link_chip(task.href, task.name, task.icon, task.color) }}{% endif %}
+                <span>{{ task.text }}{% if task.command %} {{ command(task.command) }}{% endif %}</span>
+            </li>
+            {% endfor %}
+            {% if urgent | length > show %}<li><a {{ nav("/checks") }}>… and {{ urgent | length - show }} more</a></li>{% endif %}
+        </ul>
+        {% endif %}
+        <h3>Checks</h3>
+        <ul class="report">
+            {% for check in checks %}
+            <li>
+                <a {{ nav("/checks?only=" ~ (check.key | urlencode)) }}>
+                    {{ check_icon(check.state) }}
+                    <span>{{ check.label }}</span>
+                    <progress class="{{ check.state }}" value="{{ check.passed }}" max="{{ check.total or 1 }}" aria-hidden="true"></progress>
+                    <span class="report-count">{% if check.total %}{{ check.passed }} of {{ check.total }}{% endif %}</span>
+                    <span class="report-result">{{ check.result }}</span>
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+        {% for check in checks if check.key in ("syncs", "copy") %}{% for note in check.notes %}
+        <p class="home-hint">{{ note }}</p>
+        {% endfor %}{% endfor %}
+    </section>
+
+    {% include "parts/graphics.html" %}
+
+    <div data-refresh="home:recent">
+    {% if recent %}
+    <section>
+        <h2 class="section-label">Recently changed</h2>
+        <p class="home-hint">Updates and notes are in the <a {{ nav("/timeline") }}>Changelog</a></p>
+        <ul class="home-list">
+            {% for row in recent %}
+            <li>
+                {{ link_chip(row.href, row.name, row.icon, row.color) }}
+                <span class="dim home-end">{{ row.when }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

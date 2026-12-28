@@ -1,0 +1,13 @@
+{% macro value(cell) -%}
+    {%- if cell.links is defined -%}
+        {%- for text, url in cell.links -%}
+            {%- if url %}<a href="{{ url }}">{{ text }}</a>{% else %}{{ text }}{% endif -%}
+            {%- if not loop.last %}, {% endif -%}
+        {%- endfor -%}
+    {%- elif cell.html is defined -%}
+        <div class="markdown">{{ cell.html }}</div>
+    {%- else -%}
+        {{ cell.text }}
+    {%- endif -%}
+    {%- if cell.note %} <small class="block-note">{{ cell.note }}</small>{% endif -%}
+{%- endmacro %}
