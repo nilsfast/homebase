@@ -220,61 +220,77 @@ def _field_name(rest: list[str]) -> str | None:
     return None
 
 
+def _no(why: str):
+    raise HTTPException(422, why)
+
+
+def _refuse_tag(tag: str, names: dict[str, set[str]]) -> None:
+    """A new tag must not have the name of a field: it becomes a field itself."""
+    for kind, fields in names.items():
+        if tag in fields and tag not in schema.tags:
+            label = schema.entities[kind].label
+            _no(f"{label} already has a field “{tag}”. Use another name.")
+
+
+def _refuse_field(entity: EntityDef, fields: set[str], op: str, field: str) -> None:
+    """Keep `fields` up to date through the changes, and refuse a second one."""
+    if op == "remove":
+        fields.discard(field)
+    elif op == "add":
+        if field in fields:
+            _no(f"{entity.label} already has a field “{field}”. Use another name.")
+        fields.add(field)
+
+
+def _refuse_layout(entity: EntityDef, op: str, rest: list[str]) -> None:
+    """A part the type's way of laying out fields would not show, and new
+    sections named like ready-made ones."""
+    layout = ("information", "enabled_sections", "sections")
+    if rest[0] in (layout if not entity.sections else ("fields",)):
+        _no(
+            f"{entity.label} lays out its fields differently, "
+            "so this has to be done in the YAML text."
+        )
+    taken = {*_PREDEFINED_SECTIONS, "information", "assessment"}
+    if op == "add" and rest[0] == "sections" and len(rest) == 2 and rest[1] in taken:
+        _no(f"“{rest[1]}” is the name of a ready-made section.")
+
+
+def _refuse_replaced(entity: EntityDef, wanted: object) -> None:
+    """A ready-made section about to be enabled must not take over a field."""
+    own = {
+        f
+        for section in entity.sections.values()
+        if not section.predefined
+        for f in section.fields
+    }
+    for key in wanted if isinstance(wanted, list) else []:
+        if key in entity.sections or key not in _PREDEFINED_SECTIONS:
+            continue
+        fields = _PREDEFINED_SECTIONS[key]["fields"]
+        if clash := sorted(own & set(fields) - {"successor"}):
+            _no(
+                f"{entity.label} has its own field “{clash[0]}”, which this "
+                "section would replace. Remove that field first."
+            )
+
+
 def _refuse(changes: list[dict]) -> None:
     """What the schema would accept, but would silently replace or hide a field."""
-
-    def no(why: str):
-        raise HTTPException(422, why)
-
     names = {name: set(e.fields) for name, e in schema.entities.items()}
     for change in changes:
         op, path = change["op"], change["path"]
         if op == "add" and path[0] == "tags" and len(path) == 2:
-            for kind, fields in names.items():
-                if path[1] in fields and path[1] not in schema.tags:
-                    label = schema.entities[kind].label
-                    no(f"{label} already has a field “{path[1]}”. Use another name.")
+            _refuse_tag(path[1], names)
         if path[0] != "entities" or len(path) < 3 or path[1] not in schema.entities:
             continue
         entity, rest = schema.entities[path[1]], path[2:]
         if field := _field_name(rest):
-            if op == "remove":
-                names[path[1]].discard(field)
-            elif op == "add":
-                if field in names[path[1]]:
-                    no(
-                        f"{entity.label} already has a field “{field}”. "
-                        "Use another name."
-                    )
-                names[path[1]].add(field)
+            _refuse_field(entity, names[path[1]], op, field)
         if op in ("add", "set"):
-            layout = ("information", "enabled_sections", "sections")
-            if rest[0] in (layout if not entity.sections else ("fields",)):
-                no(
-                    f"{entity.label} lays out its fields differently, "
-                    "so this has to be done in the YAML text."
-                )
-            taken = {*_PREDEFINED_SECTIONS, "information", "assessment"}
-            if op == "add" and rest[0] == "sections" and len(rest) == 2:
-                if rest[1] in taken:
-                    no(f"“{rest[1]}” is the name of a ready-made section.")
-        if rest == ["enabled_sections"] and op in ("add", "set"):
-            own = {
-                f
-                for section in entity.sections.values()
-                if not section.predefined
-                for f in section.fields
-            }
-            wanted = change["value"] if isinstance(change["value"], list) else []
-            for key in wanted:
-                if key in entity.sections or key not in _PREDEFINED_SECTIONS:
-                    continue
-                fields = _PREDEFINED_SECTIONS[key]["fields"]
-                if clash := sorted(own & set(fields) - {"successor"}):
-                    no(
-                        f"{entity.label} has its own field “{clash[0]}”, which this "
-                        "section would replace. Remove that field first."
-                    )
+            _refuse_layout(entity, op, rest)
+            if rest == ["enabled_sections"]:
+                _refuse_replaced(entity, change["value"])
 
 
 def _tidy_columns(before: str, after: str) -> str:
