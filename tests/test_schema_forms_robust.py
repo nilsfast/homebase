@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import quote, urlencode
 
 import pytest
+from tests.conftest import log_in
 
 H = "homebase://"
 
@@ -45,7 +46,7 @@ class App:
         deadline = time.monotonic() + 10
         while True:
             try:
-                self.call("/api/schema")
+                log_in(self.base)
                 return
             except urllib.error.URLError:
                 assert self.server.poll() is None, self.log.read_text()

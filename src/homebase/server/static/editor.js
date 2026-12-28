@@ -1326,7 +1326,7 @@ export function mountDocument(root) {
                 const form = new URLSearchParams({ title: sent.title, description: sent.description, markdown: sent.markdown });
                 sent.related.forEach((r) => form.append("related_entities", r));
                 const response = await fetch("/api/document", { method: "POST", body: form, ...options });
-                if (!response.ok) throw new Error(`The server answered ${response.status}.`);
+                if (!response.ok) throw Object.assign(new Error(`The server answered ${response.status}.`), { status: response.status });
                 answer = await response.json();
                 localStorage.removeItem(draftKey());
                 id = String(answer.id);
@@ -1344,6 +1344,11 @@ export function mountDocument(root) {
             if (!changed().length) say("Saved", "ok");
             return true;
         } catch (error) {
+            if (error.status === 401) {
+                say("Not saved: logged out. Your text is kept in this browser. ", "bad");
+                status.append(h("a", { href: "/login", target: "_blank", rel: "opener" }, "Log in again"));
+                return false;
+            }
             if (error.status === 409) return clash(error.data, sent);
             if (error.status === 404) say("This document was deleted. Copy your text before leaving.", "bad");
             else if (error.status && error.status < 500) say(error.message, "bad");
@@ -1414,6 +1419,7 @@ export function mountDocument(root) {
     const onHide = () => { if (document.visibilityState === "hidden") flush(); };
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("pagehide", flush);
+    window.addEventListener("focus", flush); // back from logging in again
     root.addEventListener("focusout", flush);
 
     (async () => {
@@ -1463,6 +1469,7 @@ export function mountDocument(root) {
         clearTimeout(timer);
         document.removeEventListener("visibilitychange", onHide);
         window.removeEventListener("pagehide", flush);
+        window.removeEventListener("focus", flush);
         view?.destroy();
     };
 }

@@ -32,7 +32,7 @@ USER homebase
 # Mount the directory, never db.json alone: it is replaced on every save.
 VOLUME /data
 EXPOSE 8000
-# The home page reads the database, so an unreadable /data shows as unhealthy.
+# /health reads the database, so an unreadable /data shows as unhealthy.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
-    CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"HOMEBASE_PORT\"]}/', timeout=4)"]
+    CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"HOMEBASE_PORT\"]}/health', timeout=4)"]
 CMD ["homebase", "serve"]

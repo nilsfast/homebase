@@ -7,10 +7,12 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
-from homebase.core.config import checkpoints, schema
+from homebase.core.config import DB_PATH, checkpoints, schema
 from homebase.core.db import StorageError
+
+from homebase.server import auth
 
 from homebase.server.checks import router as checks_router
 from homebase.server.inventory import router as inventory_router
@@ -27,6 +29,7 @@ from homebase.server.timeline import router as timeline_router
 from homebase.server.trash import router as trash_router
 
 
+auth.start(DB_PATH)
 app = FastAPI(title="homebase", version=version("homebase-server"))
 
 
@@ -39,19 +42,29 @@ def _cross_site(request: Request) -> bool:
     return bool(origin) and urlsplit(origin).netloc != request.headers.get("host")
 
 
-# There is no login, so the browser must not be usable against us by other sites.
+# The browser must not be usable against us by other sites (the login's forms too),
+# and nobody gets past here without what auth.check() asks for.
 @app.middleware("http")
 async def guard(request: Request, call_next):
     writes = request.method not in ("GET", "HEAD", "OPTIONS")
+    path = request.scope["path"]
+    response: Response
     if writes and _cross_site(request):
         response = PlainTextResponse("Request from another website refused.", 403)
+    elif refused := await run_in_threadpool(auth.check, request):
+        response = refused
     else:
-        if writes:  # the state before the first change of a day is kept
+        # The state before the first change of a day is kept.
+        if writes and path not in ("/login", "/setup", "/logout"):
             await run_in_threadpool(checkpoints.daily)
         response = await call_next(request)
-    if request.url.path.startswith("/static/"):
+        if request.state.renew and path != "/logout":
+            auth.set_cookie(request, response, request.state.renew)
+    if path.startswith("/static/"):
         # Ask every time (cheap, by ETag): old scripts must not outlive an update.
         response.headers["Cache-Control"] = "no-cache"
+    elif auth.enabled:  # nothing behind the login stays in a cache
+        response.headers.setdefault("Cache-Control", "no-store")
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "same-origin"
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
@@ -89,6 +102,7 @@ app.include_router(graphics_router)
 app.include_router(graph_router)
 app.include_router(trash_router)
 app.include_router(timeline_router)
+app.include_router(auth.router)  # before /settings/{page}
 app.include_router(settings_router)
 
 

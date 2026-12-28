@@ -22,9 +22,11 @@
         <p>There is no handbook yet.</p>
         <p>It is one page for whoever has to step in: what to do, who to call and what not to switch off, if you
             cannot be asked. You start from a list of headings and fill them in at your own pace.</p>
+        {% if request.state.role != "reader" %}
         <form method="post" action="/handbook">
             <button type="submit">Create the handbook</button>
         </form>
+        {% endif %}
 
         {% elif view == "missing" %}
         <p>It may have been removed or renamed. Nothing is wrong with what you did.</p>
@@ -91,10 +93,12 @@
         {% endif %}
     </main>
 
-    {% if view == "handbook" %}
+    {% set reader = request.state.role == "reader" %}
+    {% if view == "handbook" or reader %}
     <footer>
-        <a href="/handbook/print">Print or save as PDF</a>
-        <a href="/document/{{ doc_id }}">Edit (for the owner)</a>
+        {% if view == "handbook" %}<a href="/handbook/print">Print or save as PDF</a>{% endif %}
+        {% if view == "handbook" and not reader %}<a href="/document/{{ doc_id }}">Edit (for the owner)</a>{% endif %}
+        {% if reader %}<form method="post" action="/logout"><button type="submit">Log out</button></form>{% endif %}
     </footer>
     {% endif %}
 </body>

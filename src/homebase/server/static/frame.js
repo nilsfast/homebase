@@ -55,6 +55,7 @@ Object.assign(actions, {
             { name: "Handbook", icon: "heart-handshake", color: 1, run: () => navigate("/handbook") },
             ...sidebarPages("[data-pinned]"),
             ...sidebarPages(),
+            document.querySelector(".logout") && { name: "Log out", icon: "log-out", run: () => document.querySelector(".logout").requestSubmit() },
             {
                 name: "Theme", icon: "sun-moon",
                 run: () => pick({
@@ -65,7 +66,7 @@ Object.assign(actions, {
                     })),
                 }),
             },
-        ],
+        ].filter(Boolean),
     }), home),
 });
 

@@ -516,6 +516,10 @@ def _navigation(types: dict[str, EntityDef]) -> dict[str, list[Entry]]:
             ("/settings/checks", "Checks", "list-checks", None),
             ("/settings/collector", "Collector", "container", None),
         ],
+        "Access": [
+            ("/settings/login", "Login", "key-round", None),
+            ("/settings/tokens", "Tokens", "key", None),
+        ],
         "Data": [
             ("/settings/checkpoints", "Checkpoints", "history", None),
             ("/settings/yaml", "YAML", "code-xml", None),

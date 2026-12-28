@@ -232,8 +232,8 @@ def _pdf(page: str) -> bytes:
     from weasyprint import HTML  # type: ignore[import-untyped]
     from weasyprint.urls import URLFetcher  # type: ignore[import-untyped]
 
-    # Document text is untrusted and there is no login: the server must not
-    # fetch internal addresses or local files because a picture points there.
+    # Document text is untrusted: the server must not fetch internal addresses or
+    # local files because a picture points there.
     fetcher = URLFetcher(allowed_protocols={"data"}, allow_redirects=False)
     return HTML(string=page, url_fetcher=fetcher).write_pdf()
 

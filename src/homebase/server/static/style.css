@@ -262,6 +262,15 @@ body {
     color: var(--text-dim);
 }
 
+.logout .nav-item {
+    width: 100%;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
 .nav-section + .nav-quiet {
     margin-top: var(--space-12);
 }
@@ -1785,6 +1794,12 @@ fieldset.form-group:disabled :is(input, select, textarea) {
 }
 
 .form-error { color: var(--bad); font-size: var(--size-12); margin: 8px 0; }
+.form-error:empty { display: none; }
+
+/* Settings, "Access" */
+form[data-access] > .btn { margin-top: var(--space-12); }
+.token-new { margin-top: var(--space-16); }
+.token-new code { display: block; margin: var(--space-8) 0; overflow-wrap: anywhere; user-select: all; }
 
 /* ── Settings: the side bar and the head of each page ── */
 body:not(:has(#main-content > .settings)) .sidebar .settings-only,

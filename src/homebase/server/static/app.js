@@ -40,6 +40,8 @@ export async function api(url, { method = "GET", body, ...rest } = {}) {
     });
     const data = await response.json().catch(() => null);
     if (response.ok) return data;
+    // The session ended. Later, so it is not replaced by the caller's own toast.
+    if (response.status === 401) setTimeout(() => toast("Logged out", () => window.open("/login", "_blank"), "Log in"));
     const detail = data?.detail;
     const text = detail && typeof detail === "object" ? Object.values(detail).join(", ") : detail;
     throw Object.assign(new Error(text || `The server answered ${response.status}.`), { status: response.status, data });

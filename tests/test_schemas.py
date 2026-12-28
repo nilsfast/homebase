@@ -15,6 +15,7 @@ from urllib.parse import quote
 import pytest
 
 from homebase.core.schema import Schema, SchemaError
+from tests.conftest import log_in
 
 ODD = """
 entities:
@@ -137,7 +138,7 @@ def test_every_page_works_with_an_unusual_schema(tmp_path: Path):
         deadline = time.monotonic() + 10
         while True:
             try:
-                call("/api/schema")
+                log_in(base)
                 break
             except urllib.error.URLError:
                 assert server.poll() is None and time.monotonic() < deadline
