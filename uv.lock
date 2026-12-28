@@ -312,7 +312,7 @@ wheels = [
 
 [[package]]
 name = "homebase-server"
-version = "0.0.2a0"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
