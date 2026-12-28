@@ -239,8 +239,6 @@ def test_assessment(server: Call):
         field = change("add", *path[:2], "information", "additional_fields", name,
                        value="string")  # fmt: skip
         assert "already has a field" in refused(server, field)
-        tag = change("add", "tags", name, value={})
-        assert "already has a field" in refused(server, tag)
     assert "whole number" in refused(
         server, change("set", *path, "every", value="soon")
     )

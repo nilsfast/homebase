@@ -128,10 +128,14 @@ def test_record_page_offers_empty_fields_instead_of_dashes(base_url: str) -> Non
     page = _get(url)
     assert "<dt>Category</dt>" in page and "empty-value" in page  # the description
     assert "<dt>Port</dt>" not in page and 'aria-label="Add Port"' in page
-    # Yes/no tags can be answered here: there is no other form for them.
-    assert 'aria-label="Add Critical"' in page
-    _send("PUT", f"{base_url}/api/inventory/service/{service}", {"criticality": False})
-    assert "<dt>Critical</dt>" in _get(url)
+    # Tags are no fields: nothing is shown until one is set.
+    assert "Critical" not in page.split("<article")[1] and "record-tags" not in page
+    api = f"{base_url}/api/inventory/service/{service}"
+    _send("PUT", api, {"criticality": False})
+    assert "record-tags" not in _get(url) and "<dt>Critical</dt>" not in _get(url)
+    _send("PUT", api, {"criticality": True})
+    set_page = _get(url)
+    assert ">Critical</button>" in set_page and 'aria-label="Edit tags"' in set_page
 
     with urlopen(f"{url}/docs") as response:
         assert response.url == url

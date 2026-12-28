@@ -1143,6 +1143,13 @@ textarea {
     flex-wrap: wrap;
     gap: var(--space-4);
     margin-top: var(--space-8);
+    align-items: center;
+}
+
+.record-tags button.badge {
+    border: 0;
+    font-family: inherit;
+    cursor: pointer;
 }
 
 .record .hint {

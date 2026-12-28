@@ -52,6 +52,10 @@ entities:
         ("entities: {a: {fields: {x: {type: number, default: two}}}}", "default"),
         ("entities: {a: {list_columns: [y], fields: {x: string}}}", "unknown field"),
         ("{tags: {name: }, entities: {a: {sections: {}}}}", "rename the tag"),
+        (
+            "{tags: {t: {options: [yes]}}, entities: {a: {sections: {}}}}",
+            "tag 't': enum needs",
+        ),
         ("entities: {a: {fields: {x: {type: enum, options: low}}}}", "as a list"),
         ("entities: {a: {fields: {x: {type: enum, options: {l: L}}}}}", "as a list"),
         ("entities: {a: {fields: {x: {type: list, item_type: enum}}}}", "options"),

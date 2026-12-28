@@ -421,4 +421,6 @@ def record_fields(
         and (name in collected) == technical
         and entity.fields[name].type != FieldType.JSON
         and record.get(name) not in (None, "", [])
+        # An unset tag says nothing.
+        and not (entity.fields[name].is_tag and record[name] is False)
     ]
