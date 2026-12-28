@@ -1,6 +1,7 @@
 import json
 import re
 import time
+from dataclasses import dataclass
 from datetime import date, datetime
 from urllib.parse import urlencode
 
@@ -464,6 +465,98 @@ def _sorted(records: list[dict], fdef: FieldDef, descending: bool) -> list[dict]
     return [r for _, r in filled] + [r for k, r in keyed if k is None]
 
 
+@dataclass
+class _Address:
+    """What the address of a list says: what is filtered and how it is shown."""
+
+    entity: str
+    active: dict[str, str]  # q, filters, _undocumented
+    view: dict[str, str]  # _sort, _show
+
+    @classmethod
+    def of(cls, entity: str, active: dict, view: dict) -> "_Address":
+        """Leaves out what is empty."""
+        active, view = ({k: v for k, v in d.items() if v} for d in (active, view))
+        return cls(entity, active, view)
+
+    def query(self, drop: str = "") -> dict[str, str]:
+        return {k: v for k, v in (self.active | self.view).items() if k != drop}
+
+    def url(self, query: dict | None = None, drop: str = "", **more) -> str:
+        """This list, or `query`, without `drop` and with `more`."""
+        text = urlencode((self.query(drop) if query is None else query) | more)
+        return f"/inventory/{self.entity}" + (f"?{text}" if text else "")
+
+    def pages(self, offset: int, total: int) -> dict[str, str | None]:
+        def page(start: int) -> str:
+            return self.url(self.query() | ({"offset": start} if start else {}))
+
+        more = offset + PAGE_SIZE < total
+        return {
+            "prev_url": page(max(offset - PAGE_SIZE, 0)) if offset else None,
+            "next_url": page(offset + PAGE_SIZE) if more else None,
+        }
+
+    def heading(self, column: str) -> tuple[str, str | None]:
+        """(link, aria-sort): a click goes ascending, descending, unsorted."""
+        sort = self.view.get("_sort")
+        if sort == column:
+            return self.url(drop="_sort", _sort=f"-{column}"), "ascending"
+        if sort == f"-{column}":
+            return self.url(drop="_sort"), "descending"
+        return self.url(drop="_sort", _sort=column), None
+
+
+def _listed(
+    entity: EntityDef, where: dict, q: str, undocumented: bool, sort: str
+) -> list[dict]:
+    records = filter_records(entity.name, where, q)
+    if undocumented:
+        records = [r for r in records if record_status(entity.name, r)["undocumented"]]
+    if not sort:
+        return records
+    return _sorted(records, entity.fields[sort.removeprefix("-")], sort.startswith("-"))
+
+
+def _columns(entity: EntityDef, chosen: list[str]) -> list[str]:
+    columns = chosen or [c for c in entity.list_columns if c in entity.fields]
+    name = entity.display_field
+    if name in entity.fields and name not in columns:
+        columns = [name, *columns]  # the name is the link to the record
+    return columns
+
+
+def _page_start(raw: str, total: int) -> int:
+    offset = int(raw) if raw.isdecimal() else 0
+    if offset >= total:  # e.g. an old bookmark after records were deleted
+        offset = max(total - 1, 0) // PAGE_SIZE * PAGE_SIZE
+    return offset
+
+
+def _live_table(entity: EntityDef, where: dict, columns: list[str]) -> str | None:
+    line = to_command(
+        {"type": "query", "entity": entity.name, "where": where, "columns": columns}
+    )
+    # An impossible value has no command, only the {{json}} fallback.
+    return None if line.startswith("{{json") else line
+
+
+def _choices(entity: EntityDef, where: dict, address: _Address) -> list[tuple]:
+    """Plain links for choosing a filter without JavaScript."""
+    found = []
+    for f in entity.fields.values():
+        if f.type not in (FieldType.ENUM, FieldType.BOOLEAN) or f.name in where:
+            continue
+        if f.type == FieldType.BOOLEAN:
+            options = [("true", "Yes"), ("false", "No")]
+        else:
+            options = [(o, o) for o in f.options or []]
+        for value, label in options:
+            url = address.url(address.query() | {f.name: value})
+            found.append((f, value, label, url))
+    return found
+
+
 @router.get("/inventory/{entity_type}", response_class=HTMLResponse)
 def html_list(request: Request, entity_type: str):
     entity = _require_entity(entity_type)
@@ -481,77 +574,33 @@ def html_list(request: Request, entity_type: str):
         for name in entity.fields
         if name not in ("q", "offset") and params.get(name)
     }
-    records = filter_records(entity_type, where, q)
 
     collected = any(c.entity == entity_type for c in schema.collectors.values())
     # Leading underscore: cannot clash with a schema field of the same name.
     undocumented = collected and params.get("_undocumented") == "1"
-    if undocumented:
-        records = [r for r in records if record_status(entity_type, r)["undocumented"]]
-
     # Unknown names are ignored: an old link still shows the list.
     sort = params.get("_sort", "")
-    sort_field = entity.fields.get(sort.removeprefix("-"))
-    if sort_field:
-        records = _sorted(records, sort_field, sort.startswith("-"))
-    else:
+    if sort.removeprefix("-") not in entity.fields:
         sort = ""
+    records = _listed(entity, where, q, undocumented, sort)
     chosen = [
         c
         for c in dict.fromkeys(params.get("_show", "").split(","))
         if c in entity.fields
     ]
-    columns = chosen or [c for c in entity.list_columns if c in entity.fields]
-    name = entity.display_field
-    if name in entity.fields and name not in columns:
-        columns = [name, *columns]  # the name is the link to the record
+    columns = _columns(entity, chosen)
 
     total = len(records)
-    raw_offset = params.get("offset", "")
-    offset = int(raw_offset) if raw_offset.isdecimal() else 0
-    if offset >= total:  # e.g. an old bookmark after records were deleted
-        offset = max(total - 1, 0) // PAGE_SIZE * PAGE_SIZE
+    offset = _page_start(params.get("offset", ""), total)
 
-    view = {
-        **({"_sort": sort} if sort else {}),
-        **({"_show": ",".join(columns)} if chosen else {}),
-    }
-    active = {**({"q": q} if q else {}), **where}
-    if undocumented:
-        active["_undocumented"] = "1"
-
-    def url(query: dict) -> str:
-        text = urlencode(query)
-        return f"/inventory/{entity_type}" + (f"?{text}" if text else "")
-
-    def without(key: str) -> dict:
-        return {k: v for k, v in {**active, **view}.items() if k != key}
-
-    def page_url(start: int) -> str:
-        return url({**active, **view, **({"offset": start} if start else {})})
-
-    def heading(column: str) -> tuple[str, str | None]:
-        """(link, aria-sort): a click goes ascending, descending, unsorted."""
-        rest = without("_sort")
-        if sort == column:
-            return url({**rest, "_sort": f"-{column}"}), "ascending"
-        if sort == f"-{column}":
-            return url(rest), "descending"
-        return url({**rest, "_sort": column}), None
-
-    # A table in a document cannot search, so no line while the list does.
-    live_table = None
-    if not q and not undocumented:
-        line = to_command(
-            {
-                "type": "query",
-                "entity": entity.name,
-                "where": where,
-                "columns": columns if chosen else [],
-            }
-        )
-        # An impossible value has no command, only the {{json}} fallback.
-        live_table = None if line.startswith("{{json") else line
+    address = _Address.of(
+        entity_type,
+        {"q": q, **where, "_undocumented": "1" if undocumented else ""},
+        {
+            "_sort": sort,
+            "_show": ",".join(columns) if chosen else "",
+        },
+    )
 
     return templates.TemplateResponse(
         request,
@@ -561,46 +610,34 @@ def html_list(request: Request, entity_type: str):
             "entity": entity,
             "items": records[offset : offset + PAGE_SIZE],
             "columns": columns,
-            "headings": {c: heading(c) for c in columns},
+            "headings": {c: address.heading(c) for c in columns},
             "total": total,
             "offset": offset,
-            "prev_url": page_url(max(offset - PAGE_SIZE, 0)) if offset else None,
-            "next_url": page_url(offset + PAGE_SIZE)
-            if offset + PAGE_SIZE < total
-            else None,
+            **address.pages(offset, total),
             "list_q": q,
             "where": where,
             # Kept by the search form while typing
-            "hidden": {k: v for k, v in {**active, **view}.items() if k != "q"},
+            "hidden": address.query(drop="q"),
             "active": [
                 (
                     entity.fields[field],
                     _shown(entity.fields[field], value),
-                    url(without(field)),
+                    address.url(drop=field),
                 )
                 for field, value in where.items()
             ],
-            "filtering": bool(active),
-            "all_url": url(view),
-            # Plain links for choosing a filter without JavaScript
-            "choices": [
-                (f, value, label, url({**active, **view, f.name: value}))
-                for f in entity.fields.values()
-                if f.type in (FieldType.ENUM, FieldType.BOOLEAN) and f.name not in where
-                for value, label in (
-                    [("true", "Yes"), ("false", "No")]
-                    if f.type == FieldType.BOOLEAN
-                    else [(o, o) for o in f.options or []]
-                )
-            ],
+            "filtering": bool(address.active),
+            "all_url": address.url(address.view),
+            "choices": _choices(entity, where, address),
             "collected": collected,
             "undocumented": undocumented,
-            "undocumented_url": url(
-                without("_undocumented")
-                if undocumented
-                else {**active, **view, "_undocumented": "1"}
-            ),
-            "live_table": live_table,
+            "undocumented_url": address.url(drop="_undocumented")
+            if undocumented
+            else address.url(_undocumented="1"),
+            # A table in a document cannot search, so no line while the list does.
+            "live_table": None
+            if q or undocumented
+            else _live_table(entity, where, columns if chosen else []),
             "day": lambda ts: date.fromtimestamp(ts).isoformat(),
         },
     )

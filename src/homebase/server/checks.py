@@ -15,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 from homebase.core.config import db, schema, templates
-from homebase.core.schema import Assessment, EntityDef, FieldType
+from homebase.core.schema import Assessment, EntityDef, FieldDef, FieldType
 from homebase.server.assessments import assessed_on, due_date
 from homebase.server.blocks import long_date
 from homebase.server.export import last_export
@@ -235,6 +235,47 @@ def _known(entity_type: str, record: dict) -> str:
     return " · ".join(found[:2])
 
 
+def _failing_needs(
+    name: str, r: dict, needs: list[FieldDef], by_id: dict, outage: bool
+) -> Iterable[dict]:
+    """What the record needs and is on its way out, or (with `outage`) not there."""
+    stage = schema.get_entity(name).stage(r)
+    for f in needs:
+        targets = _targets(f, r.get(f.name))
+        for other, needed in filter(None, map(by_id.get, targets)):
+            is_now = other.stage(needed)
+            if outage and record_status(other.name, needed)["missing_since"]:
+                is_now = "missing"
+            # Two that are on their way out together are fine.
+            if is_now in ("retired", "missing") or (
+                is_now == "deprecated" and stage != "deprecated"
+            ):
+                text = f"{f.label}: {_row(other.name, needed)['name']} is {is_now}"
+                yield _task(name, r, text, f.name, is_now != "deprecated")
+
+
+def _outage_gaps(
+    name: str, r: dict, needs: list[FieldDef], answers: Iterable[FieldDef]
+) -> Iterable[dict]:
+    """What is not said about an outage."""
+    if needs and not any(r.get(f.name) for f in needs):
+        yield _task(name, r, "Not linked to what it needs", needs[0].name)
+    for f in answers:
+        if not r.get(f.name):
+            yield _task(name, r, f"No answer to “{f.label}”", f.name)
+
+
+def _retirement(name: str, r: dict, now: float) -> Iterable[dict]:
+    """A retirement date that is near or past, and no successor in sight."""
+    entity = schema.get_entity(name)
+    days = _days_until(r.get("retirement_date"), now)
+    if days is not None and days <= DATES_AHEAD:
+        yield _task(name, r, f"Retirement: {_when(days)}", "status", days < 0)
+    successor = entity.successor
+    if entity.stage(r) == "deprecated" and successor and not r.get(successor.name):
+        yield _task(name, r, "Deprecated without a successor", successor.name)
+
+
 def _lifecycle(records: Records, now: float) -> Iterable[Check]:
     """Stages that contradict each other, and one check per type with an outage
     section: what people use has to rest on something that is still there."""
@@ -255,10 +296,12 @@ def _lifecycle(records: Records, now: float) -> Iterable[Check]:
         entity = schema.get_entity(name)
         needs = need_fields(schema, entity)
         life = entity.sections.get("lifecycle_status")
-        staged = staged or bool(life and life.predefined)
+        has_life = bool(life and life.predefined)
+        staged = staged or has_life
         outage = entity.sections.get("outage")
-        check = stages
+        check, answers = stages, None
         if outage and outage.predefined:
+            answers = outage.fields.values()
             check = Check(
                 f"outage-{name}",
                 entity.plural,
@@ -266,49 +309,17 @@ def _lifecycle(records: Records, now: float) -> Iterable[Check]:
                 "something to do instead while it is down.",
             )
             outages.append(check)
-        elif not (life and life.predefined) and not needs:
+        elif not has_life and not needs:
             continue
         for r in items:
             check.total += 1
             if not _in_use(entity, r):
                 continue
-            stage = entity.stage(r)
-            for f in needs:
-                for other, needed in filter(
-                    None, map(by_id.get, _targets(f, r.get(f.name)))
-                ):
-                    is_now = other.stage(needed)
-                    if (
-                        check is not stages
-                        and record_status(other.name, needed)["missing_since"]
-                    ):
-                        is_now = "missing"
-                    # Two that are on their way out together are fine.
-                    if is_now in ("retired", "missing") or (
-                        is_now == "deprecated" and stage != "deprecated"
-                    ):
-                        text = (
-                            f"{f.label}: {_row(other.name, needed)['name']} is {is_now}"
-                        )
-                        urgent = is_now != "deprecated"
-                        check.tasks.append(_task(name, r, text, f.name, urgent))
-            if check is not stages:
-                if needs and not any(r.get(f.name) for f in needs):
-                    text = "Not linked to what it needs"
-                    check.tasks.append(_task(name, r, text, needs[0].name))
-                for f in outage.fields.values():  # type: ignore[union-attr]
-                    if not r.get(f.name):
-                        text = f"No answer to “{f.label}”"
-                        check.tasks.append(_task(name, r, text, f.name))
-            if life and life.predefined:
-                days = _days_until(r.get("retirement_date"), now)
-                if days is not None and days <= DATES_AHEAD:
-                    text = f"Retirement: {_when(days)}"
-                    check.tasks.append(_task(name, r, text, "status", days < 0))
-                successor = entity.successor
-                if stage == "deprecated" and successor and not r.get(successor.name):
-                    text = "Deprecated without a successor"
-                    check.tasks.append(_task(name, r, text, successor.name))
+            check.tasks += _failing_needs(name, r, needs, by_id, answers is not None)
+            if answers is not None:
+                check.tasks += _outage_gaps(name, r, needs, answers)
+            if has_life:
+                check.tasks += _retirement(name, r, now)
     if staged:
         yield stages
     yield from outages

@@ -195,8 +195,8 @@ def _ranks(below: dict[int, set[int]]) -> dict[int, int]:
     return rank
 
 
-def place(graph: Graph) -> Graph:
-    """Give everything a position."""
+def _group(graph: Graph) -> dict[int, set[int]]:
+    """Make the frames; returns which of them each one needs, by their number."""
     needed_by: Needs = defaultdict(set)
     for key, targets in graph.needs.items():
         for target in targets:
@@ -205,50 +205,69 @@ def place(graph: Graph) -> Graph:
     for key, node in graph.nodes.items():
         needs = frozenset(graph.needs.get(key, ()))
         same[needs, frozenset(needed_by[key])].append(node)
-    groups = graph.groups = [Group(members) for members in same.values()]
-    if not groups:
-        return graph
-    group_of = {n.key: i for i, g in enumerate(groups) for n in g.members}
-    below: dict[int, set[int]] = {i: set() for i in range(len(groups))}
+    graph.groups = [Group(members) for members in same.values()]
+    group_of = {n.key: i for i, g in enumerate(graph.groups) for n in g.members}
+    below: dict[int, set[int]] = {i: set() for i in range(len(graph.groups))}
     for key, targets in graph.needs.items():
         below[group_of[key]] |= {group_of[target] for target in targets}
-    rank = _ranks(below)
+    return below
 
-    # What stands in each column: groups, and room for lines passing through.
-    layers: list[list[int]] = [[] for _ in range(max(rank.values()) + 1)]
-    size: dict[int, float] = {}
-    for i, g in enumerate(groups):
-        n = len(g.members)
-        if n > 1:
-            wide = ceil(n / LONGEST)
-            tall = ceil(n / wide)
-            g.w = wide * (NODE_W + GAP) - GAP + 2 * PAD
-            g.h = tall * (NODE_H + GAP) - GAP + 2 * PAD
-        layers[rank[i]].append(i)
-        size[i] = g.h
-    ways: list[tuple[int, int, list[int]]] = []  # needed, needs it, stops between
-    left: dict[int, list[int]] = defaultdict(list)
-    right: dict[int, list[int]] = defaultdict(list)
-    for a, lower in below.items():
-        for b in sorted(lower):
-            low, high = sorted((a, b), key=lambda g: rank[g])
-            stops = [low]
-            for layer in layers[rank[low] + 1 : rank[high]]:
-                room = len(size)
-                size[room] = 0
-                layer.append(room)
-                stops.append(room)
-            stops.append(high)
-            ways.append((b, a, stops))
-            if rank[low] != rank[high]:
-                for one, two in zip(stops, stops[1:]):
-                    right[one].append(two)
-                    left[two].append(one)
 
-    # Move everything towards what it is connected to until it settles.
-    middle = {i: float(n) for layer in layers for n, i in enumerate(layer)}
+def _rows(group: Group) -> int:
+    """Records above each other in a frame."""
+    n = len(group.members)
+    return ceil(n / ceil(n / LONGEST))
 
-    def settle(layer: list[int], near: dict[int, list[int]]) -> None:
+
+class _Columns:
+    """What stands in each column: groups, and room for lines passing through.
+
+    Both are numbered; the numbers after the groups are the room for lines.
+    """
+
+    def __init__(self, groups: list[Group], below: dict[int, set[int]]):
+        self.groups = groups
+        self.rank = _ranks(below)
+        self.layers: list[list[int]] = [[] for _ in range(max(self.rank.values()) + 1)]
+        self.size: dict[int, float] = {}
+        for i, g in enumerate(groups):
+            n = len(g.members)
+            if n > 1:
+                wide = ceil(n / LONGEST)
+                g.w = wide * (NODE_W + GAP) - GAP + 2 * PAD
+                g.h = _rows(g) * (NODE_H + GAP) - GAP + 2 * PAD
+            self.layers[self.rank[i]].append(i)
+            self.size[i] = g.h
+        self.ways: list[tuple[int, int, list[int]]] = []  # needed, needing, stops
+        self.left: dict[int, list[int]] = defaultdict(list)
+        self.right: dict[int, list[int]] = defaultdict(list)
+        for a, lower in below.items():
+            for b in sorted(lower):
+                self._route(a, b)
+        self.middle = {
+            i: float(n) for layer in self.layers for n, i in enumerate(layer)
+        }
+        self.span: dict[int, tuple[float, float]] = {}  # edges of its column
+
+    def _route(self, needing: int, needed: int) -> None:
+        """The stops of a line, one in every column it passes."""
+        low, high = sorted((needing, needed), key=lambda g: self.rank[g])
+        stops = [low]
+        for layer in self.layers[self.rank[low] + 1 : self.rank[high]]:
+            room = len(self.size)
+            self.size[room] = 0
+            layer.append(room)
+            stops.append(room)
+        stops.append(high)
+        self.ways.append((needed, needing, stops))
+        if self.rank[low] != self.rank[high]:
+            for one, two in zip(stops, stops[1:]):
+                self.right[one].append(two)
+                self.left[two].append(one)
+
+    def _pull(self, layer: list[int], near: dict[int, list[int]]) -> None:
+        """Move one column towards what it is connected to on one side."""
+        middle, size = self.middle, self.size
         want = {
             i: sum(middle[n] for n in near[i]) / len(near[i]) if near[i] else middle[i]
             for i in layer
@@ -262,37 +281,42 @@ def place(graph: Graph) -> Graph:
         for i in layer:
             middle[i] += shift
 
-    for _ in range(8):
-        for layer in layers:
-            settle(layer, left)
-        for layer in reversed(layers):
-            settle(layer, right)
+    def settle(self) -> float:
+        """Move everything until it settles; returns the height of the picture."""
+        for _ in range(8):
+            for layer in self.layers:
+                self._pull(layer, self.left)
+            for layer in reversed(self.layers):
+                self._pull(layer, self.right)
+        top = min(self.middle[i] - self.size[i] / 2 for i in self.size) - MARGIN
+        self.middle = {i: round(y - top, 1) for i, y in self.middle.items()}
+        return max(self.middle[i] + self.size[i] / 2 for i in self.size) + MARGIN
 
-    top = min(middle[i] - size[i] / 2 for i in size) - MARGIN
-    middle = {i: round(y - top, 1) for i, y in middle.items()}
-    graph.height = max(middle[i] + size[i] / 2 for i in size) + MARGIN
-    x = float(MARGIN)
-    span: dict[int, tuple[float, float]] = {}  # left and right edge of its column
-    for layer in layers:
-        width = max((groups[i].w for i in layer if i < len(groups)), default=0)
-        for i in layer:
-            span[i] = x, x + width
-            if i < len(groups):
-                g = groups[i]
-                g.x, g.y = x, middle[i] - g.h / 2
-                pad = PAD if len(g.members) > 1 else 0
-                tall = ceil(len(g.members) / ceil(len(g.members) / LONGEST))
-                for n, node in enumerate(g.members):
-                    node.x = g.x + pad + n // tall * (NODE_W + GAP)
-                    node.y = g.y + pad + n % tall * (NODE_H + GAP)
-        x += width + COLUMN
-    graph.width = x - COLUMN + MARGIN
+    def spread(self) -> float:
+        """Put frames and records at their places; returns the width."""
+        x = float(MARGIN)
+        for layer in self.layers:
+            here = [self.groups[i] for i in layer if i < len(self.groups)]
+            width = max((g.w for g in here), default=0)
+            self.span.update((i, (x, x + width)) for i in layer)
+            for i in layer:
+                if i < len(self.groups):
+                    g = self.groups[i]
+                    g.x, g.y = x, self.middle[i] - g.h / 2
+                    pad = PAD if len(g.members) > 1 else 0
+                    tall = _rows(g)
+                    for n, node in enumerate(g.members):
+                        node.x = g.x + pad + n // tall * (NODE_W + GAP)
+                        node.y = g.y + pad + n % tall * (NODE_H + GAP)
+            x += width + COLUMN
+        return x - COLUMN + MARGIN
 
-    for needed, needing, stops in ways:
-        start = groups[stops[0]]
+    def line(self, needed: int, needing: int, stops: list[int]) -> dict[str, str]:
+        middle, span = self.middle, self.span
+        start = self.groups[stops[0]]
         path = f"M{start.x + start.w:g} {middle[stops[0]]:g}"
-        if rank[needed] == rank[needing]:  # only in circles: around the right side
-            end = groups[stops[-1]]
+        if self.rank[needed] == self.rank[needing]:  # only in circles: around the right
+            end = self.groups[stops[-1]]
             out = span[stops[0]][1] + COLUMN / 2
             path += f"C{out:g} {middle[stops[0]]:g} {out:g} {middle[stops[-1]]:g} "
             path += f"{end.x + end.w:g} {middle[stops[-1]]:g}"
@@ -302,13 +326,22 @@ def place(graph: Graph) -> Graph:
                 half = (x1 + x2) / 2
                 y1, y2 = middle[one], middle[two]
                 path += f"H{x1:g}C{half:g} {y1:g} {half:g} {y2:g} {x2:g} {y2:g}"
-        graph.lines.append(
-            {
-                "needed": " ".join(n.id for n in groups[needed].members),
-                "by": " ".join(n.id for n in groups[needing].members),
-                "path": path,
-            }
-        )
+        return {
+            "needed": " ".join(n.id for n in self.groups[needed].members),
+            "by": " ".join(n.id for n in self.groups[needing].members),
+            "path": path,
+        }
+
+
+def place(graph: Graph) -> Graph:
+    """Give everything a position."""
+    below = _group(graph)
+    if not graph.groups:
+        return graph
+    columns = _Columns(graph.groups, below)
+    graph.height = columns.settle()
+    graph.width = columns.spread()
+    graph.lines = [columns.line(*way) for way in columns.ways]
     return graph
 
 
