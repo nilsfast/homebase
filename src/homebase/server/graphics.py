@@ -8,6 +8,7 @@ chart.html draws what this module works out; static/graphics.css colours it.
 
 import math
 from collections import Counter
+from collections.abc import Callable
 from datetime import date, timedelta
 from typing import Any
 from urllib.parse import urlencode
@@ -79,6 +80,16 @@ def _day(value: object) -> date | None:
         return date.fromisoformat(str(value)[:10])
     except ValueError:
         return None
+
+
+def _series(color: str | None) -> str:
+    """The colour slot color: names; without one, the accent."""
+    return f"s{CHART_COLORS.index(color) + 1}" if color else "accent"
+
+
+def _hidden(found: list, shown: list) -> list[str]:
+    more = len(found) - len(shown)
+    return [f"{more} more not shown. Raise limit: to see them."] if more else []
 
 
 def _empty(value: object) -> bool:
@@ -277,6 +288,28 @@ class _Chart:
         self.kind = "avg" if "avg" in item else "sum" if "sum" in item else "count"
         name = item.get("sum") or item.get("avg")
         self.measured = self.entity.fields[name] if name else None
+        self._choose()
+
+    def _choose(self) -> None:
+        """The form and the fields it draws, filled in where the line says nothing."""
+        item, spec = self.item, self.item.get("by")
+        form = item.get("form")
+        if form is None and spec is None:
+            spec = _default_by(self.entity, self.records, None)
+            form = "bar" if spec else "number"
+        elif form is None:
+            form = "bar"
+        elif spec is None and form != "number":
+            spec = _default_by(self.entity, self.records, form)
+        self.start = self.end = None
+        if form == "lifecycle":
+            self.start, self.end, colour = _life_fields(self.entity, item)
+            spec = colour.name if colour else None
+        self.form, self.spec = form, spec
+        name, _, period = (spec or "").partition("/")
+        self.by_name = name
+        self.by = self.entity.fields.get(self.by_name)
+        self.period = period or "month"
 
     def value(self, records: list[dict]) -> float | None:
         if self.measured is None:
@@ -342,46 +375,78 @@ def _number_form(chart: _Chart) -> dict:
     }
 
 
-def _bars(chart: _Chart, form: str, by: FieldDef, period: str) -> dict:
+def _bars(chart: _Chart) -> dict:
     """bar, column and donut: groups of records, each with one value."""
-    item = chart.item
-    default, most = LIMITS[form]
-    limit = min(item.get("limit", default), most)
-    groups, unanswered = _grouped(by, chart.records, period)
+    by = chart.by
+    assert by
+    default, most = LIMITS[chart.form]
+    limit = min(chart.item.get("limit", default), most)
+    groups, unanswered = _grouped(by, chart.records, chart.period)
     for group in groups.values():
         group["value"] = chart.value(group["records"])
+    over_time = by.type in DATES and not chart.item.get("sort")
+    arrange = _in_time if over_time else _ranked
+    named = arrange(chart, list(groups.values()), limit)
+    if unanswered:
+        named.append(_rest(chart, NOT_ANSWERED, unanswered) | {"slot": "na"})
+    _colour_and_link(chart, named)
+
+    notes = chart.missing_note()
+    if by.type in (FieldType.TAGS, FieldType.LIST) or by.many:
+        notes.append(f"A record with several of “{by.label}” counts in each.")
+    data: dict = {"groups": named, "notes": notes, "series": []}
+    if "split" in chart.item:
+        _split(chart, named, data)
+    said = ", ".join(f"{g['label']} {g['text']}" for g in named)
+    data["say"] = f"{chart.item.get('title') or chart.what(by)}: {said}."
+    return data
+
+
+def _once(groups: list[dict]) -> list[dict]:
+    """The records of several groups, each of them once."""
+    return list({r["id"]: r for g in groups for r in g["records"]}.values())
+
+
+def _in_time(chart: _Chart, groups: list[dict], limit: int) -> list[dict]:
+    """Oldest first; what does not fit is added up as "Earlier"."""
+    groups.sort(key=lambda g: str(g["key"]))
+    groups = _fill_periods(chart, groups, limit)
+    if len(groups) <= limit:
+        return groups
+    early = _rest(chart, "Earlier", _once(groups[: len(groups) - limit]))
+    return [early, *groups[len(groups) - limit :]]
+
+
+def _ranked(chart: _Chart, groups: list[dict], limit: int) -> list[dict]:
+    """Largest first, or by name, or as the schema lists the values."""
+    by, sort = chart.by, chart.item.get("sort")
+    assert by
 
     def size(group: dict) -> float:
         return -math.inf if group["value"] is None else group["value"]
 
-    named = list(groups.values())
-    sort = item.get("sort")
-    if by.type in DATES and not sort:
-        named.sort(key=lambda g: str(g["key"]))
-        named = _fill_periods(chart, named, period, limit)
-        if len(named) > limit:
-            early = [r for g in named[: len(named) - limit] for r in g["records"]]
-            early = list({r["id"]: r for r in early}.values())
-            named = [_rest(chart, "Earlier", early), *named[len(named) - limit :]]
-    else:
-        named.sort(key=lambda g: str(g["label"]).casefold())
-        if sort != "name":
-            named.sort(key=size, reverse=True)
-            if not sort and by.type in (FieldType.ENUM, FieldType.BOOLEAN):
-                named.sort(key=lambda g: _order(by, g["key"]) or 0)
-        if len(named) > limit:
-            keep = {g["key"] for g in sorted(named, key=size, reverse=True)[:limit]}
-            rest = [g for g in named if g["key"] not in keep]
-            records = {r["id"]: r for g in rest for r in g["records"]}
-            named = [g for g in named if g["key"] in keep]
-            named.append(_rest(chart, f"Other ({len(rest)})", list(records.values())))
-    if unanswered:
-        named.append(_rest(chart, NOT_ANSWERED, unanswered) | {"slot": "na"})
+    groups.sort(key=lambda g: str(g["label"]).casefold())
+    if sort != "name":
+        groups.sort(key=size, reverse=True)
+        if not sort and by.type in (FieldType.ENUM, FieldType.BOOLEAN):
+            groups.sort(key=lambda g: _order(by, g["key"]) or 0)
+    if len(groups) <= limit:
+        return groups
+    keep = {g["key"] for g in sorted(groups, key=size, reverse=True)[:limit]}
+    rest = [g for g in groups if g["key"] not in keep]
+    other = _rest(chart, f"Other ({len(rest)})", _once(rest))
+    return [g for g in groups if g["key"] in keep] + [other]
 
-    color = f"s{CHART_COLORS.index(item['color']) + 1}" if "color" in item else "accent"
-    for group in named:
-        if form == "donut":
-            group.setdefault("slot", _slot(chart.entity, by, group["key"], period))
+
+def _colour_and_link(chart: _Chart, groups: list[dict]) -> None:
+    by = chart.by
+    assert by
+    color = _series(chart.item.get("color"))
+    for group in groups:
+        if chart.form == "donut":
+            group.setdefault(
+                "slot", _slot(chart.entity, by, group["key"], chart.period)
+            )
         else:
             group.setdefault("slot", color)
         url = chart.list_url(by.name, group["link"])
@@ -390,18 +455,8 @@ def _bars(chart: _Chart, form: str, by: FieldDef, period: str) -> dict:
         if group["target"]:
             group["url"] = chart.href(*group["target"])
         group["text"] = fmt(group["value"])
-    if form == "donut":
-        _distinct([g for g in named if g["slot"].startswith("s")])
-
-    notes = chart.missing_note()
-    if by.type in (FieldType.TAGS, FieldType.LIST) or by.many:
-        notes.append(f"A record with several of “{by.label}” counts in each.")
-    data: dict = {"groups": named, "notes": notes, "series": []}
-    if "split" in item:
-        _split(chart, form, named, data)
-    said = ", ".join(f"{g['label']} {g['text']}" for g in named)
-    data["say"] = f"{item.get('title') or chart.what(by)}: {said}."
-    return data
+    if chart.form == "donut":
+        _distinct([g for g in groups if g["slot"].startswith("s")])
 
 
 def _rest(chart: _Chart, label: str, records: list[dict]) -> dict:
@@ -416,12 +471,12 @@ def _rest(chart: _Chart, label: str, records: list[dict]) -> dict:
     }
 
 
-def _fill_periods(chart: _Chart, groups: list[dict], period: str, limit: int) -> list:
+def _fill_periods(chart: _Chart, groups: list[dict], limit: int) -> list:
     """Months or years without records show as zero, so that time is not squeezed."""
     by_key = {g["key"]: g for g in groups}
     keys = [str(k) for k in by_key]
     try:
-        if period == "year":
+        if chart.period == "year":
             first, last = int(keys[0]), int(keys[-1])
             wanted = [(f"{y:04}", f"{y:04}") for y in range(first, last + 1)]
         else:
@@ -446,9 +501,9 @@ def _no_slot(group: dict) -> dict:
     return group
 
 
-def _split(chart: _Chart, form: str, groups: list[dict], data: dict) -> None:
+def _split(chart: _Chart, groups: list[dict], data: dict) -> None:
     """Parts of each bar by a second field."""
-    if form not in ("bar", "column"):
+    if chart.form not in ("bar", "column"):
         raise ValueError("Only bar and column charts can be split. Remove split:.")
     if chart.kind == "avg":
         raise ValueError("Averages cannot be stacked. Use sum: or remove split:.")
@@ -534,7 +589,9 @@ def _arc(start: float, end: float) -> str:
     )
 
 
-def _donut(chart: _Chart, by: FieldDef, data: dict) -> None:
+def _donut(chart: _Chart, data: dict) -> None:
+    by = chart.by
+    assert by
     if chart.kind == "avg":
         raise ValueError("A donut shows parts of a whole, not averages. Use as:bar.")
     if by.many or by.type in (FieldType.TAGS, FieldType.LIST):
@@ -580,7 +637,9 @@ def _donut(chart: _Chart, by: FieldDef, data: dict) -> None:
     )
 
 
-def _timeline(chart: _Chart, by: FieldDef) -> dict:
+def _timeline(chart: _Chart) -> dict:
+    by = chart.by
+    assert by
     today = date.today()
     dated = []
     unanswered = []
@@ -601,7 +660,7 @@ def _timeline(chart: _Chart, by: FieldDef) -> dict:
         return round(3 + 94 * (day - low).days / span, 2)
 
     due = by.name in _due_fields(chart.entity)
-    color = chart.item.get("color")
+    color = _series(chart.item.get("color"))
     rows = []
     for day, name, record in shown:
         ahead = (day - today).days
@@ -625,7 +684,7 @@ def _timeline(chart: _Chart, by: FieldDef) -> dict:
                 "when": when,
                 "at": position(day),
                 "state": state,
-                "slot": f"s{CHART_COLORS.index(color) + 1}" if color else "accent",
+                "slot": color,
             }
         )
     notes = []
@@ -679,7 +738,8 @@ def _life_phrase(start: date | None, end: date | None, today: date) -> tuple:
     return "running", "", dates
 
 
-def _lifecycle(chart: _Chart, start_field, end_field, by: FieldDef | None) -> dict:
+def _lifecycle(chart: _Chart) -> dict:
+    start_field, end_field, by = chart.start, chart.end, chart.by
     today = date.today()
     found = []
     unanswered = []
@@ -711,8 +771,7 @@ def _lifecycle(chart: _Chart, start_field, end_field, by: FieldDef | None) -> di
     def position(day: date) -> float:
         return round(100 * (day - low).days / (high - low).days, 2)
 
-    color = chart.item.get("color")
-    fixed = f"s{CHART_COLORS.index(color) + 1}" if color else "accent"
+    fixed = _series(chart.item.get("color"))
     rows = []
     for name, start, end, record in shown:
         state, note, words = _life_phrase(start, end, today)
@@ -745,11 +804,6 @@ def _lifecycle(chart: _Chart, start_field, end_field, by: FieldDef | None) -> di
         elif state != "reversed":
             row["solid"] = (row["start"], row["end"])
         rows.append(row)
-    notes = []
-    if len(found) > len(shown):
-        notes.append(
-            f"{len(found) - len(shown)} more not shown. Raise limit: to see them."
-        )
     said = "; ".join(
         " ".join(filter(None, (r["name"], r["status"], r["words"], r["note"])))
         for r in rows
@@ -763,7 +817,7 @@ def _lifecycle(chart: _Chart, start_field, end_field, by: FieldDef | None) -> di
         "today": position(today),
         "today_text": long_date(today),  # type: ignore[arg-type]
         "unanswered": _names(chart, unanswered),
-        "notes": notes,
+        "notes": _hidden(found, shown),
         "say": f"{chart.entity.plural}, lifecycle. {said or 'No dates yet'}.",
     }
 
@@ -783,8 +837,10 @@ def _names(chart: _Chart, records: list[dict], show: int = 8) -> dict | None:
     }
 
 
-def _map(chart: _Chart, by: FieldDef) -> dict:
+def _map(chart: _Chart) -> dict:
     """A box for each record, inside it what the record names in `by`."""
+    by = chart.by
+    assert by
     found = []
     unanswered = []
     for record in chart.records:
@@ -812,11 +868,6 @@ def _map(chart: _Chart, by: FieldDef) -> dict:
         ]
         links.sort(key=lambda link: link["name"].casefold())
         boxes.append({"name": name, "url": chart.record_url(record), "links": links})
-    notes = []
-    if len(found) > len(shown):
-        notes.append(
-            f"{len(found) - len(shown)} more not shown. Raise limit: to see them."
-        )
     said = "; ".join(
         f"{box['name']}: {', '.join(link['name'] for link in box['links'])}"
         for box in boxes
@@ -827,107 +878,105 @@ def _map(chart: _Chart, by: FieldDef) -> dict:
         "mixed": len({x["kind"] for b in boxes for x in b["links"] if x["kind"]}) > 1,
         "relation": by.label,
         "unanswered": _names(chart, unanswered),
-        "notes": notes,
+        "notes": _hidden(found, shown),
         "say": f"{title}. {said or 'Nothing linked'}.",
     }
 
 
+def _lay_out_bars(chart: _Chart, data: dict) -> None:
+    vertical = chart.form == "column"
+    if vertical and any((g["value"] or 0) < 0 for g in data["groups"]):
+        raise ValueError("Columns cannot show negative amounts. Use as:bar.")
+    _place(data["groups"], vertical)
+
+
+# Per form: what it shows, and what has to be done with that before drawing.
+_FORMS: dict[str, tuple[Callable, Callable | None]] = {
+    "number": (_number_form, None),
+    "bar": (_bars, _lay_out_bars),
+    "column": (_bars, _lay_out_bars),
+    "donut": (_bars, _donut),
+    "timeline": (_timeline, None),
+    "map": (_map, None),
+    "lifecycle": (_lifecycle, None),
+}
+
+
+def _check_lifecycle(chart: _Chart) -> None:
+    """from:, to: and their sorts belong to lifecycle charts, which need dates."""
+    sort, by = chart.item.get("sort"), chart.by
+    if chart.form != "lifecycle":
+        if sort in ("from", "to") or {"from", "to"} & chart.item.keys():
+            raise ValueError("Only lifecycle charts have from:, to: and those sorts.")
+        return
+    if chart.start is None and chart.end is None:
+        raise ValueError(f"{chart.entity.plural} have no date field.")
+    if by and by.type != FieldType.ENUM:
+        raise ValueError(f"by: takes a choice such as a status, not {by.label}.")
+    if sort == "value":
+        raise ValueError("Sort a lifecycle chart by from, to or name.")
+
+
+def _check(chart: _Chart) -> None:
+    """ValueError if the form cannot draw what the line asks for."""
+    form, by, item = chart.form, chart.by, chart.item
+    _check_lifecycle(chart)
+    if form == "number":
+        if chart.spec or "split" in item:
+            raise ValueError("A single number has nothing to group. Remove by:.")
+    elif by is None and form != "lifecycle":
+        wanted = {"timeline": "date field", "map": "field that links to records"}
+        raise ValueError(
+            f"{chart.entity.plural} have no {wanted.get(form, 'field to group by')}."
+        )
+    if form == "timeline" and by and by.type not in DATES:
+        raise ValueError(f"A timeline needs a date, and {by.label} is not one.")
+    if form == "map" and by and by.type != FieldType.RELATION:
+        raise ValueError(f"A map needs links, and {by.label} is not one.")
+    if form in ("timeline", "map", "lifecycle") and (
+        {"sum", "avg", "split"} & item.keys()
+    ):
+        raise ValueError(
+            f"A {form} cannot add up or split. Remove sum:, avg: or split:."
+        )
+
+
+def _title(chart: _Chart) -> str:
+    if chart.form == "lifecycle":
+        return f"{chart.entity.plural}: lifecycle"
+    if chart.form in ("timeline", "map") and chart.by:
+        return f"{chart.entity.plural}: {chart.by.label}"
+    return chart.what(None if chart.form == "number" else chart.by)
+
+
 def _data(item: dict, href: Href) -> dict:
     chart = _Chart(item, href)
-    entity = chart.entity
-    by_spec = item.get("by")
-    form = item.get("form")
-    if form is None and by_spec is None:
-        by_spec = _default_by(entity, chart.records, None)
-        form = "bar" if by_spec else "number"
-    elif form is None:
-        form = "bar"
-    elif by_spec is None and form != "number":
-        by_spec = _default_by(entity, chart.records, form)
-
-    start = end = None
-    if form == "lifecycle":
-        start, end, colour = _life_fields(entity, item)
-        by_spec = colour.name if colour else None
-    name, _, period = (by_spec or "").partition("/")
-    by = entity.fields.get(name)
     data: dict = {
-        "form": form,
-        "by": name,
+        "form": chart.form,
+        "by": chart.by_name,
         "size": item.get("size", "medium"),
         "title": item.get("title"),
     }
-    if start:
-        data["from"] = start.name
-    if end:
-        data["to"] = end.name
-    plural = entity.plural.lower()
-    sort = item.get("sort")
+    if chart.start:
+        data["from"] = chart.start.name
+    if chart.end:
+        data["to"] = chart.end.name
     try:
-        if form == "lifecycle":
-            if start is None and end is None:
-                raise ValueError(f"{entity.plural} have no date field.")
-            if by and by.type != FieldType.ENUM:
-                raise ValueError(
-                    f"by: takes a choice such as a status, not {by.label}."
-                )
-            if sort == "value":
-                raise ValueError("Sort a lifecycle chart by from, to or name.")
-        elif sort in ("from", "to") or {"from", "to"} & item.keys():
-            raise ValueError("Only lifecycle charts have from:, to: and those sorts.")
-        if form == "number":
-            if by_spec or "split" in item:
-                raise ValueError("A single number has nothing to group. Remove by:.")
-        elif by is None and form != "lifecycle":
-            wanted = {"timeline": "date field", "map": "field that links to records"}
-            raise ValueError(
-                f"{entity.plural} have no {wanted.get(form, 'field to group by')}."
-            )
-        if form == "timeline" and by and by.type not in DATES:
-            raise ValueError(f"A timeline needs a date, and {by.label} is not one.")
-        if form == "map" and by and by.type != FieldType.RELATION:
-            raise ValueError(f"A map needs links, and {by.label} is not one.")
-        if form in ("timeline", "map", "lifecycle") and (
-            {"sum", "avg", "split"} & item.keys()
-        ):
-            raise ValueError(
-                f"A {form} cannot add up or split. Remove sum:, avg: or split:."
-            )
-
-        data["title"] = data["title"] or (
-            f"{entity.plural}: lifecycle"
-            if form == "lifecycle"
-            else chart.what(by if form not in ("number", "timeline", "map") else None)
-        )
-        if form in ("timeline", "map") and not item.get("title"):
-            data["title"] = f"{entity.plural}: {by.label}"  # type: ignore[union-attr]
-        if not chart.records and form != "number":
+        _check(chart)
+        data["title"] = data["title"] or _title(chart)
+        if not chart.records and chart.form != "number":
+            plural = chart.entity.plural.lower()
             data["empty"] = f"There are no {plural} to show here at the moment."
-        elif form == "number":
-            data |= _number_form(chart)
-        elif form == "lifecycle":
-            data |= _lifecycle(chart, start, end, by)
-        elif form == "timeline":
-            data |= _timeline(chart, by)  # type: ignore[arg-type]
-        elif form == "map":
-            data |= _map(chart, by)  # type: ignore[arg-type]
         else:
-            data |= _bars(chart, form, by, period or "month")  # type: ignore[arg-type]
-            if form == "donut":
-                _donut(chart, by, data)  # type: ignore[arg-type]
-            else:
-                if form == "column" and any(
-                    (g["value"] or 0) < 0 for g in data["groups"]
-                ):
-                    raise ValueError(
-                        "Columns cannot show negative amounts. Use as:bar."
-                    )
-                _place(data["groups"], vertical=form == "column")
+            draw, finish = _FORMS[chart.form]
+            data |= draw(chart)
+            if finish:
+                finish(chart, data)
     except ValueError as error:
         data["problem"] = str(error)
         data["title"] = data["title"] or chart.what(None)
     if "color" in item:
-        data["slot"] = f"s{CHART_COLORS.index(item['color']) + 1}"
+        data["slot"] = _series(item["color"])
     return data
 
 
