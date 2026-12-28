@@ -458,7 +458,6 @@ body {
     margin-bottom: var(--space-16);
 }
 
-
 /* ── Buttons ──────────────────── */
 .btn {
     display: inline-flex;
@@ -499,12 +498,9 @@ body {
     color: var(--on-accent);
 }
 
-
-
 .btn-sm {
     min-height: 24px;
     padding: 3px 10px;
-    font-size: var(--size-12);
 }
 
 .btn-ghost {
@@ -518,7 +514,6 @@ body {
     border-color: transparent;
     color: var(--text);
 }
-
 
 /* ── Table ────────────────────── */
 .table-wrap {
@@ -782,7 +777,8 @@ td > a[href^="/"]:not(.link-chip, .btn) {
 }
 
 /* Not a link, so no tap target's height. */
-.doc-row.deleted-row .doc-row-title {
+.doc-row.deleted-row .doc-row-title,
+.doc-row.checkpoint-row .doc-row-title {
     min-height: 24px;
 }
 
@@ -796,7 +792,8 @@ td > a[href^="/"]:not(.link-chip, .btn) {
     font-size: var(--size-12);
 }
 
-.doc-row p.deleted-when {
+.doc-row p.deleted-when,
+.doc-row.checkpoint-row p {
     white-space: normal;
 }
 
@@ -871,12 +868,7 @@ td > a[href^="/"]:not(.link-chip, .btn) {
 }
 
 .doc-row.checkpoint-row .doc-row-title {
-    min-height: 24px;
     text-decoration: none;
-}
-
-.doc-row.checkpoint-row p {
-    white-space: normal;
 }
 
 .checkpoint-row summary {
