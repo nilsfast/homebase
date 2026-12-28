@@ -175,7 +175,7 @@ on PyPI is only a placeholder) and creates the user:
 ```sh
 sudo env UV_TOOL_DIR=/opt/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin \
     UV_PYTHON_INSTALL_DIR=/opt/uv-python \
-    "$(command -v uv)" tool install --python 3.14 git+https://github.com/nilsfast/homelab-docs.git
+    "$(command -v uv)" tool install --python 3.14 git+https://github.com/nilsfast/homebase.git
 sudo useradd --system --no-create-home --groups docker homebase-collector
 ```
 

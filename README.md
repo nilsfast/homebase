@@ -31,8 +31,8 @@ There are no user accounts, only an owner password and an optional reader passwo
 The package `homebase-server` on PyPI lags far behind: at the moment it is a placeholder that does not contain the app. Install from this repository.
 
 ```bash
-git clone https://github.com/nilsfast/homelab-docs.git
-cd homelab-docs
+git clone https://github.com/nilsfast/homebase.git
+cd homebase
 ```
 
 ### With pip

@@ -41,10 +41,10 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/nilsfast/homelab-docs"
-Repository = "https://github.com/nilsfast/homelab-docs"
-Issues = "https://github.com/nilsfast/homelab-docs/issues"
-Changelog = "https://github.com/nilsfast/homelab-docs/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/nilsfast/homebase"
+Repository = "https://github.com/nilsfast/homebase"
+Issues = "https://github.com/nilsfast/homebase/issues"
+Changelog = "https://github.com/nilsfast/homebase/blob/main/CHANGELOG.md"
 
 [project.scripts]
 homebase = "homebase.cli:main"

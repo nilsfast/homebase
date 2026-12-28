@@ -54,7 +54,7 @@ Once `homebase-server` 0.2.0 is on PyPI, change these:
 
 ## One-time setup
 
-GitHub, repository `nilsfast/homelab-docs`:
+GitHub, repository `nilsfast/homebase`:
 
 - Settings → Actions → General → Workflow permissions: tick **Allow GitHub
   Actions to create and approve pull requests**.
@@ -71,7 +71,7 @@ PyPI, project `homebase-server` → Manage → Publishing → add a GitHub publi
 | Field | Value |
 | --- | --- |
 | Owner | `nilsfast` |
-| Repository name | `homelab-docs` |
+| Repository name | `homebase` |
 | Workflow name | `release.yaml` |
 | Environment name | `pypi` |
 

@@ -7,8 +7,8 @@ expose it to the internet.
 ## Docker Compose
 
 ```bash
-git clone https://github.com/nilsfast/homelab-docs.git
-cd homelab-docs
+git clone https://github.com/nilsfast/homebase.git
+cd homebase
 docker compose up -d --build
 ```
 
@@ -37,7 +37,7 @@ package on PyPI is only a placeholder.
 
 ```bash
 python3.14 -m venv ~/homebase
-~/homebase/bin/pip install 'homebase-server[pdf] @ git+https://github.com/nilsfast/homelab-docs.git'
+~/homebase/bin/pip install 'homebase-server[pdf] @ git+https://github.com/nilsfast/homebase.git'
 ```
 
 The `[pdf]` part is for the PDF export and also needs Pango and a font. On
@@ -366,7 +366,7 @@ In the service file, use these lines instead of `User` and `ExecStart` (with the
 folder that holds `docker-compose.yaml`):
 
 ```ini
-WorkingDirectory=/opt/homelab-docs
+WorkingDirectory=/opt/homebase
 EnvironmentFile=/etc/homebase-token
 ExecStart=/usr/bin/docker compose exec -T -e HOMEBASE_TOKEN homebase homebase export /export/handbook.pdf
 ```
@@ -374,5 +374,5 @@ ExecStart=/usr/bin/docker compose exec -T -e HOMEBASE_TOKEN homebase homebase ex
 The cron line becomes:
 
 ```cron
-0 6 * * 1 . /home/alex/.homebase-token; export HOMEBASE_TOKEN; cd /opt/homelab-docs && docker compose exec -T -e HOMEBASE_TOKEN homebase homebase export /export/handbook.pdf >/dev/null
+0 6 * * 1 . /home/alex/.homebase-token; export HOMEBASE_TOKEN; cd /opt/homebase && docker compose exec -T -e HOMEBASE_TOKEN homebase homebase export /export/handbook.pdf >/dev/null
 ```
