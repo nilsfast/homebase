@@ -65,7 +65,7 @@ collectors, export jobs and your own command line: without one they get
 | Who | Gets |
 | --- | --- |
 | Owner password | Everything |
-| Reader password (optional) | The handbook, its pages, print, PDF and their photos. Nothing can be changed. Give it to family |
+| Reader password (optional) | The plain reader view under `/handbook`: the handbook, print, PDF and photos, and from there every document and record, also ones the handbook does not link to. Nothing can be changed. Give it to family |
 | Token `full` | What the command line needs: everything except passwords and tokens |
 | Token `sync` | `homebase sync` only |
 

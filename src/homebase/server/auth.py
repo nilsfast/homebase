@@ -271,6 +271,18 @@ def _client(request: Request) -> str:
 # --- Who is asking, and may they ---
 
 
+def _note(table: str, key: str, values: dict) -> bool:
+    """Bookkeeping on a request. A full disk must not stop anybody from reading."""
+    try:
+        with store.edit() as data:
+            if key in data[table]:
+                data[table][key] |= values
+    except OSError:
+        _log.exception("could not write %s", store.path)
+        return False
+    return True
+
+
 def _role(request: Request, data: dict) -> str | None:
     """owner or reader (a session), full or sync (a token), or None."""
     now = time.time()
@@ -281,9 +293,7 @@ def _role(request: Request, data: dict) -> str | None:
             for key, token in data["tokens"].items():
                 if hmac.compare_digest(token["hash"], found):
                     if now - (token["used"] or 0) > DAY:
-                        with store.edit() as fresh:
-                            if key in fresh["tokens"]:
-                                fresh["tokens"][key]["used"] = now
+                        _note("tokens", key, {"used": now})
                     return token["scope"]
             return None
     if not (sid := request.cookies.get(COOKIE)):
@@ -296,13 +306,8 @@ def _role(request: Request, data: dict) -> str | None:
     if not data[session["role"]]:
         return None
     request.state.session = key
-    if now - session["renewed"] > DAY:
-        with store.edit() as fresh:
-            if key in fresh["sessions"]:
-                fresh["sessions"][key] |= {
-                    "renewed": now,
-                    "expires": now + SESSION_SECONDS,
-                }
+    renewal = {"renewed": now, "expires": now + SESSION_SECONDS}
+    if now - session["renewed"] > DAY and _note("sessions", key, renewal):
         request.state.renew = sid
     return session["role"]
 

@@ -443,6 +443,21 @@ def test_damaged_file_locks(base: str, content: str) -> None:
     assert owner.status("GET", "/health") == 200
 
 
+def test_reading_goes_on_if_the_file_cannot_be_written(
+    base: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    browser = _owner(base)
+    with auth.store.edit() as data:
+        next(iter(data["sessions"].values()))["renewed"] = 0
+
+    def full(*_: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(auth, "replace_file", full)
+    browser.set_cookie = ""
+    assert browser.status("GET", "/") == 200 and not browser.set_cookie
+
+
 def test_health_tells_nothing(base: str) -> None:
     response, text = Client(base)("GET", "/health")
     assert (response.status, text) == (200, "ok")
