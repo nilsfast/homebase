@@ -61,7 +61,13 @@
 {{ val | tojson if val is not none and val != '' else '' }}</textarea>
 
     {% else %}
-    {% set type, placeholder = {"number": ("number", ""), "date": ("date", ""), "datetime": ("datetime-local", ""), "url": ("url", "https://…"), "email": ("email", "user@example.com")}.get(fdef.type.value, ("text", "")) %}
+    {% set type, placeholder = {
+        "number": ("number", ""),
+        "date": ("date", ""),
+        "datetime": ("datetime-local", ""),
+        "url": ("url", "https://…"),
+        "email": ("email", "user@example.com"),
+    }.get(fdef.type.value, ("text", "")) %}
     {# 0 is a number somebody typed. #}
     <input id="field-{{ fname }}" name="{{ fname }}" type="{{ type }}"{% if type == "number" %} step="any"{% endif %} value="{{ (val if val is not none else '') if type == 'number' else val or '' }}"{% if placeholder %} placeholder="{{ placeholder }}"{% endif %} />
     {% endif %}
