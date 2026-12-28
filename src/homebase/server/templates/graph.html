@@ -1,0 +1,65 @@
+{% extends base_template %}
+{% block title %}Graph — homebase{% endblock %}
+{% from "components.html" import nav, page_head, empty %}
+{# Positions come from server/graph.py. static/graph.js adds zooming and highlighting. #}
+{% block content %}
+<script type="module" src="/static/graph.js"></script>
+<hb-graph class="graph">
+    {% call page_head("Graph") %}
+    {% if graph.nodes %}
+    <button type="button" class="icon-button needs-js" data-zoom="out" title="Zoom out (-)" aria-label="Zoom out"><i data-lucide="zoom-out" class="icon" aria-hidden="true"></i></button>
+    <button type="button" class="icon-button needs-js" data-zoom="in" title="Zoom in (+)" aria-label="Zoom in"><i data-lucide="zoom-in" class="icon" aria-hidden="true"></i></button>
+    <button type="button" class="btn btn-ghost needs-js" data-zoom="fit" title="Show everything (0)">Fit</button>
+    {% endif %}
+    {% endcall %}
+    {% if not graph.nodes %}
+    {% if fillable %}
+    {{ empty("waypoints", "Nothing is connected yet. Open a record and fill in “" ~ fillable ~ "”.") }}
+    {% else %}
+    {{ empty("waypoints", "Nothing can be connected yet. Add “dependencies” to enabled_sections in your schema file.") }}
+    {% endif %}
+    {% else %}
+    <p class="graph-help">Dependencies, from left to right. <span class="needs-js">Select a record to highlight what it depends on and what requires it.</span></p>
+    <div class="graph-frame">
+        <div class="graph-view" tabindex="0" role="region" aria-label="Graph. Arrow keys move it, plus and minus zoom.">
+            <svg width="{{ graph.width }}" height="{{ graph.height }}" viewBox="0 0 {{ graph.width }} {{ graph.height }}" role="group" aria-label="Dependencies">
+                {% for line in graph.lines %}
+                <path class="graph-line" data-needed="{{ line.needed }}" data-by="{{ line.by }}" d="{{ line.path }}" />
+                {% endfor %}
+                {% for group in graph.groups %}
+                {% if group.members | length > 1 %}<rect class="graph-box" x="{{ group.x }}" y="{{ group.y }}" width="{{ group.w }}" height="{{ group.h }}" />{% endif %}
+                {% for node in group.members %}
+                <a class="graph-node{% if node.notes %} graph-off{% endif %}" href="{{ node.url }}" draggable="false" data-key="{{ node.id }}" data-name="{{ node.name }}" data-notes="{{ node.notes | join(', ') }}" data-needs="{{ needs[node.key] | map(attribute='id') | join(' ') }}" aria-label="{{ node.full }}">
+                    <title>{{ node.full }}</title>
+                    <rect x="{{ node.x }}" y="{{ node.y }}" width="184" height="40" />
+                    <svg data-lucide="{{ node.icon }}" class="graph-icon bg-rb-{{ node.color }}" x="{{ node.x + 11 }}" y="{{ node.y + 12 }}" width="16" height="16" aria-hidden="true"></svg>
+                    <text x="{{ node.x + 36 }}" y="{{ node.y + (18 if node.notes else 24.5) }}">{{ node.short }}</text>
+                    {% if node.notes %}<text class="graph-note" x="{{ node.x + 36 }}" y="{{ node.y + 33 }}">{{ node.notes | join(", ") }}</text>{% endif %}
+                </a>
+                {% endfor %}
+                {% endfor %}
+            </svg>
+        </div>
+        <div class="graph-panel" role="status" hidden></div>
+    </div>
+    {% endif %}
+</hb-graph>
+{% if graph.nodes %}
+<details class="graph-list">
+    <summary>The same as a list</summary>
+    <ul>
+        {% for key, node in graph.nodes.items() if needs[key] %}
+        <li><a {{ nav(node.url) }}>{{ node.full }}</a> depends on {% for other in needs[key] %}<a {{ nav(other.url) }}>{{ other.name }}</a>{{ ", " if not loop.last }}{% endfor %}</li>
+        {% endfor %}
+    </ul>
+</details>
+{% endif %}
+{% if graph.loose %}
+<details class="graph-list">
+    <summary>Not connected to anything ({{ graph.loose | length }})</summary>
+    <ul>
+        {% for node in graph.loose %}<li><a {{ nav(node.url) }}>{{ node.full }}</a></li>{% endfor %}
+    </ul>
+</details>
+{% endif %}
+{% endblock %}

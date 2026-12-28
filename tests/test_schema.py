@@ -44,7 +44,7 @@ sample = {
 
 
 def test_schema_validation():
-    schema = Schema.from_dict(sample)
+    schema = Schema(sample)
 
     # Validate a good document.
     cleaned = schema.validate(
@@ -64,7 +64,7 @@ def test_schema_validation():
 
 
 def test_bad_schema_validation():
-    schema = Schema.from_dict(sample)
+    schema = Schema(sample)
     # Validate a bad document.
     with pytest.raises(ValidationError) as _:
         schema.validate(

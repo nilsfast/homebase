@@ -1,0 +1,199 @@
+{% extends "settings.html" %}
+{% import "parts/settings_controls.html" as c %}
+{% from "components.html" import nav %}
+
+{% set TYPE_ICONS = {"string": "text-cursor-input", "markdown": "file-text", "number": "hash", "boolean": "toggle-left", "date": "calendar", "datetime": "calendar-clock", "url": "link", "email": "mail", "enum": "list", "tags": "tags", "relation": "arrow-left-right", "json": "braces", "list": "list-ordered"} %}
+{# The ready-made sections (core/schema.py): icon and short description. #}
+{% set FEATURES = {"lifecycle_status": ("activity", "Status, launch, retirement, successor"), "dependencies": ("waypoints", "Depends on, and the graph"), "handover": ("heart-handshake", "Purpose, contacts, renewal"), "outage": ("life-buoy", "What to do instead"), "review": ("calendar-check", "Last reviewed")} %}
+
+{% block about %}
+{% if not broken %}{% set n = parsed.entities[name].fields | length %}<p>{{ n }} field{{ "" if n == 1 else "s" }} · {{ record_counts[name] }} record{{ "" if record_counts[name] == 1 else "s" }}</p>{% endif %}
+{% endblock %}
+{% block actions %}
+{% if not broken and not parsed.entities[name].junction %}<a class="btn" {{ nav("/inventory/" ~ name) }}>Open list <i data-lucide="arrow-up-right" class="icon" aria-hidden="true"></i></a>{% endif %}
+{% endblock %}
+
+{% macro field_rows(base, fields, groups) %}
+<ul class="set-list" data-list="{{ base | join('.') }}">
+    {% for fname, raw in (fields or {}).items() %}
+    {% set d = raw if raw is mapping else {"type": raw or "string"} %}
+    {% set f = parsed.entities[name].fields[fname] %}
+    {% set type = d.get("type", "string") %}
+    {% set path = base + [fname] %}
+    {% set title = d.get("label", fname.replace("_", " ").title()) %}
+    {% set value = d.get("default") %}
+    <li class="set-row set-drag" data-move='{{ path | tojson }}'>
+        <span class="set-handle" title="Drag to reorder" aria-hidden="true"><i data-lucide="grip-vertical" class="icon"></i></span>
+        <details data-detail='{{ path | tojson }}'>
+            {% call c.summary(path, title, TYPE_ICONS[type]) %}
+            <span class="set-type">{{ type_names[type] }}</span>
+            <span class="set-meta">
+                {%- if type == "relation" %}{% set to = parsed.entities.get(d.target) %}<span class="link-chip">{% if to %}<i data-lucide="{{ to.icon }}" class="icon icon-box bg-rb-{{ to.color_id }}" aria-hidden="true"></i>{% endif %}{{ to.label if to else "Any record type" }}</span>{% if d.get("many") | flag %} many{% endif %}
+                {%- elif type == "enum" %}{% set o = d.get("options") or [] %}{{ o[:3] | join(", ") }}{% if o | length > 3 %} +{{ o | length - 3 }}{% endif %}
+                {%- elif type == "number" and (d.get("min") is not none or d.get("max") is not none) %}{{ d.get("min", "") }} – {{ d.get("max", "") }}
+                {%- elif value is not none %}default {{ value | join(", ") if value is sequence and value is not string else value }}
+                {%- endif %}{% if d.hidden | flag %} · hidden{% endif -%}
+            </span>
+            {% if d.required | flag %}<span class="badge">Required</span>{% endif %}
+            {% endcall %}
+            <div class="set-body">
+                <div class="set-grid">
+                    {{ c.text(path + ["label"], "Label", d.get("label"), fname.replace("_", " ").title()) }}
+                    {{ c.select(path, "Type", type, type_names.items() | list, kind="type", key="type") }}
+                    {% if type == "enum" %}
+                    {{ c.area(path + ["options"], "Options", (d.get("options") or []) | join("\n"), kind="lines", hint="One per line") }}
+                    {% elif type == "relation" %}
+                    {% set targets = [("*", "Any record type")] %}{% for n, e in parsed.entities.items() %}{% set _ = targets.append((n, e.label)) %}{% endfor %}
+                    {{ c.select(path + ["target"], "Target", d.get("target"), targets) }}
+                    {{ c.text(path + ["related_name"], "Heading on the other record", d.get("related_name")) }}
+                    {% elif type == "number" %}
+                    {{ c.text(path + ["min"], "Minimum", d.get("min"), type="number") }}
+                    {{ c.text(path + ["max"], "Maximum", d.get("max"), type="number") }}
+                    {% elif type == "string" %}
+                    {{ c.text(path + ["min_length"], "Minimum length", d.get("min_length"), type="number") }}
+                    {{ c.text(path + ["max_length"], "Maximum length", d.get("max_length"), type="number") }}
+                    {{ c.text(path + ["pattern"], "Pattern", d.get("pattern"), hint="Regular expression, matched from the start") }}
+                    {% elif type == "list" %}
+                    {% set items = [] %}{% for t in ["string", "number", "boolean", "date", "datetime", "url", "email"] %}{% set _ = items.append((t, type_names[t])) %}{% endfor %}
+                    {{ c.select(path + ["item_type"], "Item type", d.get("item_type"), items, empty="Default: " ~ type_names["string"]) }}
+                    {% elif type == "boolean" %}
+                    {{ c.select(path + ["display"], "Display", d.get("display"), [("chips", "As a tag (chips)")], empty="Default: Yes or No") }}
+                    {% endif %}
+
+                    {% if type == "boolean" %}
+                    {{ c.select(path + ["default"], "Default", none if value is none else ("true" if value else "false"), [("true", "Yes"), ("false", "No")], empty="No default", kind="boolean") }}
+                    {% elif type == "enum" %}
+                    {{ c.select(path + ["default"], "Default", value, (d.get("options") or []) | pairs, empty="No default") }}
+                    {% elif type in ("markdown", "json") %}
+                    {{ c.area(path + ["default"], "Default", "" if value is none else (value | tojson if type == "json" else value), kind=type) }}
+                    {% elif type in ("tags", "list") %}
+                    {{ c.area(path + ["default"], "Default", (value or []) | join("\n"), kind="items", hint="One per line") }}
+                    {% elif type == "relation" %}
+                    {{ c.text(path + ["default"], "Default", value | join(", ") if value is sequence and value is not string else value, kind="relation", hint="Record id" ~ ("s, separated by commas" if d.get("many") | flag else "")) }}
+                    {% elif type == "datetime" %}
+                    {{ c.text(path + ["default"], "Default", none if value is none else (value | string).replace(" ", "T")[:16], type="datetime-local") }}
+                    {% else %}
+                    {{ c.text(path + ["default"], "Default", value, type={"number": "number", "date": "date", "url": "url", "email": "email"}.get(type, "text"), kind=type) }}
+                    {% endif %}
+
+                    {% if groups | length > 1 %}
+                    <label class="fact"><span>Section</span>
+                        <select {{ c.attrs(path, "Section", "section", "section") }}>
+                            {% for gpath, gtitle in groups %}<option value='{{ gpath | tojson }}'{% if gpath == base %} selected{% endif %}>{{ gtitle }}</option>{% endfor %}
+                        </select>
+                    </label>
+                    {% endif %}
+                </div>
+                <div class="set-foot">
+                    {{ c.check(path + ["required"], "Required", d.get("required") | flag) }}
+                    {% if type == "relation" %}{{ c.check(path + ["many"], "Many", d.get("many") | flag) }}{% endif %}
+                    {% if type in ("string", "markdown", "url", "email", "tags") %}
+                    {{ c.check(path + ["searchable"], "Searchable", d.get("searchable", true) | flag) }}
+                    {% endif %}
+                    {{ c.check(path + ["hidden"], "Hide in lists", d.get("hidden") | flag) }}
+                    <code title="Internal name">{{ fname }}</code>
+                    {{ c.order(path, "field " ~ title, loop.first, loop.last) }}
+                    <button type="button" class="btn btn-sm btn-ghost set-remove" data-op="remove" data-path='{{ path | tojson }}' data-key='{{ ["remove", path] | tojson }}' aria-label="Remove field {{ title }}"><i data-lucide="trash-2" class="icon" aria-hidden="true"></i>Remove</button>
+                </div>
+            </div>
+        </details>
+    </li>
+    {% endfor %}
+</ul>
+<button type="button" class="btn btn-sm btn-ghost set-add" data-op="new-field" data-path='{{ base | tojson }}' data-key='{{ ["new-field", base] | tojson }}'><i data-lucide="plus" class="icon" aria-hidden="true"></i>Add field</button>
+{% endmacro %}
+
+{# A field homebase adds by itself: shown, without an editor. #}
+{% macro locked(label, type, required=false) %}
+<li class="set-row set-locked">
+    <i data-lucide="lock" class="icon set-handle" aria-hidden="true"></i>
+    <div class="set-line"><i data-lucide="{{ TYPE_ICONS[type] }}" class="icon" aria-hidden="true"></i><span class="fact-name">{{ label }}</span><span class="set-type">{{ type_names[type] }}</span><span class="set-meta">built in</span>{% if required %}<span class="badge">Required</span>{% endif %}</div>
+</li>
+{% endmacro %}
+
+{% block forms %}
+{% set e = parsed.entities[name] %}
+{% set raw = data.entities[name] %}
+{% set base = ["entities", name] %}
+{% set own = raw.get("sections") or {} %}
+
+<section class="set-section">
+    <h2>General</h2>
+    {{ c.text(base + ["label"], "Name", raw.get("label"), name.replace("_", " ").title(), hint="One record · " ~ name, what="Label") }}
+    {{ c.text(base + ["plural"], "Plural", raw.get("plural"), e.label ~ "s", hint="In the side bar and as the list title") }}
+    {% call c.row("Icon and colour") %}
+    <button type="button" class="btn set-pick" data-op="icon" data-path='{{ (base + ["icon"]) | tojson }}' data-key='{{ ["icon", base] | tojson }}' title="Choose the icon"><i data-lucide="{{ e.icon }}" class="icon" aria-hidden="true"></i>{{ raw.get("icon") or "Default: box" }}</button>
+    <button type="button" class="btn set-pick" data-op="color" data-path='{{ (base + ["color_id"]) | tojson }}' data-key='{{ ["color", base] | tojson }}' title="Choose the colour" aria-label="Colour: {{ raw.get('color_id') or 'automatic' }}"><i class="set-swatch bg-rb-{{ e.color_id }}" aria-hidden="true"></i></button>
+    {% endcall %}
+    {% set all_fields = [] %}{% for n, f in e.fields.items() %}{% set _ = all_fields.append((n, f.label)) %}{% endfor %}
+    {{ c.select(base + ["display_field"], "Title field", raw.get("display_field"), all_fields, empty="Default: " ~ (e.fields.values() | first).label, hint="Names a record in links and lists") }}
+    {% call c.row("List columns", "" if raw.get("list_columns") else "Automatic") %}
+    {% for n in e.list_columns %}<span class="badge">{{ e.fields[n].label }}</span>{% endfor %}
+    <button type="button" class="btn btn-sm" data-op="columns" data-path='{{ (base + ["list_columns"]) | tojson }}' data-key='{{ ["columns", base + ["list_columns"]] | tojson }}' aria-label="Choose list columns">Edit</button>
+    {% if raw.get("list_columns") %}{{ c.button("auto-columns", base + ["list_columns"], "Choose list columns automatically", text="Automatic") }}{% endif %}
+    {% endcall %}
+    {% if e.junction %}
+    {% set kinds = [] %}{% for n, k in parsed.entities.items() if n != name %}{% set _ = kinds.append((n, k.label)) %}{% endfor %}
+    {{ c.select(base + ["junction", "left"], "Connects (left)", e.junction.left, kinds) }}
+    {{ c.select(base + ["junction", "right"], "With (right)", e.junction.right, kinds) }}
+    {% endif %}
+</section>
+
+{% if e.sections or not e.junction %}
+<section class="set-section">
+    <h2>Features</h2>
+    <p class="set-about">Ready-made groups of fields.</p>
+    {% if e.sections %}
+    {% set on = raw.get("enabled_sections") or [] %}
+    {% for key, section in ready.items() %}
+    {{ c.check(base + ["enabled_sections", key], section.label, key in on, kind="ready", icon=FEATURES.get(key, ["box"])[0], hint=FEATURES[key][1] if key in FEATURES else section.fields.values() | map(attribute="label") | join(", ")) }}
+    {% endfor %}
+    {% endif %}
+    {% if not e.junction %}
+    {{ c.check(base + ["assessment"], "Assessment", e.assessment is not none, kind="assessment", icon="clipboard-check", hint="Repeated questions about a record") }}
+    {% if e.assessment %}
+    <div class="set-sub">
+        {% set subjects = [("*", "Any record type")] %}{% for n, k in parsed.entities.items() if n != name and parsed.can_be_assessed(n) %}{% set _ = subjects.append((n, k.label)) %}{% endfor %}
+        {{ c.select(base + ["assessment", "of"], "Assesses", e.assessment.of, subjects, kind="assesses", hint="Adds “Subject” and “Assessed on”") }}
+        {{ c.text(base + ["assessment", "every"], "Repeat every … days", e.assessment.every, "No interval", type="number") }}
+    </div>
+    {% endif %}
+    {% endif %}
+</section>
+{% endif %}
+
+<section class="set-section">
+    <h2>Fields</h2>
+    <p class="set-about">Drag to reorder. Click a field to edit it.</p>
+    {% if e.sections %}
+    {% set groups = [(base + ["information", "additional_fields"], "Information")] %}
+    {% for sname, s in own.items() %}{% set _ = groups.append((base + ["sections", sname, "fields"], (s or {}).get("label", sname.replace("_", " ").title()))) %}{% endfor %}
+    <h3 class="set-group">Information</h3>
+    <ul class="set-list">
+        {% for f in info_fields.values() %}{{ locked(f.label, f.type, f.required) }}{% endfor %}
+        {% if parsed.tags %}{{ locked("Tags", "tags") }}{% endif %}
+    </ul>
+    {{ field_rows(groups[0][0], (raw.get("information") or {}).get("additional_fields"), groups) }}
+    <div data-list="sections">
+        {% for sname, s in own.items() %}
+        {% set path = base + ["sections", sname] %}
+        {% set title = (s or {}).get("label", sname.replace("_", " ").title()) %}
+        <h3 class="set-group">{{ title }}
+            <button type="button" class="icon-button" data-op="section-menu" data-path='{{ path | tojson }}' data-key='{{ ["section-menu", path] | tojson }}' data-first="{{ loop.first | int }}" data-last="{{ loop.last | int }}" title="Section {{ title }}" aria-label="Section {{ title }}: rename, move, remove"><i data-lucide="ellipsis" class="icon" aria-hidden="true"></i></button>
+        </h3>
+        {{ field_rows(path + ["fields"], (s or {}).get("fields"), groups) }}
+        {% endfor %}
+    </div>
+    <button type="button" class="btn set-add-section" data-op="new-section" data-path='{{ (base + ["sections"]) | tojson }}' data-key='{{ ["new-section", base + ["sections"]] | tojson }}'><i data-lucide="plus" class="icon" aria-hidden="true"></i>Add section</button>
+    {% else %}
+    <p class="set-about">This type lists its fields directly, so it has no sections. To use sections, change it <a {{ nav("/settings/yaml") }}>as YAML</a>.</p>
+    {{ field_rows(base + ["fields"], raw.get("fields"), [(base + ["fields"], "Fields")]) }}
+    {% endif %}
+</section>
+
+<section class="set-section set-danger">
+    {% call c.row("Remove record type", "Its records stay in the database, but are no longer shown.") %}
+    <button type="button" class="btn btn-danger" data-op="remove-type" data-path='{{ base | tojson }}' data-key='{{ ["remove-type", base] | tojson }}'><i data-lucide="trash-2" class="icon" aria-hidden="true"></i>Remove record type</button>
+    {% endcall %}
+</section>
+{% endblock %}

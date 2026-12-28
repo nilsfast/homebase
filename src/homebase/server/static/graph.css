@@ -1,0 +1,63 @@
+/* The graph page (templates/graph.html). Colours and sizes: the tokens in style.css. */
+.graph { display: flex; flex-direction: column; height: calc(100dvh - 72px); min-height: 420px; }
+.graph .page-head { margin-bottom: var(--space-4); }
+.graph .page-actions { align-items: center; }
+.graph-help { margin-bottom: var(--space-12); color: var(--text-dim); line-height: 1.5; }
+
+.graph-frame { position: relative; flex: 1; min-height: 0; }
+.graph-view { height: 100%; overflow: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y; border: 1px solid var(--line); border-radius: var(--radius-12); background: var(--bg); cursor: grab; }
+.graph-view:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.graph-view.dragging { cursor: grabbing; user-select: none; }
+.graph-view > svg { display: block; margin: auto; }
+
+.graph-box { fill: var(--surface); stroke: var(--line); rx: var(--radius-12); }
+.graph-view text { fill: var(--text); font-size: var(--size-13); }
+.graph-view .graph-note { fill: var(--text-dim); font-size: var(--size-12); font-weight: 400; }
+
+.graph-node { cursor: pointer; outline: none; }
+.graph-node > rect { fill: var(--bg); stroke: var(--line); rx: var(--radius-6); }
+.graph-node:hover > rect { stroke: var(--accent); }
+.graph-node:focus-visible > rect { stroke: var(--accent); stroke-width: 3; }
+.graph-icon { fill: none; color: light-dark(var(--ink), color-mix(in srgb, var(--ink) 70%, var(--text))); }
+/* Missing or retired: a dashed edge, dim, and it says so. */
+.graph-off > rect { stroke: var(--text-dim); stroke-dasharray: 5 4; }
+.graph-view .graph-off text { fill: var(--text-dim); }
+
+.graph-line { fill: none; stroke: var(--text-dim); stroke-width: 1.5; }
+
+.selecting :is(.graph-node, .graph-line):not(.selected, .needed, .stops) { opacity: 0.2; }
+.selecting .selected > rect { stroke: var(--text); stroke-width: 3; }
+.selecting .needed > rect { stroke: var(--accent); stroke-width: 2; }
+.selecting .stops > rect { stroke: var(--bad); stroke-width: 2; }
+.selecting .graph-line.needed { stroke: var(--accent); stroke-width: 2.5; }
+.selecting .graph-line.stops { stroke: var(--bad); stroke-width: 2.5; }
+
+.graph-panel { position: absolute; left: var(--space-12); bottom: var(--space-16); max-width: min(560px, calc(100% - 2 * var(--space-12))); max-height: 45%; overflow-y: auto; padding: var(--space-12) var(--space-16); border: 1px solid var(--line); border-radius: var(--radius-12); background: var(--bg); box-shadow: 0 3px 12px color-mix(in srgb, var(--shade) 15%, transparent); }
+.graph-panel[hidden] { display: none; }
+.graph-panel-head { display: flex; align-items: center; gap: var(--space-8); }
+.graph-panel-head > strong { flex: 1; min-width: 0; font-size: var(--size-15); overflow-wrap: anywhere; }
+.graph-panel p { margin-top: var(--space-8); line-height: 1.7; }
+.graph-panel .stops > strong { color: var(--bad); }
+.graph-panel .needed > strong { color: var(--accent); }
+.graph-jump { min-height: 24px; margin-right: var(--space-4); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-4); background: var(--hover); color: var(--text); font: inherit; overflow-wrap: anywhere; cursor: pointer; }
+.graph-jump:hover { color: var(--accent); }
+
+.graph-list { margin-top: var(--space-16); }
+.graph-list summary { min-height: 24px; cursor: pointer; }
+.graph-list ul { list-style: none; columns: 280px; }
+.graph-list li { padding: var(--space-4) 0; break-inside: avoid; line-height: 1.6; overflow-wrap: anywhere; }
+.graph-list a { color: var(--text); }
+.graph-label { color: var(--text-dim); font-weight: 400; }
+
+@media (max-width: 768px) {
+    .graph { height: calc(100dvh - var(--bottombar) - 32px); }
+}
+@media (pointer: coarse) {
+    .graph-jump { min-height: 44px; padding: 0 var(--space-12); }
+}
+@media print {
+    .graph { display: block; height: auto; }
+    .graph-view { height: auto; overflow: visible; border: 0; }
+    .graph-view > svg { width: 100%; height: auto; }
+    .graph-panel { display: none; }
+}

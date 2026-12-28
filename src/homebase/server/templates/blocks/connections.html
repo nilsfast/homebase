@@ -1,0 +1,24 @@
+{# One record and its connections by kind, from connections() in server/graph.py.
+   This is the version for the handbook, paper and the PDF; in the app
+   static/links.js turns it into a tree that opens step by step. #}
+{% macro link(r) -%}
+{%- set url = href(r.type, r.id) -%}
+{%- if url %}<a href="{{ url }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif -%}
+{%- if r.notes %} ({{ r.notes }}){% endif -%}
+{%- endmacro %}
+<figure class="links" aria-label="Connections of {{ start.name }}">
+    {% if app %}<hb-links data-start="{{ start | tojson | forceescape }}">{% endif %}
+    {% if start.groups %}
+    <div class="links-paper">
+        <p class="links-root">{{ link(start) }}</p>
+        <ul>
+            {% for g in start.groups %}
+            <li><span class="links-pill"><small>{{ g.label }}</small> {{ g.count }}</span> <span class="links-names">{% for r in g.records %}{{ link(r) }}{{ ", " if not loop.last }}{% endfor %}</span></li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% else %}
+    <p class="block-empty">{{ start.name }} has no connections.</p>
+    {% endif %}
+    {% if app %}</hb-links>{% endif %}
+</figure>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ title }}</title>
+    <link rel="stylesheet" href="/static/handbook.css">
+    <link rel="stylesheet" href="/static/graphics.css">
+</head>
+
+<body>
+    {% if view in ("document", "record", "missing") %}
+    <nav><a href="/handbook">&larr; Back to the start</a></nav>
+    {% endif %}
+
+    <main>
+        {% if view == "record" %}<p class="kind">{{ kind }}</p>{% endif %}
+        <h1>{{ title }}</h1>
+
+        {% if view == "empty" %}
+        <p>There is no handbook yet.</p>
+        <p>It is one page for whoever has to step in: what to do, who to call and what not to switch off, if you
+            cannot be asked. You start from a list of headings and fill them in at your own pace.</p>
+        {% if request.state.role != "reader" %}
+        <form method="post" action="/handbook">
+            <button type="submit">Create the handbook</button>
+        </form>
+        {% endif %}
+
+        {% elif view == "missing" %}
+        <p>It may have been removed or renamed. Nothing is wrong with what you did.</p>
+
+        {% elif view == "record" %}
+        {% if missing_since %}
+        <p class="notice">This device or service was no longer found. It has been missing since
+            <strong>{{ missing_since }}</strong>.</p>
+        {% endif %}
+        {% if fields %}
+        <dl>
+            {% for label, value in fields %}
+            <dt>{{ label }}</dt>
+            <dd>{{ value }}</dd>
+            {% endfor %}
+        </dl>
+        {% else %}
+        <p>Nothing has been written down about this yet.</p>
+        {% endif %}
+        {% if technical %}
+        <h2>Technical details (for a helper)</h2>
+        <dl>
+            {% for label, value in technical %}
+            <dt>{{ label }}</dt>
+            <dd>{{ value }}</dd>
+            {% endfor %}
+        </dl>
+        {% endif %}
+        {% if documents %}
+        <h2>Pages that mention this</h2>
+        <ul>
+            {% for name, url in documents %}
+            <li><a href="{{ url }}">{{ name }}</a></li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% else %}
+        {% if description %}<p class="lead">{{ description }}</p>{% endif %}
+        {% if todos %}
+        <p class="notice">{{ todos }} {{ "part" if todos == 1 else "parts" }} marked "To do" {{ "has" if todos == 1 else
+            "have" }} not been written yet. Those are reminders for the owner, not instructions.</p>
+        {% endif %}
+        {% if toc | length > 1 %}
+        <nav class="toc" aria-label="Contents">
+            <ul>
+                {% for slug, heading in toc %}
+                <li><a href="#{{ slug }}">{{ heading }}</a></li>
+                {% endfor %}
+            </ul>
+        </nav>
+        {% endif %}
+        {% for block in blocks %}
+        <div class="block">{{ block }}</div>
+        {% endfor %}
+        {% if related %}
+        <h2>See also</h2>
+        <ul>
+            {% for name, url in related %}
+            <li>{% if url %}<a href="{{ url }}">{{ name }}</a>{% else %}{{ name }}{% endif %}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% endif %}
+    </main>
+
+    {% set reader = request.state.role == "reader" %}
+    {% if view == "handbook" or reader %}
+    <footer>
+        {% if view == "handbook" %}<a href="/handbook/print">Print or save as PDF</a>{% endif %}
+        {% if view == "handbook" and not reader %}<a href="/document/{{ doc_id }}">Edit (for the owner)</a>{% endif %}
+        {% if reader %}<form method="post" action="/logout"><button type="submit">Log out</button></form>{% endif %}
+    </footer>
+    {% endif %}
+</body>
+
+</html>

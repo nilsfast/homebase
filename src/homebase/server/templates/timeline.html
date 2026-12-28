@@ -1,0 +1,21 @@
+{% extends base_template %}
+{% block title %}Changelog — homebase{% endblock %}
+{% from "components.html" import nav, page_head %}
+{% from "parts/timeline.html" import note_form, events %}
+{% block content %}
+{% macro page_url(start) %}/timeline?offset={{ start }}{% if about %}&record={{ about | urlencode }}{% endif %}{% endmacro %}
+<div class="page-column">
+    {{ page_head("Changelog", [(name, url)] if url else None) }}
+    {% if about and not url %}<p class="hint">{{ name }} (deleted)</p>{% endif %}
+    {% if url or not about %}{{ note_form(about) }}{% endif %}
+    <div data-refresh="timeline">
+        {{ events(rows) }}
+        {% if offset or offset + page < total %}
+        <nav class="pager" aria-label="Pages">
+            {% if offset %}<a class="btn btn-sm" {{ nav(page_url([offset - page, 0] | max)) }}>Newer</a>{% endif %}
+            {% if offset + page < total %}<a class="btn btn-sm" {{ nav(page_url(offset + page)) }}>Older</a>{% endif %}
+        </nav>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

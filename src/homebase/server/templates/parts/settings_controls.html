@@ -1,0 +1,68 @@
+{# The rows of the schema forms: label and description left, the control right; in
+   an opened editor the label is above. static/settings.js saves a control with
+   data-path on change, and acts on a button with data-op. data-key names a
+   control, so the focus finds it again after a redraw. what: the label in
+   messages, if the visible one is markup. #}
+
+{% macro attrs(path, what, kind="", key="") -%}
+data-path='{{ path | tojson }}' data-key='{{ [key, path] | tojson }}' data-what="{{ what }}"{% if kind %} data-kind="{{ kind }}"{% endif %}
+{%- endmacro %}
+
+{% macro caption(label, hint) -%}
+<span>{{ label }}{% if hint %}<small>{{ hint }}</small>{% endif %}</span>
+{%- endmacro %}
+
+{% macro text(path, label, value, placeholder="–", type="text", kind="", hint="", what=none) -%}
+<label class="fact">{{ caption(label, hint) }}
+    <input type="{{ type }}"{% if type == "number" %} step="any"{% endif %} value="{{ '' if value is none else value }}" placeholder="{{ placeholder }}" autocomplete="off" {{ attrs(path, what or label, kind) }}>
+</label>
+{%- endmacro %}
+
+{% macro area(path, label, value, kind="", hint="") -%}
+<label class="fact fact-wide">{{ caption(label, hint) }}
+    <textarea rows="{{ [(value | string).split("\n") | length, 2] | max if kind == "lines" else 3 }}" placeholder="–" {{ attrs(path, label, kind) }}>
+{{ value }}</textarea>
+</label>
+{%- endmacro %}
+
+{% macro switch(path, label, checked, kind="bool") -%}
+<input type="checkbox" role="switch" {{ attrs(path, label, kind) }}{% if checked %} checked{% endif %}>
+{%- endmacro %}
+
+{% macro check(path, label, checked, kind="bool", hint="", icon=none) -%}
+<label class="fact fact-check">{% if icon %}<i data-lucide="{{ icon }}" class="icon" aria-hidden="true"></i>{% endif %}{{ caption(label, hint) }}
+    {{ switch(path, label, checked, kind) }}
+</label>
+{%- endmacro %}
+
+{# options: (value, text) pairs. empty: the text of the choice that removes the key. #}
+{% macro select(path, label, value, options, empty=none, kind="", key="", what=none, hint="") -%}
+<label class="fact">{{ caption(label, hint) }}
+    <select {{ attrs(path, what or label, kind, key) }}>
+        {% if empty is not none %}<option value="">{{ empty }}</option>{% endif %}
+        {% for v, t in options %}<option value="{{ v }}"{% if v == value %} selected{% endif %}>{{ t }}</option>{% endfor %}
+        {% if value is not none and value != "" and value not in options | map("first") %}<option value="{{ value }}" selected>{{ value }}</option>{% endif %}
+    </select>
+</label>
+{%- endmacro %}
+
+{# A row whose value is not one control: {% call row("Icon") %}…{% endcall %} #}
+{% macro row(label, hint="") -%}
+<div class="fact">{{ caption(label, hint) }}<div class="fact-value">{{ caller() }}</div></div>
+{%- endmacro %}
+
+{# The line of a row that opens: what is behind it in short. Filled again after each save. #}
+{% macro summary(path, label, icon=none) -%}
+<summary data-refresh="summary:{{ path | tojson | forceescape }}">{% if icon %}<i data-lucide="{{ icon }}" class="icon" aria-hidden="true"></i>{% endif %}<span class="fact-name">{{ label }}</span>{{ caller() }}<i data-lucide="chevron-right" class="icon set-chevron" aria-hidden="true"></i></summary>
+{%- endmacro %}
+
+{% macro button(op, path, label, icon=none, text=none, disabled=false) -%}
+<button type="button" class="{{ 'icon-button' if text is none else 'btn btn-sm btn-ghost' }}" data-op="{{ op }}" data-path='{{ path | tojson }}' data-key='{{ [op, path] | tojson }}' title="{{ label }}" aria-label="{{ label }}"{% if disabled %} disabled{% endif %}>{% if icon %}<i data-lucide="{{ icon }}" class="icon" aria-hidden="true"></i>{% endif %}{% if text is not none %}{{ text }}{% endif %}</button>
+{%- endmacro %}
+
+{% macro order(path, what, first, last) -%}
+<span class="set-actions">
+    {{ button("up", path, "Move " ~ what ~ " up", icon="arrow-up", disabled=first) }}
+    {{ button("down", path, "Move " ~ what ~ " down", icon="arrow-down", disabled=last) }}
+</span>
+{%- endmacro %}

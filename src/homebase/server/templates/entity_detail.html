@@ -1,165 +1,298 @@
-{% extends "entity_page.html" %}
+{% extends base_template %}
+{# A record is a page like a document: click anything to change it. #}
 
-{% macro field_value(fname, fdef, item, field_width, resolve_relation, entity) %}
-{% set val = item.get(fname) %}
-<div class="detail-wrapper" style="width: {{ field_width[fdef.type.value] }}%;">
-    <div class="detail-label">{{ fdef.label }}</div>
-    <div class="detail-value">
-        {% if fdef.type.value == 'url' and val %}
-        <a href="{{ val }}" target="_blank">{{ val }}</a>
-        {% elif fdef.type.value == 'enum' and val %}
-        <span class="badge">{{ val }}</span>
-        {% elif fdef.type.value == 'tags' and val %}
-        {% for t in val %}<span class="tag">{{ t }}</span>{% endfor %}
-        {% elif fdef.type.value == 'relation' and val %}
-        {% if val is iterable and val is not string %}
-        {% for v in val %}
-        {% set display, target, id = resolve_relation(fdef.target, v) %}
-        <a href="/inventory/{{ target }}/{{ id }}"
-            hx-get="/inventory/{{ target }}/{{ id }}"
-            hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true">
-            {% with display=display, color=entity.color_id, icon=entity.icon %}
-            {% include "parts/entity_badge.html" %}
-            {% endwith %}
-        </a>
-        {% endfor %}
-        {% else %}
-        {% set display, target, id = resolve_relation(fdef.target, val) %}
-        <a href="/inventory/{{ target }}/{{ id }}"
-            hx-get="/inventory/{{ target }}/{{ id }}"
-            hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true">
-            {% with display=display, color=entity.color_id, icon=entity.icon %}
-            {% include "parts/entity_badge.html" %}
-            {% endwith %}
-        </a>
-        {% endif %}
-        {% elif fdef.type.value == 'markdown' and val %}
-        <div style="white-space: pre-wrap">{{ val }}</div>
-        {% elif fdef.type.value == 'boolean' %}
-        {% if val %}
-        <i data-lucide="check" style="color: var(--green); width: 16px; height: 16px"></i>
-        {% else %}
-        <i data-lucide="x" style="color: var(--text-dim); width: 16px; height: 16px"></i>
-        {% endif %}
-        {% elif val is not none %}
-        {{ val }}
-        {% else %}
-        <span style="color: var(--text-dim)">—</span>
-        {% endif %}
+{% from "components.html" import nav, value, link_chip, relation_chip, notice with context %}
+{% from "parts/timeline.html" import note_form, events %}
+
+{% block title %}{{ item.get(entity.display_field) or 'Untitled' }} — homebase{% endblock %}
+
+{% set record_url = "/inventory/" ~ entity.name ~ "/" ~ item.id %}
+
+{# <hb-field> (static/app.js): click or Enter edits, the pencil is for the mouse. #}
+{% macro field(kind, id, fname, fdef, val, placeholder=None) -%}
+<hb-field data-entity="{{ kind }}" data-id="{{ id }}" data-name="{{ fname }}" role="group" aria-label="{{ fdef.label }}">
+    {%- if placeholder and (val is none or val == '') %}<span class="empty-value">{{ placeholder }}</span>{% else %}{{ value(fdef, val) }}{% endif -%}
+    <button type="button" class="field-edit" tabindex="-1" aria-label="Edit {{ fdef.label }}" onclick="event.stopPropagation(); this.closest('hb-field').edit()"><i data-lucide="pencil" class="icon"></i></button></hb-field>
+{%- endmacro %}
+
+{% macro locked(fdef, val) -%}
+<div class="managed" title="Filled in automatically">{{ value(fdef, val) }} <i data-lucide="lock" class="icon" role="img" aria-label="Filled in automatically"></i></div>
+{%- endmacro %}
+
+{# The fields of one section: filled rows, then notes, then the empty ones as "Add" chips. #}
+{% macro fields(entries, managed, main_note) %}
+{% set rows = [] %}{% set notes = [] %}{% set unset = [] %}
+{% for fname, fdef in entries if fname != entity.display_field %}
+    {% set val = item.get(fname) %}
+    {% set is_note = fdef.type.value == 'markdown' %}
+    {# The first long text is always there to write in. #}
+    {% if (val is none or val == '' or val == []) and fname != main_note %}
+        {% if fname not in managed %}{% set _ = unset.append((fname, fdef)) %}{% endif %}
+    {% elif val is true and fdef.display == 'chips' %}{# a tag below the title #}
+    {% elif is_note %}{% set _ = notes.append((fname, fdef)) %}
+    {% else %}{% set _ = rows.append((fname, fdef)) %}{% endif %}
+{% endfor %}
+{% if rows %}
+<dl class="props">
+    {% for fname, fdef in rows %}
+    <div>
+        <dt>{{ fdef.label }}</dt>
+        <dd>{% if fname in managed %}{{ locked(fdef, item.get(fname)) }}{% else %}{{ field(entity.name, item.id, fname, fdef, item.get(fname)) }}{% endif %}</dd>
     </div>
-</div>
-{% endmacro %}
-
-{% block page %}
-
-{% if entity.sections %}
-    {% for sname, section in entity.sections.items() %}
-    {% if section.fields %}
-    <div class="detail-section">
-        <h3 class="detail-section-label">{{ section.label }}</h3>
-        <div class="detail-grid">
-            {% for fname, fdef in section.fields.items() if fdef.display != 'chips' %}
-            {{ field_value(fname, fdef, item, field_width, resolve_relation, entity) }}
-            {% endfor %}
-        </div>
-    </div>
-    {% endif %}
     {% endfor %}
-{% else %}
-    <div class="detail-grid">
-        {% for fname, fdef in entity.fields.items() %}
-        {{ field_value(fname, fdef, item, field_width, resolve_relation, entity) }}
-        {% endfor %}
-    </div>
+</dl>
 {% endif %}
-
-{# ── Related entities ─────────────────── #}
-{% for rel in reverse_relations %}
-{% set junction_and_linked = schema_entities[rel.entity].junction and
-    (schema_entities[rel.entity].junction.left == entity.name or
-     schema_entities[rel.entity].junction.right == entity.name) %}
-
-<div class="related">
-    <h3>
-        {% if rel.related_name %}{{ rel.related_name }}{% else %}{{ schema_entities[rel.entity].plural }}{% endif %}
-    </h3>
-    {% if related_items.get(rel.entity) %}
-    {% set rel_entity = schema_entities[rel.entity] %}
-    {% if schema_entities[rel.entity].junction %}
-    {% set cols = rel_entity.list_columns %}
-    {% else %}
-    {% set cols = rel_entity.list_columns[:4] %}
-    {% endif %}
-    <table class="entity-relations-table">
-        <thead>
-            <tr>
-                {% for col in cols %}
-                <th>{{ col | replace('_', ' ') }}</th>
-                {% endfor %}
-                {% if rel_entity.junction %}
-                <th>Actions</th>
-                {% endif %}
-            </tr>
-        </thead>
-        <tbody>
-            {% for ritem in related_items[rel.entity] %}
-            <tr>
-                {% for col in cols %}
-                <td>
-                    {% set rval = ritem.get(col, '') %}
-                    {% if col == rel_entity.display_field %}
-                    <a href="/inventory/{{ rel.entity }}/{{ ritem.id }}"
-                        hx-get="/inventory/{{ rel.entity }}/{{ ritem.id }}"
-                        hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true">
-                        {% with display=rval, color=rel_entity.color_id, icon=rel_entity.icon %}
-                        {% include "parts/entity_badge.html" %}
-                        {% endwith %}
-                    </a>
-                    {% elif rel_entity.fields[col].type.value == 'relation' and rval %}
-                    {% set target_entity = rel_entity.fields[col].target %}
-                    {% set display = resolve_relation(target_entity, rval) %}
-                    <a href="/inventory/{{ target_entity }}/{{ rval }}"
-                        hx-get="/inventory/{{ target_entity }}/{{ rval }}"
-                        hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true">{{ display }}</a>
-                    {% elif rel_entity.fields[col].type.value == 'enum' %}
-                    <span class="badge">{{ rval or '—' }}</span>
-                    {% else %}
-                    {{ rval or '—' }}
-                    {% endif %}
-                </td>
-                {% endfor %}
-                {% if rel_entity.junction %}
-                <td>
-                    <a class="btn btn-sm"
-                        href="/inventory/{{ rel.entity }}/{{ ritem.id }}/edit"
-                        hx-get="/inventory/{{ rel.entity }}/{{ ritem.id }}/edit"
-                        hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true">
-                        <i data-lucide="pencil"></i> Edit
-                    </a>
-                    <button class="btn btn-sm btn-danger"
-                        hx-delete="/api/inventory/{{ rel.entity }}/{{ ritem.id }}"
-                        hx-confirm="Delete this connection?" hx-swap="none"
-                        hx-on::after-request="if(event.detail.successful) htmx.ajax('GET', window.location.pathname, {target: '#main-content', swap: 'innerHTML'})">
-                        <i data-lucide="trash-2"></i> Delete
-                    </button>
-                </td>
-                {% endif %}
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    {% else %}
-    <p style="color: var(--text-dim); font-size: 12px">None linked.</p>
-    {% endif %}
-    {% if junction_and_linked %}
-    <a class="btn btn-sm" style="margin-top: 16px"
-        href="/inventory/{{ schema_entities[rel.entity].name }}/new?{{ entity.name }}={{ item.id }}"
-        hx-get="/inventory/{{ schema_entities[rel.entity].name }}/new?{{ entity.name }}={{ item.id }}"
-        hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true">
-        <i data-lucide="link"></i> Create new Link
-    </a>
-    {% endif %}
+{% for fname, fdef in notes %}
+<div class="note">
+    <h3>{{ fdef.label }}</h3>
+    {% if fname in managed %}{{ locked(fdef, item.get(fname)) }}
+    {% else %}{{ field(entity.name, item.id, fname, fdef, item.get(fname), "Click to write. Type / for headings, lists and links.") }}{% endif %}
 </div>
 {% endfor %}
+{% if unset %}
+<div class="add-line">
+    <span aria-hidden="true">Add</span>
+    {% for fname, fdef in unset %}
+    <hb-field data-entity="{{ entity.name }}" data-id="{{ item.id }}" data-name="{{ fname }}" data-label="{{ fdef.label }}" role="button" aria-label="Add {{ fdef.label }}"><i data-lucide="plus" class="icon" aria-hidden="true"></i> {{ fdef.label }}</hb-field>
+    {% endfor %}
+</div>
+{% endif %}
+{% endmacro %}
 
-{% endblock page %}
+{# A predecessor exists already: it is chosen, not made. #}
+{% macro choose(rel) -%}
+<button type="button" class="bar-chip" data-action="link-from" data-kind="{{ rel.entity }}" data-field="{{ rel.field }}" data-id="{{ item.id }}" data-label="Predecessor">
+    <i data-lucide="link" class="icon"></i> Predecessor
+</button>
+{%- endmacro %}
+
+{% block content %}
+{% set status = record_status(entity.name, item) %}
+{% set managed = status.managed %}
+{% set name = item.get(entity.display_field) %}
+{% set title_def = entity.fields.get(entity.display_field) %}
+{% set main_note = entity.fields.values() | selectattr('type.value', 'equalto', 'markdown') | map(attribute='name') | first | default(none) %}
+<article class="doc record">
+    <div class="doc-bar" data-refresh=":bar">
+        {% if entity.junction %}<span>{{ entity.plural }}</span>{% else %}<a {{ nav("/inventory/" ~ entity.name) }}>{{ entity.plural }}</a>{% endif %}
+        <button type="button" class="icon-button record-menu" title="More" aria-label="More" data-action="record-menu"
+            data-kind="{{ entity.name }}" data-id="{{ item.id }}" data-name="{{ name or entity.label }}" data-label="{{ entity.label }}"
+            data-next="{{ '/' if entity.junction else '/inventory/' ~ entity.name }}"
+            data-warning="{{ delete_warning(entity.name, item.id) | trim }}"><i data-lucide="ellipsis" class="icon"></i></button>
+    </div>
+
+    <h1 class="doc-title" data-refresh=":title">
+        <i data-lucide="{{ entity.icon }}" class="icon icon-head bg-rb-{{ entity.color_id }}" aria-hidden="true"></i>
+        {% if not title_def %}{{ name or 'Untitled' }}
+        {% elif entity.display_field in managed %}{{ locked(title_def, name) }}
+        {% else %}{{ field(entity.name, item.id, entity.display_field, title_def, name, "Untitled") }}{% endif %}
+    </h1>
+
+    <div data-refresh=":hint">
+        {% if about %}
+        {% set subject = item.get(entity.assessment.SUBJECT) %}
+        <p class="assessment-about">
+            {% if subject is none or subject == '' %}<span class="empty-value">No subject</span>{% else %}{{ relation_chip(entity.assessment.of, subject) }}{% endif %}
+            <span>Assessed on <strong>{{ long_date(about.date) if about.date else '—' }}</strong></span>
+        </p>
+        {% if about.older or about.newer %}
+        <nav class="assessment-steps" aria-label="Other assessments of this subject">
+            {% if about.older %}<a {{ nav("/inventory/" ~ entity.name ~ "/" ~ about.older[0].id) }}><i data-lucide="arrow-left" class="icon" aria-hidden="true"></i>Previous{% if about.older[1] %}: {{ long_date(about.older[1]) }}{% endif %}</a>{% endif %}
+            {% if about.newer %}<a {{ nav("/inventory/" ~ entity.name ~ "/" ~ about.newer[0].id) }}>Next{% if about.newer[1] %}: {{ long_date(about.newer[1]) }}{% endif %}<i data-lucide="arrow-right" class="icon" aria-hidden="true"></i></a>{% endif %}
+        </nav>
+        {% endif %}
+        {% endif %}
+        <p class="record-tags">
+            {% for fname, fdef in entity.fields.items() if fdef.display == 'chips' and fdef.type.value == 'boolean' and item.get(fname) %}
+            {% if fname in managed %}<span class="badge">{{ fdef.label }}</span>
+            {% else %}<hb-field class="badge" data-entity="{{ entity.name }}" data-id="{{ item.id }}" data-name="{{ fname }}" role="button" aria-label="Change {{ fdef.label }}">{{ fdef.label }}</hb-field>{% endif %}
+            {% endfor %}
+            {% if status.undocumented %}<span class="badge">Undocumented</span>{% endif %}
+        </p>
+        {% set source = item.get('_source') %}
+        {% if source %}
+        <p class="hint">
+            Filled in automatically by {{ source.source }} on {{ source.host }}.
+            {% if source.last_seen %}Last seen {{ source.last_seen | readable_time }} ({{ source.last_seen | age }}).{% endif %}
+        </p>
+        {% endif %}
+        {% if status.missing_since %}
+        {% call notice("warning", "Missing since " ~ (status.missing_since | readable_time) ~ " (" ~ (status.missing_since | age) ~ ")") %}
+        <p>It was not found at the last collection. If it is gone for good, delete it from the … menu.</p>
+        {% endcall %}
+        {% endif %}
+        {% if status.undocumented %}
+        {% call notice("note", "Nobody has described this yet") %}
+        <p>Write a few words below, so others know what it is for.</p>
+        {% endcall %}
+        {% endif %}
+    </div>
+
+    {% if entity.sections %}
+        {% for sname, section in entity.sections.items() if section.fields %}
+        <section class="section" data-refresh="section:{{ sname }}">
+            {# The first, built-in section needs no heading under the title. #}
+            {% if sname != 'information' %}<h2 class="section-label">{{ section.label }}</h2>{% endif %}
+            {{ fields(section.fields.items(), managed, main_note) }}
+        </section>
+        {% endfor %}
+    {% else %}
+    <section class="section" data-refresh="section:">{{ fields(entity.fields.items(), managed, main_note) }}</section>
+    {% endif %}
+
+    <div data-refresh=":assessments">
+        {% for h in histories %}
+        {% set other = h.entity %}
+        <section class="section">
+            <h2 class="section-label" id="history-{{ other.name }}">{{ other.plural }}</h2>
+            {% if h.due and entity.stage(item) not in ('planned', 'retired') %}
+            <p class="due{% if h.overdue %} overdue{% endif %}">{% if h.overdue %}<i data-lucide="triangle-alert" class="icon" aria-hidden="true"></i> Overdue since{% else %}Next due{% endif %} {{ long_date(h.due) }}</p>
+            {% endif %}
+            <div class="table-wrap" role="region" tabindex="0" aria-labelledby="history-{{ other.name }}">
+                <table class="data-table compare">
+                    <thead>
+                        <tr>
+                            <th scope="col">Question</th>
+                            {% for record, day in h.shown %}
+                            <th scope="col"><a {{ nav("/inventory/" ~ other.name ~ "/" ~ record.id) }}>{{ long_date(day) if day else 'No date' }}</a></th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for fdef, cells in h.rows %}
+                        <tr>
+                            <th scope="row">{{ fdef.label }}</th>
+                            {% for val, changed in cells %}
+                            <td{% if changed %} class="changed"{% endif %}>
+                                <div class="answer">{{ value(fdef, val) }}</div>
+                                {% if changed %}<span class="changed-mark">Changed<span class="visually-hidden"> since the assessment before</span></span>{% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if h.unanswered %}<p class="hint">{{ h.unanswered }} question{{ 's' if h.unanswered > 1 }} never answered</p>{% endif %}
+            <p class="assessment-actions">
+                <a class="bar-chip" {{ nav(h.new) }}><i data-lucide="plus" class="icon" aria-hidden="true"></i> New {{ other.label | lower }}</a>
+                <a class="bar-chip" {{ nav(h.repeat) }}><i data-lucide="copy" class="icon" aria-hidden="true"></i> Repeat with the last answers</a>
+                <a class="bar-chip" {{ nav(h.all) }}>Show all {{ h.total }}</a>
+            </p>
+        </section>
+        {% endfor %}
+    </div>
+
+    <div data-refresh=":connections">
+        {% set picture = connections_html(entity.name, item.id) if not entity.junction %}
+        {% if picture and "block-empty" not in picture %}
+        <section class="section">
+            <h2 class="section-label">Connections</h2>
+            {{ picture }}
+        </section>
+        {% endif %}
+    </div>
+
+    {# ── Related records ─────────────────── #}
+    <div data-refresh=":related">
+        {% set nothing = [] %}
+        {% for rel, ritems in related %}
+        {% set other = schema_entities[rel.entity] %}
+        {% set linking = not rel.wildcard and other.junction and entity.name in (other.junction.left, other.junction.right) %}
+        {% set prefill = {rel.field: "homebase://" ~ entity.name ~ "/" ~ item.id if rel.wildcard else item.id} %}
+        {% set new_label = "Link" if linking else "New " ~ other.label | lower %}
+        {% if not ritems and not linking %}
+            {% set _ = nothing.append((rel, prefill)) %}
+        {% else %}
+        {% set cols = (other.list_columns if other.junction else other.list_columns[:4]) | reject("equalto", rel.field) | list or [other.display_field] %}
+        <section class="section">
+            <h2 class="section-label">{{ rel.heading }}</h2>
+            {% if ritems %}
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            {% for col in cols %}<th scope="col">{{ other.fields[col].label if col in other.fields else col }}</th>{% endfor %}
+                            {% if other.junction %}<th scope="col" class="col-action"><span class="visually-hidden">Actions</span></th>{% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ritem in ritems %}
+                        {% set row_managed = record_status(rel.entity, ritem).managed %}
+                        <tr>
+                            {% for col in cols %}
+                            {% set cdef = other.fields.get(col) %}
+                            <td>
+                                {% if col == other.display_field and cdef.type.value != 'relation' %}
+                                {{ link_chip("/inventory/" ~ rel.entity ~ "/" ~ ritem.id, ritem.get(col) or '#' ~ ritem.id, other.icon, other.color_id) }}
+                                {% elif other.junction and col not in row_managed %}
+                                {# A junction has no list of its own: its details are changed here. #}
+                                {{ field(rel.entity, ritem.id, col, cdef, ritem.get(col)) }}
+                                {% else %}
+                                {{ value(cdef, ritem.get(col)) }}
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                            {% if other.junction %}
+                            <td class="col-action">
+                                <button type="button" class="btn btn-sm btn-ghost" data-action="delete" data-verb="removed"
+                                    data-url="/api/inventory/{{ rel.entity }}/{{ ritem.id }}" data-name="Link">
+                                    <i data-lucide="unlink"></i> Remove
+                                </button>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+            {% if other.successor and rel.field == other.successor.name %}{{ choose(rel) }}{% else %}
+            <button type="button" class="bar-chip" data-action="new" data-kind="{{ rel.entity }}" data-prefill="{{ prefill | tojson | forceescape }}">
+                <i data-lucide="{{ 'link' if linking else 'plus' }}" class="icon"></i> {{ new_label }}
+            </button>
+            {% endif %}
+        </section>
+        {% endif %}
+        {% endfor %}
+        {% if nothing %}
+        <div class="add-line section">
+            <span>Nothing linked yet:</span>
+            {% for rel, prefill in nothing %}
+            {% set other = schema_entities[rel.entity] %}
+            {% if other.successor and rel.field == other.successor.name %}{{ choose(rel) }}{% else %}
+            {% set action = "New " ~ other.label | lower %}
+            <button type="button" class="bar-chip" title="{{ action }}" aria-label="{{ action }} ({{ rel.heading }})"
+                data-action="new" data-kind="{{ rel.entity }}" data-prefill="{{ prefill | tojson | forceescape }}">
+                <i data-lucide="plus" class="icon"></i> {{ rel.heading }}
+            </button>
+            {% endif %}
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+
+    <section class="section" data-refresh=":docs">
+        <h2 class="section-label">Documents</h2>
+        {% if docs %}
+        <ul class="record-docs">
+            {% for doc in docs %}
+            <li>{{ link_chip("/document/" ~ doc.id, doc.title, "book-open", 8) }} <span class="hint">{{ doc.description }}</span></li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        <a class="bar-chip" {{ nav("/document/new?related=homebase://" ~ entity.name ~ "/" ~ item.id) }}><i data-lucide="plus" class="icon"></i> New document about this</a>
+    </section>
+
+    <section class="section">
+        {% set link = "homebase://" ~ entity.name ~ "/" ~ item.id %}
+        <h2 class="section-label">Changelog</h2>
+        {{ note_form(link) }}
+        <div data-refresh=":timeline">
+            {% set timeline = record_timeline(link) %}
+            {{ events(timeline.rows) }}
+            {% if timeline.total > timeline.rows | length %}<a class="bar-chip" {{ nav("/timeline?record=" ~ link) }}>Show all {{ timeline.total }}</a>{% endif %}
+        </div>
+    </section>
+</article>
+{% endblock %}

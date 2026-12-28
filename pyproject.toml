@@ -3,20 +3,48 @@ name = "homebase-server"
 version = "0.0.2-alpha"
 description = "Asset management and documentation for your homelab"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "src/homebase/server/static/Inter-LICENSE.txt", "src/homebase/server/static/THIRD-PARTY-LICENSES.txt"]
 requires-python = ">=3.14"
+keywords = ["homelab", "inventory", "documentation", "self-hosted"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Web Environment",
+    "Framework :: FastAPI",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: System Administrators",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: System :: Systems Administration",
+]
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.34",
     "pyyaml>=6.0.3",
     "tinydb>=4.8.2",
     "jinja2>=3.1.6",
-    "typer>=0.24",
     "rich>=15",
     "python-multipart>=0.0.32",
+    "markdown-it-py>=4",
 ]
 
+[project.optional-dependencies]
+pdf = ["weasyprint>=70"]
+
 [dependency-groups]
-dev = ["mypy>=2.1.0", "pytest>=8", "types-pyyaml>=6.0.12.20260518"]
+dev = [
+    "homebase-server[pdf]",
+    "mypy>=2.1.0",
+    "pytest>=8",
+    "pytest-xdist>=3.6",
+    "types-pyyaml>=6.0.12.20260518",
+]
+
+[project.urls]
+Homepage = "https://github.com/nilsfast/homelab-docs"
+Repository = "https://github.com/nilsfast/homelab-docs"
+Issues = "https://github.com/nilsfast/homelab-docs/issues"
+Changelog = "https://github.com/nilsfast/homelab-docs/blob/main/CHANGELOG.md"
 
 [project.scripts]
 homebase = "homebase.cli:main"
@@ -26,7 +54,7 @@ requires = ["uv_build>=0.11.16,<0.12"]
 build-backend = "uv_build"
 
 [tool.pytest.ini_options]
-testpaths = ["app/tests"]
+testpaths = ["tests"]
 addopts = "-ra --strict-markers"
 
 [tool.uv.build-backend]

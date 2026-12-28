@@ -1,0 +1,70 @@
+{% extends base_template %}
+{% block title %}{{ checks[0].label if only else "Checks" }} — homebase{% endblock %}
+{% from "components.html" import nav, page_head, link_chip, value, command, check_icon with context %}
+
+{# Tasks come from server/checks.py. <hb-field> and the buttons settle them right here. #}
+{% macro task_row(task) %}
+{% if task.name %}
+<li class="todo{% if task.fix and task.fix.type.value == 'date' %} todo-date{% endif %}">
+    <div class="todo-what">
+        {{ link_chip(task.href, task.name, task.icon, task.color) }}
+        <span class="{{ 'overdue' if task.urgent else 'dim' }}">{{ task.text }}</span>
+    </div>
+    <div class="todo-do">
+        {% if task.review %}
+        <button type="button" class="btn btn-sm needs-js" data-action="reviewed" data-url="{{ task.review }}" data-name="{{ task.name }}" data-old="{{ task.value or '' }}" aria-label="Mark {{ task.name }} as reviewed">Mark as reviewed</button>
+        {% elif task.delete %}
+        <button type="button" class="btn btn-ghost btn-sm needs-js" data-action="delete" data-url="/api/inventory/{{ task.entity }}/{{ task.id }}" data-name="{{ task.name }}" aria-label="Delete {{ task.name }}">Delete</button>
+        {% elif task.assess %}
+        <a class="btn btn-sm" {{ nav(task.assess) }} aria-label="{{ task.action }} for {{ task.name }}">{{ task.action }}</a>
+        {% elif task.link %}
+        <button type="button" class="btn btn-sm needs-js" data-action="link-from" data-kind="{{ task.source.name }}" data-field="{{ task.link.name }}" data-type="{{ task.entity }}" data-id="{{ task.id }}" data-label="{{ task.source.label }}" aria-label="Link a {{ task.source.label | lower }} to {{ task.name }}">Link {{ task.source.label | lower }}</button>
+        {% elif task.managed %}
+        <span title="Filled in automatically">{{ value(task.fix, task.value) }}</span>
+        {% elif task.fix %}
+        <hb-field data-entity="{{ task.entity }}" data-id="{{ task.id }}" data-name="{{ task.fix.name }}" data-short role="group" aria-label="{{ task.fix.label }} of {{ task.name }}" data-message="{{ task.name }}: {{ task.fix.label }} saved">
+            {%- if task.value is none or task.value == '' or task.value == [] %}<span class="empty-value">{{ task.fix.label }}…</span>{% else %}{{ value(task.fix, task.value) }}{% endif -%}
+        </hb-field>
+        {% if task.renew %}
+        <button type="button" class="btn btn-sm needs-js" data-action="renew" data-url="/api/inventory/{{ task.entity }}/{{ task.id }}" data-field="{{ task.fix.name }}" data-label="{{ task.fix.label }}" data-old="{{ task.value }}" data-name="{{ task.name }}" data-choices="{{ task.renew | tojson | forceescape }}" aria-label="Renew {{ task.name }}">Renew</button>
+        {% endif %}
+        {% endif %}
+    </div>
+</li>
+{% else %}
+<li>
+    <i data-lucide="{{ task.icon }}" class="icon" aria-hidden="true"></i>
+    <div class="home-main">
+        {% if task.href %}<a {{ nav(task.href) }}>{{ task.text }}</a>{% else %}{{ task.text }}{% endif %}
+        {% if task.command %}{{ command(task.command) }}{% endif %}
+        {% if task.pdf %}<a href="/handbook.pdf">Download the PDF</a>{% endif %}
+        {% if task.details %}<ul>{% for line in task.details %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+</li>
+{% endif %}
+{% endmacro %}
+
+{% block content %}
+<script type="module" src="/static/checks.js"></script>
+<hb-todo class="page-column checks">
+    {{ page_head(checks[0].label if only else "Checks", [("Checks", "/checks")] if only else None) }}
+    <div data-refresh="checks">
+        <p class="check-summary{% if headline.startswith('Everything') %} home-done{% endif %}" tabindex="-1">{{ checks[0].about if only else headline }}</p>
+        {% for check in checks %}
+        <section class="check">
+            <h2>{{ check_icon(check.state) }}{% if only %}{{ check.result }}{% else %}<a {{ nav("/checks?only=" ~ (check.key | urlencode)) }}>{{ check.label }}</a>{% endif %}
+                <span class="check-result">{% if not only %}{{ check.result }}{% endif %}{% if check.total %}{{ " · " if not only }}{{ check.passed }} of {{ check.total }} passed{% endif %}</span></h2>
+            {% if check.tasks and not only %}<p class="home-hint">{{ check.about }}</p>{% endif %}
+            {% if check.tasks %}
+            <ul class="home-list">
+                {% for task in check.tasks[:limit] %}{{ task_row(task) }}{% endfor %}
+                {% if limit and check.tasks | length > limit %}<li><a {{ nav("/checks?only=" ~ (check.key | urlencode)) }}>… and {{ check.tasks | length - limit }} more</a></li>{% endif %}
+            </ul>
+            {% endif %}
+            {% for note in check.notes %}<p class="home-hint">{{ note }}</p>{% endfor %}
+            {% for hint in check.hints %}<p class="home-hint">{{ hint.text }} <a {{ nav(hint.href) }}>Show the list</a></p>{% endfor %}
+        </section>
+        {% endfor %}
+    </div>
+</hb-todo>
+{% endblock %}

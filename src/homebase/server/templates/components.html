@@ -1,0 +1,112 @@
+{# The shared building blocks of every page. Styles: the same names in static/style.css.
+
+   Import what you use. Macros that need the page context (resolve_relation,
+   schema_entities) must be imported "with context":
+   {% from "components.html" import nav, value with context %}
+#}
+
+{# Attributes of an internal link: <a class="btn" {{ nav("/document/") }}>Documents</a> #}
+{% macro nav(url) -%}
+href="{{ url }}" hx-get="{{ url }}" hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true"
+{%- endmacro %}
+
+{# The row of the page you are on, or of the list it belongs to. syncNav in base.html does the same. Needs context. #}
+{% macro current(url) -%}
+{%- set path = request.url.path -%}
+{%- if path == url %}aria-current="page"{% elif url != "/" and path.startswith(url.rstrip("/") ~ "/") %}aria-current="true"{% endif -%}
+{%- endmacro %}
+
+{# A linked record or document, the same as chip() in static/editor.js.
+   Without a url it is gone: {{ link_chip(url, name, icon, color) }} #}
+{% macro link_chip(url, name, icon=None, color=None) -%}
+{%- if url -%}
+<a class="link-chip" {{ nav(url) }}>{% if icon %}<i data-lucide="{{ icon }}" class="icon{% if color %} icon-box bg-rb-{{ color }}{% endif %}" aria-hidden="true"></i>{% endif %}{{ name }}</a>
+{%- else -%}
+<span class="link-chip gone"><i data-lucide="unlink" class="icon" aria-hidden="true"></i>{{ name }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{# The chip for one stored relation value: {{ relation_chip(fdef.target, v) }}. Needs context. #}
+{% macro relation_chip(target, value) -%}
+{%- set display, kind, id = resolve_relation(target, value) -%}
+{%- if kind -%}
+{{ link_chip("/inventory/" ~ kind ~ "/" ~ id, display, schema_entities[kind].icon, schema_entities[kind].color_id) }}
+{%- else -%}
+{{ link_chip(None, display) }}
+{%- endif -%}
+{%- endmacro %}
+
+{# Any field value, in lists, property rows and tables. "—" means nobody answered.
+   {{ value(entity.fields.get(name), item.get(name)) }}. Needs context. #}
+{% macro value(fdef, val) -%}
+{%- set type = fdef.type.value if fdef else '' -%}
+{%- if val is none or val == '' or val == [] -%}
+<span class="empty-value">—</span>
+{%- elif fdef and not fdef.can_show(val) -%}
+{{ val | plain }}
+{%- elif type == 'boolean' -%}
+{{ 'Yes' if val else 'No' }}
+{%- elif type == 'relation' -%}
+<span class="chips">{% for v in (val if val is sequence and val is not string else [val]) %}{{ relation_chip(fdef.target, v) }}{% endfor %}</span>
+{%- elif type == 'url' -%}
+<a href="{{ val }}" target="_blank" rel="noopener">{{ val }}</a>
+{%- elif type == 'enum' -%}
+<span class="badge">{{ val }}</span>
+{%- elif type == 'tags' -%}
+<span class="chips">{% for v in val %}<span class="badge">{{ v }}</span>{% endfor %}</span>
+{%- elif type == 'json' -%}
+<pre class="value-json">{{ val | pretty_json }}</pre>
+{%- elif type == 'markdown' -%}
+<div class="markdown">{{ val | markdown }}</div>
+{%- elif val is mapping -%}
+{{ val | tojson }}
+{%- elif val is sequence and val is not string -%}
+<ul class="value-list">{% for v in val %}<li>{{ v }}</li>{% endfor %}</ul>
+{%- else -%}
+{{ val }}
+{%- endif -%}
+{%- endmacro %}
+
+{# Top of a page: breadcrumb, title, quiet actions on the right.
+   {% call page_head(name, [(plural, list_url)], icon, color) %}<a class="btn btn-ghost">…</a>{% endcall %}
+   crumbs: (text, url) pairs. title may be markup made with {% set title %}…{% endset %}.
+   refresh: the data-refresh key of the title. #}
+{% macro page_head(title, crumbs=None, icon=None, color=None, refresh=None) -%}
+<header class="page-head">
+    {% if crumbs %}<nav class="page-crumbs" aria-label="Breadcrumb">{% for text, url in crumbs %}<a {{ nav(url) }}>{{ text }}</a>{% endfor %}</nav>{% endif %}
+    <h1{% if refresh %} data-refresh="{{ refresh }}"{% endif %}>{% if icon %}<i data-lucide="{{ icon }}" class="icon icon-head bg-rb-{{ color }}" aria-hidden="true"></i>{% endif %}{{ title }}</h1>
+    {% if caller %}<div class="page-actions">{{ caller() }}</div>{% endif %}
+</header>
+{%- endmacro %}
+
+{# A box like the callouts in documents. kind: note, tip or warning.
+   {% call notice("warning", "Missing") %}<p>What to do next.</p>{% endcall %} #}
+{% macro notice(kind="note", title=None) -%}
+<div class="notice notice-{{ kind }}">
+    <i data-lucide="{{ {'tip': 'lightbulb', 'warning': 'triangle-alert'}.get(kind, 'info') }}" class="icon" aria-hidden="true"></i>
+    <div>
+        {% if title %}<strong>{{ title }}</strong>{% endif %}
+        {% if caller %}{{ caller() }}{% endif %}
+    </div>
+</div>
+{%- endmacro %}
+
+{# Nothing to show: what this is, and at most one action.
+   {% call empty("inbox", "No hosts yet.") %}<a class="btn" …>New host</a>{% endcall %} #}
+{% macro empty(icon, text) -%}
+<div class="empty">
+    <i data-lucide="{{ icon }}" aria-hidden="true"></i>
+    <p>{{ text }}</p>
+    {% if caller %}<div>{{ caller() }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{# A command to run in a terminal, with a button to copy it. #}
+{% macro command(text) -%}
+<code>{{ text }}</code> <button type="button" class="btn btn-ghost btn-sm needs-js" data-action="copy" data-text="{{ text }}" aria-label="Copy {{ text }}">Copy</button>
+{%- endmacro %}
+
+{# The result of a check: good, warn, bad, or none if there was nothing to look at. #}
+{% macro check_icon(state) -%}
+<span class="check-icon {{ state }}"><i data-lucide="{{ {'good': 'circle-check', 'warn': 'circle-alert', 'bad': 'triangle-alert'}.get(state, 'circle-dashed') }}" class="icon" aria-hidden="true"></i></span>
+{%- endmacro %}

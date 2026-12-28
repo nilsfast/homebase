@@ -9,6 +9,7 @@ entities:
     service:
         icon: server
         label: Service
+        list_columns: [name, project, host, state, status]
         # Information Section will now include name, decription, and criticality by default.
         # Additional fields can be speicified
         information:
@@ -20,6 +21,10 @@ entities:
             - lifecycle_status
             # Dependencies will include diagrams and lists of related services and hosts, as well as impact analysis tools
             - dependencies
+            # Plain-language answers for the handbook
+            - handover
+            # When someone last checked that all this is still true
+            - review
         # Custom sections can also be defined for more specific needs. They do not have to be enabled
         sections:
             hosting_information:
@@ -33,6 +38,13 @@ entities:
                             target: host,
                             related_name: "Hosted Services",
                         }
+            container:
+                label: Container
+                fields:
+                    project: { type: string, label: "Project" }
+                    image: { type: string, label: "Image" }
+                    ports: { type: tags, label: "Published Ports" }
+                    state: { type: string, label: "State" }
 
     host:
         icon: hard-drive
@@ -43,6 +55,10 @@ entities:
         enabled_sections:
             - lifecycle_status
             - dependencies
+            # Plain-language answers for the handbook
+            - handover
+            # When someone last checked that all this is still true
+            - review
         sections:
             network_information:
                 label: Network Information
@@ -51,3 +67,52 @@ entities:
                     os: { type: string, label: "Operating System" }
                     specs: { type: json, label: "Specifications" }
                     location: { type: string, label: "Physical Location" }
+
+    # What people use, whatever it runs on: Photos, TV, Internet, Heating
+    capability:
+        label: Capability
+        plural: Capabilities
+        icon: layout-grid
+        list_columns: [name, description, depends_on, workaround]
+        enabled_sections: [dependencies, outage, review]
+
+    backup:
+        label: Backup
+        icon: archive
+        list_columns: [name, covers, destination, schedule]
+        enabled_sections: [lifecycle_status, dependencies]
+        sections:
+            plan:
+                label: Plan
+                fields:
+                    covers:
+                        type: relation
+                        target: "*"
+                        many: true
+                        related_name: "Backed up by"
+                    destination: { type: string, label: "Copied to" }
+                    schedule: { type: enum, options: [hourly, daily, weekly, monthly] }
+
+# What the Checks page looks for, besides what it finds by itself
+checks:
+    review_days: 365 # documents, and records of types with the review section
+    coverage:
+        # Critical services that no backup covers. Leave out `where` to check all.
+        - label: Backups
+          entity: service
+          linked_by: backup.covers
+          where: { criticality: true }
+
+# What `homebase sync docker` fills in. Left: what it finds. Right: your field.
+collector:
+    docker:
+        entity: service
+        host_field: host
+        fields:
+            name: name
+            project: project # tells apart services with the same name
+            image: image
+            ports: ports
+            state: state
+        # A collected service is "undocumented" while all of these are empty
+        documentation: [description, purpose, if_off]

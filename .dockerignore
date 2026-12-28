@@ -1,0 +1,8 @@
+# data/ holds the owner's private inventory: it must never end up in an image.
+data/
+.git
+.venv
+.tmp/
+dist/
+**/__pycache__
+**/*.pyc

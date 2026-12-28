@@ -1,0 +1,19 @@
+{% extends base_template %}
+
+{% block title %}{{ doc.title }} — homebase{% endblock %}
+
+{# The page is the editor: static/editor.js replaces this read-only version. #}
+{% block content %}
+<hb-document class="doc" {% if doc.id %}doc-id="{{ doc.id }}"{% endif %} related="{{ (doc.related_entities or []) | tojson | forceescape }}" {% if doc.handbook %}handbook{% endif %} {% if doc.pinned %}pinned{% endif %}>
+    <h1 class="doc-title">{{ doc.title }}</h1>
+    {% if doc.description %}<p class="doc-description">{{ doc.description }}</p>{% endif %}
+    <p class="doc-related">
+        {% for link in doc.related_entities or [] %}
+        {% set name, url = resolve_reference(link) %}
+        {% if url %}<a class="link-chip" href="{{ url }}">{{ name }}</a>{% else %}<span class="link-chip">{{ name }}</span>{% endif %}
+        {% endfor %}
+    </p>
+    {% for block in blocks %}<div class="markdown">{{ block }}</div>{% endfor %}
+    <noscript><p>Editing needs JavaScript.</p></noscript>
+</hb-document>
+{% endblock %}

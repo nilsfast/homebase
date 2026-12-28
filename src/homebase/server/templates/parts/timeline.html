@@ -1,0 +1,36 @@
+{# The timeline: {% from "parts/timeline.html" import note_form, events %} #}
+{% from "components.html" import link_chip %}
+
+{# Handled in static/app.js. #}
+{% macro note_form(link=None) %}
+<form class="note-form needs-js"{% if link %} data-record="{{ link }}"{% endif %}>
+    <input name="text" maxlength="10000" autocomplete="off" required aria-label="Note" placeholder="What did you change?" />
+    <button class="btn">Add note</button>
+</form>
+{% endmacro %}
+
+{% macro chips(records) %}{% for r in records %}{{ link_chip(r.url, r.name, r.icon, r.color) }} {% endfor %}{% endmacro %}
+
+{% macro events(rows) %}
+{% if rows %}
+<ul class="home-list timeline">
+    {% for row in rows %}
+    <li>
+        <i data-lucide="{{ row.icon }}" class="icon" aria-hidden="true"></i>
+        <div class="home-main">
+            <strong>{{ row.title }}</strong>
+            {{ chips(row.records[:5]) }}
+            {% if row.records | length > 5 %}<details><summary>and {{ row.records | length - 5 }} more</summary>{{ chips(row.records[5:]) }}</details>{% endif %}
+            {% if row.others %}together with {{ row.others }} other{{ "s" if row.others > 1 }}{% endif %}
+            {% if row.text %}<p>{{ row.text }}</p>{% endif %}
+            {% for c in row.changes %}<p>{{ c }}</p>{% endfor %}
+        </div>
+        <span class="dim home-end">{% if row.on %}{{ row.on }}, {% endif %}{{ row.at | readable_time }}</span>
+        {% if row.kind == "note" %}<button type="button" class="btn btn-ghost btn-sm needs-js" data-action="delete" data-url="/api/note/{{ row.id }}" data-name="Note" aria-label="Delete note">Delete</button>{% endif %}
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<p class="hint">Nothing yet. Syncs add what they notice, and you can write notes.</p>
+{% endif %}
+{% endmacro %}

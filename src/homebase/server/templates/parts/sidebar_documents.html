@@ -1,0 +1,19 @@
+{# The side bar's row of all documents, and one for each pinned document. #}
+{% from "components.html" import nav, current with context %}
+{% set docs = all_documents() if all_documents is defined else [] %}
+<div class="nav-row">
+    <a class="nav-item" {{ nav("/document/") }} {{ current("/document/") }}>
+        <i data-lucide="book-open" class="icon nav-icon bg-rb-8" aria-hidden="true"></i>
+        <span class="nav-item-name">Documents</span>
+        <span class="nav-count">{{ docs | length }}</span>
+    </a>
+    <a class="icon-button nav-new" {{ nav("/document/new") }} title="New document" aria-label="New document">
+        <i data-lucide="plus" class="icon" aria-hidden="true"></i>
+    </a>
+</div>
+{% for doc in docs if doc.pinned %}
+<a class="nav-item" data-pinned {{ nav("/document/" ~ doc.id) }} {{ current("/document/" ~ doc.id) }} title="{{ doc.title or 'Untitled' }}">
+    <i data-lucide="file-text" class="icon" aria-hidden="true"></i>
+    <span class="nav-item-name">{{ doc.title or 'Untitled' }}</span>
+</a>
+{% endfor %}

@@ -1,0 +1,164 @@
+{# The picture worked out by server/graphics.py. Inline SVG and HTML only: it has
+   to work without JavaScript, on paper and in the PDF. Text is always written
+   out, so that colour is never the only carrier of a meaning. #}
+{% macro ref(text, url) -%}
+{%- if url %}<a class="chart-ref" href="{{ url }}">{{ text }}</a>{% else %}{{ text }}{% endif -%}
+{%- endmacro %}
+
+{% macro swatch(slot) -%}
+<span class="chart-swatch"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect class="c-{{ slot }}" width="10" height="10" rx="2" fill="{{ palette[slot] }}"/></svg></span>
+{%- endmacro %}
+
+{% macro unanswered(who) -%}
+{% if who %}
+<p class="chart-note">Not answered: {% for name, url in who.names %}{{ ref(name, url) }}{% if not loop.last %}, {% endif %}{% endfor %}{% if who.more %} and {{ who.more }} more{% endif %}</p>
+{% endif %}
+{%- endmacro %}
+
+<figure class="chart chart-{{ chart.form }} size-{{ chart.size }}" data-form="{{ chart.form }}" data-by="{{ chart.by }}" data-from="{{ chart.from }}" data-to="{{ chart.to }}">
+    <figcaption>{{ chart.title }}</figcaption>
+    {% if chart.problem %}
+    <p class="block-notice">This chart cannot be drawn. {{ chart.problem }}</p>
+    {% elif chart.empty %}
+    <p class="block-empty">{{ chart.empty }}</p>
+    {% else %}
+    <div class="chart-plot" role="{{ 'group' if app or chart.form in ('map', 'timeline', 'lifecycle') else 'img' }}" aria-label="{{ chart.say }}">
+    {% if chart.form == "number" %}
+        <p class="chart-figure">{{ ref(chart.number, chart.url) }}</p>
+        <p class="chart-figure-label">{{ chart.label }}</p>
+
+    {% elif chart.form == "bar" %}
+        <ul class="chart-rows">
+        {% for g in chart.groups %}
+            <li>
+                <span class="chart-label">{{ ref(g.label, g.url) }}</span>
+                <svg class="chart-track" width="100%" height="14" aria-hidden="true">
+                    <rect class="chart-axis" x="{{ g.zero }}%" y="0" width="1" height="14" fill="#c9c9c4"/>
+                    {% for s in g.shapes %}
+                    <rect class="c-{{ s.slot }}{% if chart.series %} chart-part{% endif %}" x="{{ s.at }}%" y="0" width="{{ s.size }}%" height="14" rx="3" fill="{{ palette[s.slot] }}"/>
+                    {% if not chart.series %}<rect class="c-{{ s.slot }}" x="{{ (s.at + s.size - [s.size, 1] | min) if s.negative else s.at }}%" y="0" width="{{ [s.size, 1] | min }}%" height="14" fill="{{ palette[s.slot] }}"/>{% endif %}
+                    {% endfor %}
+                </svg>
+                <span class="chart-value">{{ ref(g.text, g.value_url) }}</span>
+                {% if g.parts %}<span class="chart-parts">{% for p in g.parts %}<span>{{ swatch(p.slot) }} {{ p.label }} {{ p.text }}</span> {% endfor %}</span>{% endif %}
+            </li>
+        {% endfor %}
+        </ul>
+
+    {% elif chart.form == "column" %}
+        <ol class="chart-columns">
+        {% for g in chart.groups %}
+            <li>
+                <span class="chart-value">{{ ref(g.text, g.value_url) }}</span>
+                <svg class="chart-bar" width="100%" height="140" aria-hidden="true">
+                    {% for s in g.shapes %}
+                    <rect class="c-{{ s.slot }}{% if chart.series %} chart-part{% endif %}" x="50%" transform="translate(-10)" y="{{ s.at }}%" width="20" height="{{ s.size }}%" rx="3" fill="{{ palette[s.slot] }}"/>
+                    {% if not chart.series %}<rect class="c-{{ s.slot }}" x="50%" transform="translate(-10)" y="{{ s.at + s.size - [s.size, 2] | min }}%" width="20" height="{{ [s.size, 2] | min }}%" fill="{{ palette[s.slot] }}"/>{% endif %}
+                    {% endfor %}
+                </svg>
+                <span class="chart-label">{{ ref(g.label, g.url) }}</span>
+                {% if g.parts %}<span class="chart-parts">{% for p in g.parts %}<span>{{ swatch(p.slot) }} <span class="chart-part-name">{{ p.label }} </span>{{ p.text }}</span> {% endfor %}</span>{% endif %}
+            </li>
+        {% endfor %}
+        </ol>
+
+    {% elif chart.form == "donut" %}
+        <div class="chart-ring">
+            <svg width="150" height="150" viewBox="0 0 120 120" aria-hidden="true">
+                {% for s in chart.slices %}
+                {% for path in s.paths %}<path class="c-{{ s.slot }}{% if chart.gaps %} chart-part{% endif %}" d="{{ path }}" fill="{{ palette[s.slot] }}"{% if chart.gaps %} stroke="#fff" stroke-width="1.5"{% endif %}/>{% endfor %}
+                {% endfor %}
+                {% for s in chart.slices %}{% if s.number %}<text class="chart-key" x="{{ s.x }}" y="{{ s.y }}" text-anchor="middle" dominant-baseline="central" font-size="9" font-weight="bold" fill="#000">{{ s.number }}</text>{% endif %}{% endfor %}
+                <text class="chart-total" x="60" y="59" text-anchor="middle" font-size="20" font-weight="bold" fill="#111">{{ chart.total }}</text>
+                <text class="chart-unit" x="60" y="73" text-anchor="middle" font-size="9" fill="#555">{{ chart.unit | truncate(16, true, "…", 0) }}</text>
+            </svg>
+            <ul class="chart-legend">
+                {% for g in chart.groups %}
+                <li>{{ swatch(g.slot) }}<span class="chart-label"><span class="chart-key">{{ g.number }}. </span>{{ ref(g.label, g.url) }}</span><span class="chart-value">{{ ref(g.text, g.value_url) }}</span><span class="chart-share">{{ g.share }}</span></li>
+                {% endfor %}
+            </ul>
+        </div>
+
+    {% elif chart.form == "timeline" %}
+        <ol class="chart-times">
+        {% for r in chart.rows %}
+            <li class="is-{{ r.state }}">
+                <span class="chart-label">{{ ref(r.name, r.url) }}</span>
+                <span class="chart-track"><svg width="100%" height="100%" aria-hidden="true">
+                    <line class="chart-axis" x1="0" x2="100%" y1="50%" y2="50%" stroke="#c9c9c4"/>
+                    <line class="chart-today" x1="{{ chart.today }}%" x2="{{ chart.today }}%" y1="0" y2="100%" stroke="#555"/>
+                    {% if r.state == "overdue" %}
+                    <circle class="chart-late" cx="{{ r.at }}%" cy="50%" r="5" fill="#b3261e"/>
+                    <circle class="chart-late-ring" cx="{{ r.at }}%" cy="50%" r="8" fill="none" stroke="#b3261e" stroke-width="1.5"/>
+                    {% elif r.state == "past" %}
+                    <circle class="chart-past" cx="{{ r.at }}%" cy="50%" r="4" fill="#fff" stroke="{{ palette[r.slot] }}" stroke-width="2"/>
+                    {% else %}
+                    <circle class="c-{{ r.slot }}" cx="{{ r.at }}%" cy="50%" r="5" fill="{{ palette[r.slot] }}"/>
+                    {% endif %}
+                </svg></span>
+                <span class="chart-when">{{ r.date }} <span>{{ r.when }}</span></span>
+            </li>
+        {% endfor %}
+        </ol>
+        {% if chart.rows %}<p class="chart-note">The upright line is today, {{ chart.today_text }}.</p>{% else %}<p class="block-empty">No dates have been written down yet.</p>{% endif %}
+        {{ unanswered(chart.unanswered) }}
+
+    {% elif chart.form == "lifecycle" %}
+        {% if chart.rows %}
+        <ol class="chart-times chart-life">
+            <li class="chart-scale" aria-hidden="true">
+                <span class="chart-label"></span>
+                <span class="chart-track"><svg width="100%" height="18">
+                    {% for at, label in chart.ticks %}<text x="{{ at }}%" y="12" text-anchor="middle" font-size="10" fill="#555">{{ label }}</text>{% endfor %}
+                </svg></span>
+                <span class="chart-when"></span>
+            </li>
+        {% for r in chart.rows %}
+            <li class="is-{{ r.state }}">
+                <span class="chart-label">{{ ref(r.name, r.url) }}</span>
+                <span class="chart-track"><svg width="100%" height="100%" aria-hidden="true">
+                    {% for at, label in chart.ticks %}<line class="chart-tick" x1="{{ at }}%" x2="{{ at }}%" y1="0" y2="100%" stroke="#e4e4e0"/>{% endfor %}
+                    {% if r.solid %}<line class="c-{{ r.slot }} chart-span" x1="{{ r.solid[0] }}%" x2="{{ r.solid[1] }}%" y1="50%" y2="50%" stroke="{{ palette[r.slot] }}" stroke-width="8"{% if r.state == 'ended' %} stroke-opacity="0.4"{% endif %}/>{% endif %}
+                    {% if r.dashed %}<line class="c-{{ r.slot }} chart-span" x1="{{ r.dashed[0] }}%" x2="{{ r.dashed[1] }}%" y1="50%" y2="50%" stroke="{{ palette[r.slot] }}" stroke-width="8" stroke-dasharray="4 3"{% if r.state == 'ended' %} stroke-opacity="0.4"{% endif %}/>{% endif %}
+                    {# A solid cap is a date somebody wrote down; an open end has none. #}
+                    {% for at in (r.start, r.end) %}{% if at is not none %}<line class="chart-cap{% if r.state == 'soon' and loop.index == 2 %} chart-soon{% endif %}" x1="{{ at }}%" x2="{{ at }}%" y1="30%" y2="70%" stroke="{% if r.state == 'soon' and loop.index == 2 %}#8a5a00{% else %}#111{% endif %}" stroke-width="2"/>{% endif %}{% endfor %}
+                    <line class="chart-today" x1="{{ chart.today }}%" x2="{{ chart.today }}%" y1="0" y2="100%" stroke="#555"/>
+                </svg></span>
+                <span class="chart-when">{{ r.status }}{% if r.note %}{% if r.status %} · {% endif %}<b>{{ r.note }}</b>{% endif %}<span>{{ r.words }}</span></span>
+            </li>
+        {% endfor %}
+        </ol>
+        <p class="chart-note">The upright line is today, {{ chart.today_text }}. A dashed bar has no written start or end.</p>
+        {% else %}
+        <p class="block-empty">No dates have been written down yet.</p>
+        {% endif %}
+        {{ unanswered(chart.unanswered) }}
+
+    {% elif chart.form == "map" %}
+        {% if chart.boxes %}
+        <ul class="chart-boxes">
+        {% for box in chart.boxes %}
+            <li>
+                <span class="chart-box-name">{{ ref(box.name, box.url) }}</span>
+                <ul>
+                {% for x in box.links %}
+                    <li{% if x.boxes > 1 %} class="is-shared"{% endif %}>{{ ref(x.name, x.url) }}{% if chart.mixed and x.kind %} <small>{{ x.kind }}</small>{% endif %}{% if x.boxes > 1 %} <small>in {{ x.boxes }} boxes</small>{% endif %}</li>
+                {% endfor %}
+                </ul>
+            </li>
+        {% endfor %}
+        </ul>
+        <p class="chart-note">In each box: what it has as “{{ chart.relation }}”.</p>
+        {% else %}
+        <p class="block-empty">Nothing is linked through “{{ chart.relation }}” yet.</p>
+        {% endif %}
+        {{ unanswered(chart.unanswered) }}
+    {% endif %}
+    </div>
+    {# Bars name their parts below each bar; columns have no room for that. #}
+    {% if chart.series and chart.form == "column" %}
+    <ul class="chart-series">{% for s in chart.series %}<li>{{ swatch(s.slot) }} {{ s.label }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% for note in chart.notes %}<p class="chart-note">{{ note }}</p>{% endfor %}
+    {% endif %}
+</figure>

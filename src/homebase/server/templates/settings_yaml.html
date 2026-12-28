@@ -1,0 +1,23 @@
+{% extends "settings.html" %}
+
+{% block page %}
+<hb-yaml data-version="{{ version }}"{% if writable %} data-writable{% endif %}>
+    <p class="settings-about" id="yaml-help">The whole of schema.yaml: record types, their fields, tags and checks.
+        {% if writable %}<span class="needs-js">Tab indents. To leave the editor with the keyboard, press Esc, then Tab. Ctrl+F searches, Ctrl+S saves.</span>{% endif %}</p>
+    <div class="notice notice-warning yaml-conflict" role="alert" hidden></div>
+    <pre class="yaml-text" tabindex="0" aria-label="schema.yaml">
+{{ text }}</pre>
+    <div class="yaml-mount"></div>
+    {% if writable %}
+    {# Stays in sight under a long file. #}
+    <div class="yaml-foot">
+        <div class="yaml-status" role="status" aria-live="polite"></div>
+        <div class="yaml-actions needs-js">
+            <button type="button" class="btn btn-primary yaml-save" disabled>Save</button>
+            <button type="button" class="btn btn-ghost yaml-discard" hidden>Discard changes</button>
+            <span class="yaml-unsaved" hidden>Unsaved changes</span>
+        </div>
+    </div>
+    {% endif %}
+</hb-yaml>
+{% endblock %}

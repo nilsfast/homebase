@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ handbook.title }} ({{ exported }})</title>
+<style>
+{{ css }}
+@page { @bottom-left { content: "Exported {{ exported }}"; } }
+</style>
+</head>
+<body>
+<p class="screen-only">To print this or save it as a PDF, use the "Print" command of your web browser.</p>
+<header class="cover">
+  <h1>{{ handbook.title }}</h1>
+  <p class="date">Exported on {{ exported }}</p>
+  {% if handbook.description %}<p>{{ handbook.description }}</p>{% endif %}
+  <p>This is a copy from that day. Newer versions may exist: if the server still works, look there first.</p>
+  {% if todos %}<p>{{ todos }} {{ "part" if todos == 1 else "parts" }} marked "To do" {{ "has" if todos == 1 else "have" }} not been written yet. Those are reminders for the owner, not instructions.</p>{% endif %}
+</header>
+
+<nav aria-label="Contents">
+  <h2>Contents</h2>
+  <ul>
+    <li><a href="#handbook">{{ handbook.title }}</a>
+      {% if parts %}<ul>{% for anchor, title in parts %}<li><a href="#{{ anchor }}">{{ title }}</a></li>{% endfor %}</ul>{% endif %}
+    </li>
+    {% if documents %}<li><a href="#documents">More instructions</a>
+      <ul>{% for doc, _ in documents %}<li><a href="#document-{{ doc.id }}">{{ doc.title }}</a></li>{% endfor %}</ul>
+    </li>{% endif %}
+    {% if records %}<li><a href="#details">Details</a>
+      <ul>{% for entity, rows in records %}{% for row in rows %}<li><a href="#{{ row.anchor }}">{{ entity.label }}: {{ row.name }}</a></li>{% endfor %}{% endfor %}</ul>
+    </li>{% endif %}
+    {% if collected %}<li><a href="#collected">When this information was last collected</a></li>{% endif %}
+  </ul>
+</nav>
+
+<main>
+  <section class="chapter" id="handbook">
+    <h2 class="title">{{ handbook.title }}</h2>
+    {% for block in body %}<div class="block">{{ block }}</div>{% endfor %}
+  </section>
+
+  {% if documents %}
+  <section class="chapter" id="documents">
+    <h2 class="title">More instructions</h2>
+    {% for doc, blocks in documents %}
+    <article id="document-{{ doc.id }}">
+      <h3>{{ doc.title }}</h3>
+      {% if doc.description %}<p>{{ doc.description }}</p>{% endif %}
+      {% for block in blocks %}<div class="block">{{ block }}</div>{% endfor %}
+    </article>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if records %}
+  <section class="chapter" id="details">
+    <h2 class="title">Details</h2>
+    {% for entity, rows in records %}
+    {% for row in rows %}
+    <article id="{{ row.anchor }}">
+      <h3>{{ row.name }} <span class="kind">{{ entity.label }}</span></h3>
+      {% if row.missing %}<p class="warning">Not found by the automatic check since {{ row.missing }}. It may have been switched off or removed.</p>{% endif %}
+      <dl>
+        {% for label, value in row.fields %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+      </dl>
+      {% if row.technical %}<h4>Technical details (for a helper)</h4>
+      <dl>
+        {% for label, value in row.technical %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+      </dl>{% endif %}
+    </article>
+    {% endfor %}
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if collected %}
+  <section id="collected">
+    <h2>When this information was last collected</h2>
+    <p>Some facts are read automatically from the computers. This is when that last happened.</p>
+    <table>
+      <thead><tr><th scope="col">Computer</th><th scope="col">Collected from</th><th scope="col">Last collected</th></tr></thead>
+      <tbody>
+        {% for row in collected %}
+        <tr><td>{{ row.host }}</td><td>{{ row.source }}</td>
+          <td>{{ row.when }}{% if row.stale %} <strong class="warning">More than 2 days old at the time of export: it may be out of date.</strong>{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+</main>
+</body>
+</html>

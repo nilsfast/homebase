@@ -1,0 +1,55 @@
+{% extends "settings.html" %}
+{% from "components.html" import notice, empty %}
+
+{% block page %}
+    <div data-refresh="restored">
+    {% if restored %}
+    {% call notice("tip", "Restored. The state before is kept as a checkpoint.") %}
+    {% if schema_kept %}<p>schema.yaml is read-only, so only the database was restored.</p>{% endif %}
+    <p><button type="button" class="btn btn-sm needs-js" data-action="checkpoint-restore" data-id="{{ restored }}">Undo</button></p>
+    {% endcall %}
+    {% endif %}
+    </div>
+    <p class="settings-about">A checkpoint is a copy of your records, documents and schema that you can go back to. One is made before the first change of a day, and before schema changes and restores; the newest 30 of each of these two groups are kept, and those you make yourself stay. They are on the same disk as your data, so they do not replace a backup.</p>
+    <form class="checkpoint-new needs-js">
+        <label>Name (optional)<input type="text" name="name" maxlength="{{ max_name }}" autocomplete="off"></label>
+        <button type="submit" class="btn" data-action="checkpoint-new">New checkpoint</button>
+    </form>
+    <div data-refresh="checkpoints">
+    {% if entries %}
+    <ul class="doc-list">
+        {% for e in entries %}
+        <li class="doc-row checkpoint-row">
+            <div class="doc-row-head">
+                <span class="doc-row-title">{{ e.when }}</span>
+                <span class="deleted-kind">{{ e.ago }}</span>
+            </div>
+            <p>{{ e.reason }}</p>
+            {% if e.damaged %}
+            <p>Damaged: it cannot be read, so it cannot be restored.</p>
+            {% else %}
+            <p>{{ e.records }}, {{ e.documents }}</p>
+            {% if e.differences %}
+            <p>Since then: {% for d in e.differences %}{{ d.count }} {{ d.kind }}{{ ", " if not loop.last }}{% endfor %}{% if e.schema_differs %}. The schema was different{% endif %}</p>
+            <details>
+                <summary>Names</summary>
+                {% for d in e.differences %}<p>{{ d.kind | capitalize }}: {{ d.names | join(", ") }}{% if d.more %}, … and {{ d.more }} more{% endif %}</p>{% endfor %}
+            </details>
+            {% elif e.schema_differs %}
+            <p>Same records and documents as now. The schema was different</p>
+            {% else %}
+            <p>Same as now</p>
+            {% endif %}
+            {% endif %}
+            <div class="row-actions needs-js">
+                {% if not e.damaged %}<button type="button" class="btn" data-action="checkpoint-restore" data-id="{{ e.id }}" aria-label="Restore the checkpoint of {{ e.when }}">Restore</button>{% endif %}
+                <button type="button" class="btn btn-ghost" data-action="checkpoint-delete" data-id="{{ e.id }}" data-when="{{ e.when }}" aria-label="Delete the checkpoint of {{ e.when }}">Delete</button>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    {{ empty("history", "No checkpoints yet. The first one is made before your next change.") }}
+    {% endif %}
+    </div>
+{% endblock %}
