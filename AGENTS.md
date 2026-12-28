@@ -33,7 +33,7 @@ tests, experiments or migrations against it; pass `--db` or set
   (the `schema`, `db`, `templates` singletons)
 - `src/homebase/server/`: `inventory.py`, `docs.py`, `blocks.py`,
   `handbook.py`, `export.py`, `checks.py`, `home.py`, `sync.py`, `helpers.py`,
-  `settings.py`, `assessments.py`; `core/checkpoints.py`, `core/schema_edit.py`
+  `settings.py`, `assessments.py`, `auth.py` (login); `core/checkpoints.py`, `core/schema_edit.py`
 - `src/homebase/collector.py`: reads Docker on a host
 - `src/homebase/cli/cli.py`: `serve`, `sync`, `export`, and entity commands
   built from the server's schema
@@ -90,8 +90,12 @@ bugs.
   values, with `None` for type and id when there is nothing to link to.
 - Typed relations store the integer id; wildcard (`"*"`) relations and document
   references store `homebase://<entity>/<id>`.
-- There is no login. A `GET` must not change anything (only other methods are
-  guarded against other websites). Add no endpoint that exposes secrets or
+- Every request needs a login (`server/auth.py`), except what its allowlist
+  names; a new route is refused to readers and `sync` tokens by itself. Do not
+  widen the allowlist. `auth.json` stays out of the database, checkpoints and
+  exports, and no password or token is ever logged.
+- A `GET` must not change anything (only other methods are guarded against
+  other websites). Add no endpoint that exposes secrets or
   files. The one exception is `server/files.py`: uploaded pictures, under names
   that are hashes of their content. No path from outside may reach the file
   system.

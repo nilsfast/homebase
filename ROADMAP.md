@@ -10,7 +10,6 @@ Reproduced on 2026-12-26 against a temporary database.
 
 ## Open
 
-- **No login.** Anyone who can reach homebase can change it. A reverse proxy or a private network is the workaround, and the command line cannot log in to a proxy.
 - **The handbook template is English only.** So are the interface and the headings of the print page.
 - **The collector covers only Docker.** Everything else is documented by hand.
 - **The interface has no common language yet.** The editor works differently from lists, forms and search. The [UI plan](docs/ui-plan.md) describes one and the order of the work.
@@ -23,7 +22,6 @@ Reproduced on 2026-12-26 against a temporary database.
 - **"Assessed by" and sign-off** for assessments.
 - **Drafts of long questionnaires**, saved before they are finished.
 - **A report for auditors** from the assessments.
-- **Read-only access** for readers, separate from the owner's login. Until then, use a reverse proxy.
 - **Translations** of the interface and the handbook template.
 - **More sources for the collector:** Proxmox, then a network scan whose results the owner confirms.
 

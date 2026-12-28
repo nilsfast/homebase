@@ -3,9 +3,9 @@ services:
     build: .
     restart: unless-stopped
     ports:
-      # Only reachable from this machine. homebase has NO LOGIN: before changing
-      # this to "8000:8000" (your whole network) or a VPN address such as
-      # "100.64.0.1:8000:8000", read docs/deployment.md.
+      # Only reachable from this machine. Open it once and choose the password
+      # before changing this to "8000:8000" (your whole network) or a VPN address
+      # such as "100.64.0.1:8000:8000", see docs/deployment.md.
       - "127.0.0.1:8000:8000"
     volumes:
       # Mount the /data DIRECTORY, never db.json alone: homebase replaces the
@@ -17,6 +17,7 @@ services:
       - ./schema.yaml:/config/schema.yaml
     # environment:
     #   HOMEBASE_ALLOWED_HOSTS: homebase.home.lan
+    #   HOMEBASE_LOGIN: "off" # only behind a proxy that has its own login
 
 volumes:
   data:

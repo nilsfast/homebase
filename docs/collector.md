@@ -48,9 +48,16 @@ homebase --api http://server:8000/api sync docker
 The host name defaults to the machine's short hostname and must match the name
 of the host record. If it differs, pass `--host-name NAME`.
 
-homebase has no login and by default listens only on `127.0.0.1`, so `server`
-works from other machines only after you set that up: see
-[deployment.md](deployment.md).
+The collector needs a token with scope `sync` (Settings, "Tokens", "New token"),
+in the variable `HOMEBASE_TOKEN`:
+
+```sh
+read -rs HOMEBASE_TOKEN && export HOMEBASE_TOKEN
+```
+
+homebase by default listens only on `127.0.0.1`, so `server` works from other
+machines only after you set that up: see [deployment.md](deployment.md). A
+`--dry-run` sends nothing and needs no token.
 
 The collector reads whichever Docker the `docker` command of that user talks to.
 With rootless Docker or several Docker contexts, run it as the user who owns the
@@ -172,6 +179,13 @@ sudo env UV_TOOL_DIR=/opt/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin \
 sudo useradd --system --no-create-home --groups docker homebase-collector
 ```
 
+Put the token in a file only root can read:
+
+```sh
+sudo install -m 600 /dev/null /etc/homebase-token
+sudoedit /etc/homebase-token      # one line: HOMEBASE_TOKEN=hb_...
+```
+
 ### systemd
 
 `/etc/systemd/system/homebase-sync.service`:
@@ -186,6 +200,7 @@ Wants=network-online.target
 Type=oneshot
 User=homebase-collector
 SupplementaryGroups=docker
+EnvironmentFile=/etc/homebase-token
 ExecStart=/usr/local/bin/homebase --api http://server:8000/api sync docker
 TimeoutStartSec=5min
 ```
@@ -213,10 +228,11 @@ journalctl -u homebase-sync.service          # see what happened
 
 ### cron instead
 
-`/etc/cron.d/homebase-sync`:
+`/etc/cron.d/homebase-sync`. The token file must then be readable by the user:
+`sudo chown homebase-collector /etc/homebase-token`.
 
 ```cron
-*/15 * * * * homebase-collector /usr/local/bin/homebase --api http://server:8000/api sync docker >/dev/null
+*/15 * * * * homebase-collector . /etc/homebase-token; export HOMEBASE_TOKEN; /usr/local/bin/homebase --api http://server:8000/api sync docker >/dev/null
 ```
 
 `>/dev/null` hides the summary line of each run; errors and warnings are still

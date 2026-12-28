@@ -14,6 +14,7 @@ collector ── JSON ───────┘                     └─ Databa
 | `core/checkpoints.py` | Earlier states of database and schema as plain files |
 | `core/schema_edit.py` | Changes the schema text and keeps its formatting |
 | `server/settings.py` | The Settings pages and their API |
+| `server/auth.py` | The login: passwords, sessions, tokens, who may ask for what |
 | `server/static/settings.js` | The schema forms, the YAML editor, the checkpoint buttons |
 | `server/inventory.py` | Record pages, search and JSON API |
 | `server/docs.py` | Document pages and the API the editor saves through |
@@ -87,7 +88,7 @@ A document:
 
 ### Pictures
 
-Uploaded photos are files in `files/` next to the database, named after the SHA-256 of their content plus the extension of the detected type (`server/files.py`). The same picture twice is one file, and a file never changes. `POST /api/files` takes the picture as the request body, at most 10 MB; only JPEG, PNG, WebP and GIF, recognised by their first bytes (no SVG: it can run scripts). `GET /files/<name>` serves names of exactly that form, with a year of immutable caching. These are the only routes that take or give files; a login has to cover both.
+Uploaded photos are files in `files/` next to the database, named after the SHA-256 of their content plus the extension of the detected type (`server/files.py`). The same picture twice is one file, and a file never changes. `POST /api/files` takes the picture as the request body, at most 10 MB; only JPEG, PNG, WebP and GIF, recognised by their first bytes (no SVG: it can run scripts). `GET /files/<name>` serves names of exactly that form, with a year of immutable caching. These are the only routes that take or give files.
 
 Text refers to a picture by its path, `![Caption](/files/<hash>.jpg)`, so it survives a move of the server to another address. The Markdown renderer adds the caption and a link to the full size; the print page replaces the path with a `data:` URL, or says that the photo is missing.
 
@@ -167,7 +168,7 @@ Links to deleted records are skipped. Records that could have dependencies but h
 
 `/handbook/print` is one self-contained page: the handbook, documents it links to or that belong to the listed records, the records it mentions, and when each host was last collected. `/handbook.pdf` is that page run through WeasyPrint (optional extra `pdf`). Links into the server become plain text there.
 
-WeasyPrint may fetch only `data:` URLs. Document text is untrusted and there is no login, so a picture address must not make the server read local files or internal services.
+WeasyPrint may fetch only `data:` URLs. Document text is untrusted, so a picture address must not make the server read local files or internal services.
 
 `homebase export` downloads the page or PDF, replaces the target file in one step, then records the export. There is no scheduler in homebase: cron and systemd timers already do that, and report failures.
 
@@ -179,9 +180,25 @@ Something never reviewed counts from `_created`, not `_updated`: a sync or a cor
 
 ## Cross-site guard
 
-There is no login, so the browser must not be usable by other websites. Requests other than `GET`, `HEAD` and `OPTIONS` are refused with 403 when `Sec-Fetch-Site` (or else `Origin`) shows that another site started them. Clients that send neither, such as the CLI, pass. Therefore a `GET` must never change anything. The same middleware makes the daily [checkpoint](#checkpoints) before an accepted request of this kind. `HOMEBASE_ALLOWED_HOSTS` limits the accepted `Host` names, against DNS rebinding.
+The browser must not be usable by other websites. Requests other than `GET`, `HEAD` and `OPTIONS` are refused with 403 when `Sec-Fetch-Site` (or else `Origin`) shows that another site started them. Clients that send neither, such as the CLI, pass. Therefore a `GET` must never change anything. This covers the forms of the login too. The same middleware then asks [the login](#login), and makes the daily [checkpoint](#checkpoints) before an accepted request of this kind. `HOMEBASE_ALLOWED_HOSTS` limits the accepted `Host` names, against DNS rebinding.
 
-Responses are compressed (gzip, level 1) for clients that accept it. Pages hold no secrets; before one does, such as a CSRF token, compression has to be reconsidered (BREACH).
+Responses are compressed (gzip, level 1) for clients that accept it. Pages hold no secrets; before one does, such as a CSRF token, compression has to be reconsidered (BREACH). A new token is the whole of its answer, with nothing an attacker chose next to it.
+
+## Login
+
+`server/auth.py`. The middleware calls `check()` before routing, and everything is refused that it does not allow, unknown addresses and `/docs` included.
+
+| Who | May |
+| --- | --- |
+| Anybody | `/login`, `/setup`, `/static/*`, `/health` |
+| Owner (session) | Everything |
+| Reader (session) | `GET` of `/handbook…`, `/handbook.pdf`, `/files/*`; `POST /logout` |
+| Token `full` | Everything but `/settings/login`, `/settings/tokens` and `/api/access/*` |
+| Token `sync` | `POST /api/sync/*` |
+
+Refused: a browser is sent to `/login?next=…` (303), htmx gets 401 with `HX-Redirect`, the API and scripts get 401 or 403. Only a request whose `Accept` names HTML is redirected, so that a script never saves the login page as its result.
+
+`auth.json`, next to the database, holds scrypt hashes of the passwords and SHA-256 of session ids and tokens. It is created with mode 0600, replaced in one step and read again when it changes. A file that cannot be read locks every request with 503. A session lasts 30 days and is renewed at most once a day; a token's "last used" is written as often. These two writes can happen on a `GET`. Failed passwords are counted in memory, per client and for all together. Without a password every page leads to `/setup`.
 
 ## Collector
 
@@ -190,7 +207,7 @@ Responses are compressed (gzip, level 1) for clients that accept it. Pages hold 
 3. Every field has one owner. A label wins over a fact; neither overwrites what a person wrote. Fields they own are read-only.
 4. Records not in the report get `missing_since`. Nothing is deleted, so a host that is briefly off loses no documentation.
 
-Hosts push, homebase does not pull: access to a Docker socket amounts to root, and homebase has no login. Only `homebase.*` labels are sent, because other labels and environment variables often hold secrets.
+Hosts push, homebase does not pull: access to a Docker socket amounts to root, and homebase should not hold the keys to your hosts. Only `homebase.*` labels are sent, because other labels and environment variables often hold secrets.
 
 ## Timeline
 
@@ -219,7 +236,7 @@ Page templates extend `base_template`, which `_base_context()` sets to `base.htm
 
 ## HTTP API
 
-FastAPI serves interactive API documentation at `/docs`. That page loads its scripts from a CDN, so it is the only page that needs the internet. No endpoint requires a login.
+FastAPI serves interactive API documentation at `/docs`. That page loads its scripts from a CDN, so it is the only page that needs the internet. Every endpoint but `GET /health` requires [a login](#login) or a token (`Authorization: Bearer …`).
 
 | Method and path | Purpose |
 | --- | --- |
@@ -264,6 +281,12 @@ FastAPI serves interactive API documentation at `/docs`. That page loads its scr
 | `GET /handbook/print` | Printable page; 404 without a handbook |
 | `GET /handbook.pdf` | PDF; 501 if WeasyPrint or Pango is missing |
 | `POST /api/export/recorded` | Note that an export was saved |
+| `GET`, `POST /login`, `/setup`, `POST /logout` | The login's forms |
+| `GET /health` | `ok` if the database can be read; for the Docker `HEALTHCHECK` |
+| `GET /settings/login`, `/settings/tokens` | Settings, "Access", HTML |
+| `POST /api/access/password`, `/api/access/reader`; `DELETE /api/access/reader` | Change the passwords |
+| `POST /api/access/logout-everywhere` | End all sessions |
+| `POST /api/access/tokens`; `DELETE /api/access/tokens/{id}` | New token (`{"name", "scope"}`, returns `token` once), revoke |
 
 A record that fails validation returns 422 with `{"detail": {"field": "reason"}}`; the settings endpoints give `detail` as a sentence.
 

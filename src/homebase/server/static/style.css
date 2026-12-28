@@ -262,6 +262,10 @@ body {
     color: var(--text-dim);
 }
 
+.logout {
+    padding: 0 var(--space-8) var(--space-4);
+}
+
 .logout .nav-item {
     width: 100%;
     border: 0;
@@ -1797,7 +1801,8 @@ fieldset.form-group:disabled :is(input, select, textarea) {
 .form-error:empty { display: none; }
 
 /* Settings, "Access" */
-form[data-access] > .btn { margin-top: var(--space-12); }
+form[data-access] > .btn,
+.set-about + .btn { margin-top: var(--space-12); }
 .token-new { margin-top: var(--space-16); }
 .token-new code { display: block; margin: var(--space-8) 0; overflow-wrap: anywhere; user-select: all; }
 

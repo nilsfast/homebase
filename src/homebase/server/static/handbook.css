@@ -80,7 +80,7 @@ td .markdown > :last-child { margin-bottom: 0; }
 }
 
 /* /login and /setup */
-.login main { max-width: 22rem; margin: 8vh auto 0; }
+.login main { max-width: 24rem; margin: 8vh auto 0; }
 .login label { display: block; font-weight: 700; margin-top: 1.25rem; }
 .login input { box-sizing: border-box; width: 100%; font: inherit; padding: 0.5rem; margin-top: 0.25rem; }
 .login button { width: 100%; margin-top: 1.5rem; }
