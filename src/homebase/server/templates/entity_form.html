@@ -23,19 +23,14 @@
         {{ fdef.label }}{% if fdef.required %}<span class="req">*</span>{% endif %}
     </label>
 
-    {% if fdef.type.value == 'enum' %}
+    {% if fdef.type.value in ('enum', 'boolean') %}
+    {% set options = [('true', 'Yes'), ('false', 'No')] if fdef.type.value == 'boolean' else fdef.options | pairs %}
+    {% set chosen = val | string | lower if fdef.type.value == 'boolean' else val %}
     <select id="field-{{ fname }}" name="{{ fname }}">
         <option value="">— select —</option>
-        {% for opt in fdef.options %}
-        <option value="{{ opt }}" {% if val==opt %}selected{% endif %}>{{ opt }}</option>
+        {% for v, text in options %}
+        <option value="{{ v }}" {% if chosen == v %}selected{% endif %}>{{ text }}</option>
         {% endfor %}
-    </select>
-
-    {% elif fdef.type.value == 'boolean' %}
-    <select id="field-{{ fname }}" name="{{ fname }}">
-        <option value="">— select —</option>
-        <option value="true" {% if val|string|lower == 'true' %}selected{% endif %}>Yes</option>
-        <option value="false" {% if val|string|lower == 'false' %}selected{% endif %}>No</option>
     </select>
 
     {% elif fdef.type.value == 'markdown' %}
@@ -49,49 +44,26 @@
     <textarea id="field-{{ fname }}" name="{{ fname }}" rows="4" placeholder="One per line">
 {{ vals | join('\n') }}</textarea>
 
-    {% elif fdef.type.value == 'number' %}
-    <input id="field-{{ fname }}" name="{{ fname }}" type="number" step="any" value="{{ val if val is not none else '' }}" />
-
-    {% elif fdef.type.value == 'date' %}
-    <input id="field-{{ fname }}" name="{{ fname }}" type="date" value="{{ val or '' }}" />
-
-    {% elif fdef.type.value == 'datetime' %}
-    <input id="field-{{ fname }}" name="{{ fname }}" type="datetime-local" value="{{ val or '' }}" />
-
-    {% elif fdef.type.value == 'url' %}
-    <input id="field-{{ fname }}" name="{{ fname }}" type="url" value="{{ val or '' }}" placeholder="https://…" />
-
-    {% elif fdef.type.value == 'email' %}
-    <input id="field-{{ fname }}" name="{{ fname }}" type="email" value="{{ val or '' }}" placeholder="user@example.com" />
-
     {% elif fdef.type.value == 'relation' %}
     {% set targets = relation_options['@' ~ fname] if '@' ~ fname in relation_options else relation_options.get(fdef.target, []) %}
     {% set chosen = vals | map('string') | list %}
-    {% if fdef.many %}
-    <select id="field-{{ fname }}" name="{{ fname }}" multiple>
+    <select id="field-{{ fname }}" name="{{ fname }}"{% if fdef.many %} multiple{% endif %}>
+        {% if not fdef.many %}<option value="">— none —</option>{% endif %}
         {% for opt in targets %}
         <option value="{{ opt.id }}" {% if opt.id|string in chosen %}selected{% endif %}>
             {{ opt.display }}
         </option>
         {% endfor %}
     </select>
-    {% else %}
-    <select id="field-{{ fname }}" name="{{ fname }}">
-        <option value="">— none —</option>
-        {% for opt in targets %}
-        <option value="{{ opt.id }}" {% if opt.id|string in chosen %}selected{% endif %}>
-            {{ opt.display }}
-        </option>
-        {% endfor %}
-    </select>
-    {% endif %}
 
     {% elif fdef.type.value == 'json' %}
     <textarea id="field-{{ fname }}" name="{{ fname }}" rows="4" placeholder='{"key": "value"}'>
 {{ val | tojson if val is not none and val != '' else '' }}</textarea>
 
     {% else %}
-    <input id="field-{{ fname }}" name="{{ fname }}" type="text" value="{{ val or '' }}" />
+    {% set type, placeholder = {"number": ("number", ""), "date": ("date", ""), "datetime": ("datetime-local", ""), "url": ("url", "https://…"), "email": ("email", "user@example.com")}.get(fdef.type.value, ("text", "")) %}
+    {# 0 is a number somebody typed. #}
+    <input id="field-{{ fname }}" name="{{ fname }}" type="{{ type }}"{% if type == "number" %} step="any"{% endif %} value="{{ (val if val is not none else '') if type == 'number' else val or '' }}"{% if placeholder %} placeholder="{{ placeholder }}"{% endif %} />
     {% endif %}
     {% if entity.assessment and fname == 'name' %}<small class="form-hint">Leave empty to name it after the subject and the date.</small>{% endif %}
 </fieldset>
