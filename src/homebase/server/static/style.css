@@ -50,8 +50,8 @@
     --rainbow-12: light-dark(#7d3c98, #9a55b5);
     --on-rainbow: #ffffff;
 
-    --font: Inter, sans-serif;
-    font-family: Inter, sans-serif;
+    --font: InterVariable, sans-serif;
+    font-family: InterVariable, sans-serif;
     font-feature-settings:
         "liga" 1,
         "calt" 1;
@@ -65,13 +65,6 @@
 @media screen {
     :root[data-theme="dark"] {
         color-scheme: dark;
-    }
-}
-
-@supports (font-variation-settings: normal) {
-    :root {
-        --font: InterVariable, sans-serif;
-        font-family: InterVariable, sans-serif;
     }
 }
 
@@ -150,14 +143,6 @@ body {
 .search-field:hover {
     border-color: var(--line);
     color: var(--text);
-}
-
-.search-field span {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .sidebar-scroll {
@@ -279,7 +264,10 @@ body {
     margin-top: var(--space-12);
 }
 
-.nav-item-name {
+/* One line, cut off at the end. */
+.search-field span,
+.nav-item-name,
+.set-meta {
     flex: 1;
     min-width: 0;
     overflow: hidden;
@@ -470,7 +458,6 @@ body {
     margin-bottom: var(--space-16);
 }
 
-
 /* ── Buttons ──────────────────── */
 .btn {
     display: inline-flex;
@@ -511,12 +498,9 @@ body {
     color: var(--on-accent);
 }
 
-
-
 .btn-sm {
     min-height: 24px;
     padding: 3px 10px;
-    font-size: var(--size-12);
 }
 
 .btn-ghost {
@@ -530,7 +514,6 @@ body {
     border-color: transparent;
     color: var(--text);
 }
-
 
 /* ── Table ────────────────────── */
 .table-wrap {
@@ -794,7 +777,8 @@ td > a[href^="/"]:not(.link-chip, .btn) {
 }
 
 /* Not a link, so no tap target's height. */
-.doc-row.deleted-row .doc-row-title {
+.doc-row.deleted-row .doc-row-title,
+.doc-row.checkpoint-row .doc-row-title {
     min-height: 24px;
 }
 
@@ -808,7 +792,8 @@ td > a[href^="/"]:not(.link-chip, .btn) {
     font-size: var(--size-12);
 }
 
-.doc-row p.deleted-when {
+.doc-row p.deleted-when,
+.doc-row.checkpoint-row p {
     white-space: normal;
 }
 
@@ -883,12 +868,7 @@ td > a[href^="/"]:not(.link-chip, .btn) {
 }
 
 .doc-row.checkpoint-row .doc-row-title {
-    min-height: 24px;
     text-decoration: none;
-}
-
-.doc-row.checkpoint-row p {
-    white-space: normal;
 }
 
 .checkpoint-row summary {
@@ -1121,7 +1101,8 @@ textarea {
     margin-top: var(--space-12);
 }
 
-.hint {
+.hint,
+.form-hint {
     color: var(--text-dim);
     font-size: var(--size-12);
 }
@@ -1525,64 +1506,56 @@ textarea {
     }
 }
 
+[class*="bg-rb-"] {
+    background: var(--ink);
+}
+
 .bg-rb-1 {
     --ink: var(--rainbow-1);
-    background: var(--ink);
 }
 
 .bg-rb-2 {
     --ink: var(--rainbow-2);
-    background: var(--ink);
 }
 
 .bg-rb-3 {
     --ink: var(--rainbow-3);
-    background: var(--ink);
 }
 
 .bg-rb-4 {
     --ink: var(--rainbow-4);
-    background: var(--ink);
 }
 
 .bg-rb-5 {
     --ink: var(--rainbow-5);
-    background: var(--ink);
 }
 
 .bg-rb-6 {
     --ink: var(--rainbow-6);
-    background: var(--ink);
 }
 
 .bg-rb-7 {
     --ink: var(--rainbow-7);
-    background: var(--ink);
 }
 
 .bg-rb-8 {
     --ink: var(--rainbow-8);
-    background: var(--ink);
 }
 
 .bg-rb-9 {
     --ink: var(--rainbow-9);
-    background: var(--ink);
 }
 
 .bg-rb-10 {
     --ink: var(--rainbow-10);
-    background: var(--ink);
 }
 
 .bg-rb-11 {
     --ink: var(--rainbow-11);
-    background: var(--ink);
 }
 
 .bg-rb-12 {
     --ink: var(--rainbow-12);
-    background: var(--ink);
 }
 
 /* ── Home page ────────────────── */
@@ -1766,13 +1739,6 @@ td .markdown > :first-child { margin-top: 0; }
 td .markdown > :last-child { margin-bottom: 0; }
 /* Inter, served locally (see Inter-LICENSE.txt) so no page needs the internet. */
 @font-face {
-    font-family: Inter;
-    src: url("InterVariable.woff2") format("woff2");
-    font-weight: 100 900;
-    font-display: swap;
-}
-
-@font-face {
     font-family: InterVariable;
     src: url("InterVariable.woff2") format("woff2");
     font-weight: 100 900;
@@ -1790,11 +1756,6 @@ fieldset.form-group {
 fieldset.form-group:disabled :is(input, select, textarea) {
     opacity: 0.6;
     cursor: not-allowed;
-}
-
-.form-hint {
-    font-size: var(--size-12);
-    color: var(--text-dim);
 }
 
 .form-error { color: var(--bad); font-size: var(--size-12); margin: 8px 0; }
@@ -2064,14 +2025,6 @@ hb-settings:not([data-writable]) span.set-handle {
 
 .set-type {
     flex: 0 0 80px;
-}
-
-.set-meta {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
 }
 
 .set-locked .set-line {
