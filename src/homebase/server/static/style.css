@@ -850,59 +850,6 @@ td > a[href^="/"]:not(.link-chip, .btn) {
 }
 
 /* ── Settings (templates/settings_*.html, static/settings.js) ── */
-.settings-tabs,
-.settings-nav {
-    display: flex;
-    gap: var(--space-4);
-}
-
-.settings-tabs {
-    margin-bottom: var(--space-8);
-    border-bottom: 1px solid var(--line-soft);
-}
-
-.settings-nav {
-    flex-wrap: wrap;
-    margin-bottom: var(--space-24);
-}
-
-.settings-tabs a,
-.settings-nav a {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: var(--space-8);
-    min-height: 32px;
-    padding: 0 var(--space-12);
-    color: var(--text-dim);
-    text-decoration: none;
-}
-
-.settings-tabs a {
-    border-bottom: 2px solid transparent;
-}
-
-.settings-nav a {
-    border-radius: var(--radius-6);
-}
-
-.settings-tabs a:hover,
-.settings-nav a:hover {
-    color: var(--text);
-}
-
-.settings-tabs a[aria-current] {
-    border-bottom-color: var(--accent);
-    color: var(--text);
-    font-weight: 600;
-}
-
-.settings-nav a:hover,
-.settings-nav a[aria-current] {
-    background: var(--hover);
-    color: var(--text);
-}
-
 .settings-about {
     margin-bottom: var(--space-16);
     color: var(--text-dim);
@@ -1017,8 +964,6 @@ hb-yaml {
 }
 
 @media (pointer: coarse) {
-    .settings-tabs a,
-    .settings-nav a,
     .checkpoint-row summary {
         min-height: 44px;
     }
@@ -1843,115 +1788,167 @@ fieldset.form-group:disabled :is(input, select, textarea) {
 
 .form-error { color: var(--bad); font-size: var(--size-12); margin: 8px 0; }
 
-/* ── Schema forms (templates/settings_*.html) ──
-   Rows like .props of a record: a control reads as text until it is used. */
+/* ── Settings: the side bar and the head of each page ── */
+body:not(:has(#main-content > .settings)) .sidebar .settings-only,
+body:has(#main-content > .settings) .sidebar .main-only,
+body:has(.settings[data-readonly]) [data-action="new-type"] {
+    display: none;
+}
+
+.nav-group h2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 26px;
+    margin-top: var(--space-12);
+    padding-left: var(--space-8);
+    color: var(--text-dim);
+    font-size: var(--size-12);
+    font-weight: 500;
+}
+
+.settings-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-12);
+    margin-bottom: var(--space-24);
+    overflow-wrap: anywhere;
+}
+
+.settings-head > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.settings-head h1 {
+    font-size: var(--size-22);
+    font-weight: 600;
+}
+
+.settings-head .page-crumbs {
+    display: none;
+    flex-basis: 100%;
+}
+
+:root[data-sidebar="hidden"] .settings-head .page-crumbs {
+    display: flex;
+}
+
+.settings-head p,
+.set-about,
+.set-type,
+.set-meta,
+.fact small,
+.set-group {
+    color: var(--text-dim);
+}
+
+.settings-phone {
+    display: none;
+}
+
+/* ── Schema forms (templates/settings_*.html) ── */
 .set-form {
     min-width: 0;
     border: 0;
 }
 
-.settings-state + .section {
+.set-section {
+    margin-top: var(--space-40);
+}
+
+.settings-state + .set-section {
     margin-top: 0;
 }
 
-.set-about,
-.set-meta,
-.set-default,
-.fact > span,
-.fact > code {
-    color: var(--text-dim);
+.set-section h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    font-size: var(--size-15);
+    font-weight: 600;
 }
 
-.set-about {
-    margin-bottom: var(--space-8);
-}
-
+/* A row: what it is on the left, its control on the right. */
 .fact {
-    display: grid;
-    grid-template-columns: 180px minmax(0, 1fr);
-    column-gap: var(--space-12);
-    align-items: start;
-    padding: var(--space-4) 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-16);
+    min-height: 48px;
+    padding: var(--space-8) 0;
+    border-bottom: 1px solid var(--line-soft);
 }
 
-.fact > * {
-    grid-column: 2;
+.fact > span {
+    flex: 1;
     min-width: 0;
-}
-
-.fact > :first-child {
-    grid-column: 1;
-    grid-row: 1;
-    padding-top: var(--space-4);
     overflow-wrap: anywhere;
 }
 
-.fact > small {
-    padding: 0;
+.fact small {
+    display: block;
+    font-size: var(--size-12);
 }
 
-.fact :is(input:not([type="checkbox"]), select, textarea),
-.set-pick {
-    width: 100%;
-    margin-left: calc(-1 * var(--space-8));
-    padding: var(--space-4) var(--space-8);
-    border: 1px solid transparent;
-    border-radius: var(--radius-6);
-    background: transparent;
+.fact > :is(input:not([type="checkbox"]), select, textarea) {
+    width: 45%;
+    max-width: 260px;
 }
 
-.fact select {
-    appearance: none;
-    text-overflow: ellipsis;
-}
-
-.fact select option {
-    background: var(--bg);
-    color: var(--text);
-}
-
-.fact select:has(option[value=""]:checked) {
-    color: var(--text-dim);
-}
-
-.fact :is(input, select, textarea):enabled:hover,
-.set-pick:enabled:hover {
-    border-color: var(--line);
-}
-
-.fact :is(input, select, textarea):focus {
-    border-color: var(--accent);
-}
-
-.fact :disabled {
-    color: var(--text);
-    opacity: 1;
-}
-
-.fact input[type="checkbox"] {
-    justify-self: start;
-    width: 16px;
-    height: 16px;
-    margin-top: var(--space-4);
-}
-
-.set-pick {
-    display: inline-flex;
+.fact-value {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: var(--space-8);
-    color: var(--text);
-    font: inherit;
-    text-align: left;
+    max-width: 70%;
+    min-width: 0;
+}
+
+.set-form input[role="switch"] {
+    position: relative;
+    flex: none;
+    width: 34px;
+    height: 20px;
+    padding: 0;
+    appearance: none;
+    border: 0;
+    border-radius: var(--radius-999);
+    background: var(--line);
     cursor: pointer;
 }
 
-.set-pick.set-default {
-    color: var(--text-dim);
+.set-form input[role="switch"]::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--on-rainbow);
+}
+
+.set-form input[role="switch"]:checked {
+    background: var(--accent);
+}
+
+.set-form input[role="switch"]:checked::after {
+    left: 16px;
+    background: var(--on-accent);
+}
+
+.set-form :disabled {
+    cursor: default;
+}
+
+.set-sub {
+    padding-left: var(--space-24);
 }
 
 .set-list {
     list-style: none;
-    margin-bottom: var(--space-8);
 }
 
 .set-row {
@@ -1959,28 +1956,66 @@ fieldset.form-group:disabled :is(input, select, textarea) {
     border-bottom: 1px solid var(--line-soft);
 }
 
-.set-body .set-row,
-.fact + .set-row {
+li.set-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0 var(--space-8);
+}
+
+li.set-row > details,
+li.set-row > .set-line,
+li.set-row > .fact {
+    flex: 1;
+    min-width: 0;
+}
+
+li.set-row > .fact {
     border: 0;
 }
 
-.set-group {
-    padding: var(--space-8) 0 var(--space-12);
+li.set-row > .set-actions,
+li.set-row > .icon-button {
+    align-self: center;
 }
 
-.set-group > .set-list,
-.set-group > .btn {
-    margin-left: var(--space-16);
+.set-handle {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 40px;
+    color: var(--text-dim);
+}
+
+.icon.set-handle {
+    width: 20px;
+    padding: 13px 3px;
+}
+
+span.set-handle {
+    cursor: grab;
+}
+
+hb-settings:not([data-writable]) span.set-handle {
+    visibility: hidden;
+}
+
+.set-drag[data-drop="before"] {
+    box-shadow: inset 0 2px var(--accent);
+}
+
+.set-drag[data-drop="after"] {
+    box-shadow: inset 0 -2px var(--accent);
 }
 
 .set-line,
 .set-row summary {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0 var(--space-12);
-    min-height: 36px;
-    padding-right: 96px; /* the row's buttons */
+    gap: var(--space-12);
+    min-height: 40px;
 }
 
 .set-row summary {
@@ -1988,101 +2023,232 @@ fieldset.form-group:disabled :is(input, select, textarea) {
     list-style: none;
 }
 
-.set-row summary > .icon {
+.set-row summary::-webkit-details-marker {
+    display: none;
+}
+
+.set-row summary > .icon,
+.set-line > .icon,
+.fact-check > .icon {
     flex: none;
     color: var(--text-dim);
 }
 
-.set-row details[open] > summary > .icon {
+.set-row details[open] > summary > .set-chevron {
     transform: rotate(90deg);
 }
 
 .fact-name {
-    flex: 0 1 170px;
+    flex: 0 1 200px;
     min-width: 0;
     overflow-wrap: anywhere;
 }
 
-.set-row summary code {
-    flex: 0 1 100px;
-    color: var(--text-dim);
-    font-size: var(--size-12);
-    overflow-wrap: anywhere;
+.set-type {
+    flex: 0 0 80px;
 }
 
-.fact-type {
-    flex: 0 0 88px;
-}
-
-.set-row summary .set-meta {
-    flex: 1 1 120px;
+.set-meta {
+    flex: 1;
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
 }
 
+.set-locked .set-line {
+    padding-right: 28px;
+}
+
+.set-row summary > .set-chevron {
+    margin-left: auto;
+}
+
 .set-body {
     padding: var(--space-4) 0 var(--space-12) var(--space-24);
 }
 
-.set-title {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-8);
-    min-width: 12em;
-    color: var(--text);
-    font-weight: 600;
-    text-decoration: none;
+.set-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    align-items: start;
+    gap: var(--space-12);
 }
 
-.set-title:hover {
-    text-decoration: underline;
-}
-
-/* The buttons of a row: at its top right, shown when the row is used or open. */
-.set-actions {
-    position: absolute;
-    top: var(--space-4);
-    right: 0;
-    display: flex;
+/* In an opened row the label is above its control. */
+.set-grid .fact {
+    flex-direction: column;
+    align-items: stretch;
     gap: var(--space-4);
-    opacity: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
 }
 
-.set-row:is(:hover, :focus-within) > .set-actions,
-.set-row > details[open] ~ .set-actions,
-.set-body .set-actions {
-    opacity: 1;
+.set-grid .fact > span {
+    flex: none;
+    color: var(--text-dim);
+    font-size: var(--size-12);
 }
 
-.set-group > .fact {
-    padding-right: 96px;
+.set-grid .fact > :is(input, select, textarea) {
+    width: 100%;
+    max-width: none;
 }
 
-.set-group > .set-actions {
-    top: var(--space-12);
-    opacity: 1;
+.set-grid .fact-wide,
+.set-grid .set-where {
+    grid-column: 1 / -1;
 }
 
-/* No hover: a row has to be opened before its buttons show. */
-@media (hover: none) {
-    .set-actions {
-        opacity: 1;
-    }
-
-    .set-row > details:not([open]) ~ .set-actions {
-        display: none;
-    }
+.set-where {
+    display: flex;
+    align-items: end;
+    gap: var(--space-8);
+    border: 0;
 }
 
-hb-settings:not([data-writable]) .set-actions {
-    display: none;
+.set-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-8) var(--space-16);
+    margin-top: var(--space-12);
+}
+
+/* The switch first, then what it is. */
+.set-foot .fact {
+    flex-direction: row-reverse;
+    gap: var(--space-8);
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+}
+
+.set-foot code {
+    margin-left: auto;
+    color: var(--text-dim);
+    font-size: var(--size-12);
+    overflow-wrap: anywhere;
+}
+
+.set-foot .set-remove {
+    color: var(--bad);
+}
+
+.set-foot > .set-remove:last-child {
+    margin-left: auto;
+}
+
+.set-foot code ~ .set-remove:last-child {
+    margin-left: 0;
+}
+
+.set-actions {
+    display: inline-flex;
+    gap: var(--space-4);
 }
 
 .set-actions .icon-button:disabled {
     opacity: 0.35;
     cursor: default;
+}
+
+.set-group {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 26px;
+    margin-top: var(--space-16);
+    font-size: var(--size-12);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.btn.set-add {
+    margin: var(--space-4) 0 0 calc(-1 * var(--space-8));
+}
+
+.set-add-section {
+    margin-top: var(--space-16);
+}
+
+.set-danger .fact {
+    border: 0;
+}
+
+/* The record types of the overview */
+.set-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: var(--space-12);
+    list-style: none;
+}
+
+li.set-tile {
+    display: flex;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-12);
+}
+
+li.set-tile:hover {
+    border-color: var(--text-dim);
+}
+
+.set-tile > a,
+.set-new > button {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+    min-width: 0;
+    padding: var(--space-16);
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.set-tile .icon-head {
+    margin-bottom: var(--space-8);
+}
+
+.set-tile strong {
+    font-size: var(--size-15);
+    font-weight: 600;
+}
+
+.set-tile span {
+    color: var(--text-dim);
+}
+
+.set-new > button > .icon {
+    width: 24px;
+    height: 24px;
+    margin-bottom: var(--space-8);
+    padding: var(--space-4);
+    border-radius: var(--radius-4);
+    background: var(--hover);
+}
+
+li.set-new {
+    border-style: dashed;
+}
+
+li.set-tile > .icon-button {
+    position: absolute;
+    top: var(--space-12);
+    right: var(--space-12);
+}
+
+hb-settings:not([data-writable]) :is(.set-actions, .set-new, .set-tile > .icon-button, .set-add, .set-add-section, .set-remove, .set-danger) {
+    display: none;
 }
 
 .set-control {
@@ -2116,18 +2282,34 @@ hb-settings:not([data-writable]) .set-actions {
     vertical-align: text-bottom;
 }
 
+/* Too many boxes for the right side: under their label. */
+.fact:has(.set-checks) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
+}
+
+.fact:has(.set-checks) .fact-value {
+    display: block;
+    max-width: 100%;
+}
+
 .set-checks {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-4) var(--space-16);
-    padding-top: var(--space-4);
     border: 0;
 }
 
-.set-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-8);
+.set-checks label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-height: 24px;
+}
+
+.set-pick {
+    min-height: 32px;
 }
 
 .set-swatch {
@@ -2141,6 +2323,7 @@ hb-settings:not([data-writable]) .set-actions {
 }
 
 .set-form .form-error {
+    flex-basis: 100%;
     margin: 0;
 }
 
@@ -2180,87 +2363,122 @@ hb-settings:not([data-writable]) .set-actions {
     margin-top: 0;
 }
 
-@media (max-width: 600px) {
-    .settings-nav {
-        flex-wrap: nowrap;
-        overflow-x: auto;
+/* A phone has no side bar: a crumb leads to the overview, which lists the pages. */
+@media (max-width: 768px) {
+    .settings-head .page-crumbs {
+        display: flex;
     }
 
-    .fact {
-        grid-template-columns: 110px minmax(0, 1fr);
+    .settings-phone {
+        display: block;
+        margin-top: var(--space-24);
+    }
+}
+
+@media (max-width: 600px) {
+    .fact:not(.fact-check) {
+        flex-wrap: wrap;
+        gap: var(--space-8);
+    }
+
+    .fact:not(.fact-check) > span {
+        flex-basis: 100%;
+    }
+
+    .fact > :is(input:not([type="checkbox"]), select, textarea) {
+        width: 100%;
+        max-width: none;
+    }
+
+    .fact-value {
+        justify-content: flex-start;
+        max-width: 100%;
+    }
+
+    .set-foot .fact {
+        flex-wrap: nowrap;
+    }
+
+    .set-foot .fact > span {
+        flex-basis: auto;
     }
 
     .set-body {
-        padding-left: var(--space-8);
+        padding-left: 0;
     }
 
-    .set-group > .set-list,
-    .set-group > .btn {
-        margin-left: var(--space-8);
-    }
-
-    .set-title {
-        min-width: 100%;
-    }
-
-    /* A field: label and type, below them name and options. */
+    /* A field: its name, below it the type and what is special. */
+    .set-line,
     .set-row summary {
         display: grid;
-        grid-template-columns: 14px minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-columns: 16px auto minmax(0, 1fr) auto;
+        gap: 0 var(--space-12);
         padding-block: var(--space-4);
     }
 
-    .set-row summary > :is(code, .set-meta) {
-        grid-row: 2;
-    }
-
-    .set-row summary > code {
-        grid-column: 2;
-    }
-
-    .set-row summary > .set-meta {
-        grid-column: 3;
-    }
-
-    .set-row summary > .fact-name + .set-meta {
-        grid-column: 2 / -1;
-    }
-
-    .set-group > .fact {
+    .set-locked .set-line {
         padding-right: 0;
     }
 
-    .set-group > .set-actions {
-        position: static;
-        justify-content: flex-end;
+    .fact-name {
+        grid-column: 2 / 4;
+    }
+
+    .set-type {
+        grid-area: 2 / 2;
+    }
+
+    .set-meta {
+        grid-area: 2 / 3;
+    }
+
+    .set-row summary > .badge {
+        grid-area: 2 / 4;
+    }
+
+    .set-row summary > .set-chevron {
+        grid-area: 1 / 4;
+        justify-self: end;
+    }
+
+    /* The tiles become a list. */
+    .set-tiles {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-8);
+    }
+
+    .set-tile > a,
+    .set-new > button {
+        display: grid;
+        grid-template-columns: 24px minmax(0, 1fr);
+        gap: 0 var(--space-12);
+        align-content: center;
+        padding: var(--space-12) var(--space-40) var(--space-12) var(--space-12);
+    }
+
+    .set-tile > * > * {
+        grid-column: 2;
+    }
+
+    .set-tile > * > .icon {
+        grid-area: 1 / 1 / span 2;
+        align-self: center;
+        margin: 0;
     }
 }
 
 @media (pointer: coarse) {
     .set-check,
     .set-checks label,
-    .set-title,
     .set-row summary,
-    .fact :is(input, select),
+    .set-line,
+    .settings-phone .nav-item,
+    .fact > :is(input:not([type="checkbox"]), select),
+    .set-grid input,
+    .set-grid select,
+    .set-foot .fact,
     .set-pick {
         min-height: 44px;
-    }
-
-    .fact > :first-child {
-        padding-top: var(--space-12);
-    }
-
-    .fact input[type="checkbox"] {
-        margin-top: var(--space-12);
-    }
-
-    .set-line,
-    .set-row details[open] > summary {
-        padding-right: 140px;
-    }
-
-    .set-row details:not([open]) > summary {
-        padding-right: 0;
     }
 }
 

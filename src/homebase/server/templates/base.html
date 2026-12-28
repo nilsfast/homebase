@@ -33,7 +33,11 @@
 
     <nav class="sidebar" aria-label="Main">
         <div class="sidebar-head">
-            <a class="nav-item sidebar-brand" {{ nav("/") }} {{ current("/") }} title="Start page">
+            <a class="nav-item sidebar-brand settings-only" href="/" data-action="leave-settings">
+                <i data-lucide="arrow-left" class="icon" aria-hidden="true"></i>
+                <span class="nav-item-name">Settings</span>
+            </a>
+            <a class="nav-item sidebar-brand main-only" {{ nav("/") }} {{ current("/") }} title="Start page">
                 <i data-lucide="database" class="icon" aria-hidden="true"></i>
                 <span class="nav-item-name">homebase</span>
             </a>
@@ -43,7 +47,11 @@
         </div>
         <a class="search-field" href="/search" data-action="palette"> <i data-lucide="search" class="icon" aria-hidden="true"></i> <span>Search everything…</span> <kbd data-keys="Ctrl+K">Ctrl+K</kbd> </a>
 
-        <div class="sidebar-scroll">
+        {# Shown instead of the other one on the Settings pages (style.css). #}
+        <div class="sidebar-scroll settings-only" hx-get="/settings/menu" hx-trigger="hb:schema from:document">
+            {% include "parts/settings_menu.html" %}
+        </div>
+        <div class="sidebar-scroll main-only">
             {% if sidebar_entities %}
             <details class="nav-section" data-section="inventory" open>
                 <summary>Inventory <i data-lucide="chevron-down" class="icon" aria-hidden="true"></i></summary>
@@ -136,15 +144,21 @@
                 titleEl.remove();
             }
         });
-        document.addEventListener("DOMContentLoaded", () =>
-            lucide.createIcons()
-        );
+        document.addEventListener("DOMContentLoaded", () => {
+            lucide.createIcons();
+            syncNav();
+        });
 
         // Keep the current row in sync with htmx navigation and Back.
         function syncNav() {
+            // Where "← Settings" leads back to.
+            try {
+                if (!/^\/settings\b/.test(location.pathname)) sessionStorage.setItem("homebase-left", location.pathname + location.search);
+                document.querySelector('[data-action="leave-settings"]').href = sessionStorage.getItem("homebase-left") || "/";
+            } catch { }
             document.querySelectorAll(".nav-item").forEach((el) => {
-                const href = el.getAttribute("href");
-                const below = href !== "/" && location.pathname.startsWith(href.replace(/\/?$/, "/"));
+                const href = el.pathname;
+                const below = !("exact" in el.dataset) && href !== "/" && location.pathname.startsWith(href.replace(/\/?$/, "/"));
                 if (location.pathname === href) el.setAttribute("aria-current", "page");
                 else if (below) el.setAttribute("aria-current", "true");
                 else el.removeAttribute("aria-current");

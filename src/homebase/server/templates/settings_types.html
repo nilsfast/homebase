@@ -1,20 +1,32 @@
 {% extends "settings.html" %}
-{% import "parts/settings_controls.html" as c %}
-{% from "components.html" import nav %}
+
+{% block heading %}Record types{% endblock %}
+{% block about %}<p>What homebase keeps track of, and which fields each has.</p>{% endblock %}
+{% block actions %}<button type="button" class="btn btn-primary needs-js" data-action="new-type"><i data-lucide="plus" class="icon" aria-hidden="true"></i>New type</button>{% endblock %}
+
+{% block page %}
+{{ super() }}
+{# A phone has no side bar: the other groups follow as a list. #}
+<nav class="settings-phone" aria-label="Settings">{% set skip_first = true %}{% include "parts/settings_menu.html" %}</nav>
+{% endblock %}
 
 {% block forms %}
-<section class="section">
-    <ul class="set-list" data-list="entities">
-        {% for tname, e in parsed.entities.items() %}
-        <li class="set-row">
-            <div class="set-line">
-                <a class="set-title" {{ nav("/settings/type/" ~ tname) }}><i data-lucide="{{ e.icon }}" class="icon icon-box bg-rb-{{ e.color_id }}" aria-hidden="true"></i>{{ e.plural }}</a>
-                <span class="set-meta">{% if e.junction %}connects {{ e.junction.left }} and {{ e.junction.right }} · {% endif %}{% if e.assessment %}assesses {{ "any record type" if e.assessment.of == "*" else parsed.entities[e.assessment.of].plural }} · {% endif %}{{ e.fields | length }} field{{ "" if e.fields | length == 1 else "s" }} · {{ record_counts[tname] }} record{{ "" if record_counts[tname] == 1 else "s" }}</span>
-            </div>
-            {{ c.order(["entities", tname], e.label, loop.first, loop.last, remove=false) }}
-        </li>
-        {% endfor %}
-    </ul>
-    {{ c.button("new-type", ["entities"], "New record type", icon="plus", text="New record type") }}
-</section>
+<ul class="set-tiles" data-list="entities">
+    {% for tname, e in parsed.entities.items() %}
+    {% set n = e.fields | length %}
+    <li class="set-tile set-row set-drag" draggable="true" data-move='{{ ["entities", tname] | tojson }}'>
+        <a {{ nav("/settings/type/" ~ tname) }} draggable="false">
+            <i data-lucide="{{ e.icon }}" class="icon icon-head bg-rb-{{ e.color_id }}" aria-hidden="true"></i>
+            <strong>{{ e.plural }}</strong>
+            <span>{{ n }} field{{ "" if n == 1 else "s" }} · {{ record_counts[tname] }} record{{ "" if record_counts[tname] == 1 else "s" }}</span>
+            {% if e.junction %}<span>connects {{ e.junction.left }} and {{ e.junction.right }}</span>{% endif %}
+            {% if e.assessment %}<span>assesses {{ "any record type" if e.assessment.of == "*" else parsed.entities[e.assessment.of].plural }}</span>{% endif %}
+        </a>
+        <button type="button" class="icon-button" data-op="type-menu" data-path='{{ ["entities", tname] | tojson }}' data-key='{{ ["type-menu", ["entities", tname]] | tojson }}' data-first="{{ loop.first | int }}" data-last="{{ loop.last | int }}" title="Move {{ e.plural }}" aria-label="Move {{ e.plural }}"><i data-lucide="ellipsis" class="icon" aria-hidden="true"></i></button>
+    </li>
+    {% endfor %}
+    <li class="set-tile set-new needs-js">
+        <button type="button" data-action="new-type"><i data-lucide="plus" class="icon" aria-hidden="true"></i><strong>New type</strong><span>Start from scratch</span></button>
+    </li>
+</ul>
 {% endblock %}

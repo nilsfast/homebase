@@ -136,7 +136,7 @@ With Compose, run `docker compose up -d` after changing `docker-compose.yaml`.
 ## Checkpoints
 
 A checkpoint is a copy of the database and the schema that you can go back to,
-on the page Settings, "Data", "Checkpoints".
+on the page Settings, "Checkpoints".
 
 **Checkpoints are on the same disk as your data. They do not replace a
 [backup](#backups).**

@@ -102,7 +102,7 @@ A type with `assessment` is an ordinary entity type. `Schema` adds the section w
 
 ## Changing the schema
 
-The pages share `templates/settings.html`: two levels of navigation, defined in `_navigation()` (`server/settings.py`), and rows that read like a record page. After a change that needs no redraw, `settings.js` fetches only the parts that repeat a value: heading, navigation and the lines of closed rows.
+The pages share `templates/settings.html`. Their navigation is the side bar: `base.html` renders both the main one and `parts/settings_menu.html` (groups in `_navigation()`, `server/settings.py`), and `style.css` shows the second while `#main-content` holds a Settings page. It reloads itself after a schema change (`/settings/menu`). A phone has no side bar, so `/settings` lists the groups below the record types. After a change that needs no redraw, `settings.js` fetches only the parts that repeat a value: the head of the page and the lines of closed rows. Fields and types are reordered with the `move` change, by dragging or with buttons and menus.
 
 Both ways of editing end in `save()` (`server/settings.py`): check, checkpoint, write, swap. A request carries the `version` (a hash of the file) it started from; if the file is different, also by hand, the answer is 409 with the present `text` and `version`. The file is replaced in one step, or written into if it cannot be replaced, as with a single file mounted into a container.
 
@@ -216,9 +216,9 @@ FastAPI serves interactive API documentation at `/docs`. That page loads its scr
 | `POST /api/settings/checkpoints` | Make a checkpoint, `{"name"}`; returns its `id` |
 | `POST /api/settings/checkpoints/{id}/restore` | Restore; returns `before` (the checkpoint to undo with) and `schema_restored`; 404 or 422 if it is gone or damaged |
 | `DELETE /api/settings/checkpoints/{id}` | Delete a checkpoint for good |
-| `GET /settings`, `/settings/type/{name}`, `/settings/tags`, `/settings/general` | Settings, "Record types": all types, one type, tags, strict fields. HTML |
-| `GET /settings/checks`, `/settings/collector` | Settings, "Automation". HTML |
-| `GET /settings/checkpoints`, `/settings/yaml` | Settings, "Data". HTML |
+| `GET /settings`, `/settings/type/{name}` | Settings: the record types, one type. HTML |
+| `GET /settings/tags`, `/settings/general`, `/settings/checks`, `/settings/collector`, `/settings/checkpoints`, `/settings/yaml` | The other Settings pages, HTML |
+| `GET /settings/menu` | The side bar's Settings entries, HTML |
 | `GET /settings/sidebar` | The side bar's record types, HTML |
 | `GET /api/inventory/{type}?q=&limit=&offset=&<field>=<value>` | List, search, filter; `limit` is 20 by default; unknown field gives 422 |
 | `POST /api/inventory/{type}` | Create, JSON body |

@@ -1,0 +1,11 @@
+{# The groups of _navigation (settings.py): in the side bar, and as a list on a phone's /settings. #}
+{% from "components.html" import nav %}
+{% set menu = settings_navigation(parsed | default(none)) %}
+{% for title, entries in (menu.items() | list)[1 if skip_first else 0:] %}
+<div class="nav-group">
+    <h2>{{ title }}{% if title == "Record types" %} <button type="button" class="icon-button needs-js" data-action="new-type" title="New record type" aria-label="New record type"><i data-lucide="plus" class="icon" aria-hidden="true"></i></button>{% endif %}</h2>
+    {% for url, label, icon, color in entries %}
+    <a class="nav-item" data-exact {{ nav(url) }}{% if request.url.path == url %} aria-current="page"{% endif %}><i data-lucide="{{ icon }}" class="icon{% if color %} nav-icon bg-rb-{{ color }}{% endif %}" aria-hidden="true"></i><span class="nav-item-name">{{ label }}</span></a>
+    {% endfor %}
+</div>
+{% endfor %}

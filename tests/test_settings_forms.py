@@ -224,7 +224,6 @@ def test_assessment(server: Call):
     # Only types that can be assessed are offered: not itself
     offered = page.split('data-kind="assesses">')[1].split("</select>")[0]
     assert re.findall('value="([^"]*)"', offered) == [
-        "",
         "*",
         "host",
         "service",
@@ -266,9 +265,10 @@ def check_pages(call: Call):
     for url in [*(f"/settings{p}" for p in pages), *types]:
         status, page = call(url)
         assert status == 200 and "<html" in page, url
-        # One group and one entry of it are marked, and the entry is this page
-        nav = page[page.index('<nav class="settings-tabs"') : page.index("<script>doc")]
-        assert nav.count('aria-current="true"') == 1, url
+        # The side bar's Settings entries are there once, and only this page is marked
+        start = page.index('<div class="sidebar-scroll settings-only"')
+        nav = page[start : page.index('<div class="sidebar-scroll main-only"')]
+        assert "settings-tabs" not in page and 'aria-current="true"' not in nav
         marked = re.findall(r'href="([^"]*)"[^<]*aria-current="page"', nav)
         assert marked == [unquote(url)]
         status, fragment = call(url, headers={"HX-Request": "true"})
@@ -289,6 +289,14 @@ def check_pages(call: Call):
 def test_pages(tmp_path: Path, schema: str):
     with running(tmp_path, schema) as call:
         check_pages(call)
+
+
+def test_menu_follows_the_schema(server: Call):
+    value = {"label": "Printer", "information": {}}
+    saved(server, change("add", "entities", "printer", value=value))
+    status, menu = server("/settings/menu")
+    assert status == 200 and "<html" not in menu
+    assert 'href="/settings/type/printer"' in menu and "Checkpoints" in menu
 
 
 def test_broken_file(server: Call, tmp_path: Path):

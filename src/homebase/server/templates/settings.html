@@ -1,44 +1,38 @@
-{# The frame of every Settings page: two levels of navigation, set in _navigation (settings.py). #}
+{# The frame of every Settings page. Its navigation is the side bar (parts/settings_menu.html). #}
 {% extends base_template %}
-{% from "components.html" import page_head, notice, nav %}
-{% block title %}{{ entry[1] }} — Settings — homebase{% endblock %}
+{% from "components.html" import notice, nav %}
+{% block title %}{{ self.heading() }} — Settings — homebase{% endblock %}
 {% block content %}
 {# Controls are handled in static/settings.js. hx-history: never restore an old schema from htmx's cache. #}
 <script type="module" src="/static/settings.js"></script>
-<div class="settings page-column" hx-history="false">
-    <nav class="settings-tabs" aria-label="Settings">
-        {% for title, entries in groups.items() %}
-        <a {{ nav(entries[0][0]) }}{% if title == group %} aria-current="true"{% endif %}>{{ title }}</a>
-        {% endfor %}
-    </nav>
-    <nav class="settings-nav" aria-label="{{ group }}" data-refresh="settings-nav">
-        {% for url, label, icon, color in groups[group] %}
-        <a {{ nav(url) }}{% if url == entry[0] %} aria-current="page"{% endif %}><i data-lucide="{{ icon }}" class="icon{% if color %} nav-icon bg-rb-{{ color }}{% endif %}" aria-hidden="true"></i>{{ label }}</a>
-        {% endfor %}
-    </nav>
-    {# On a narrow screen the entries are one line that scrolls. #}
-    <script>document.querySelector(".settings-nav [aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });</script>
-    <div class="settings-page">
-        <div data-refresh="settings-head">{{ page_head(entry[1], icon=entry[2] if entry[3], color=entry[3]) }}</div>
-        {% if writable is defined and not writable %}
-        {% call notice("warning", "schema.yaml is read-only") %}<p>To edit it here, let homebase write the file (check its permissions). In Docker, remove <code>:ro</code> from the schema mount and let user 1000 write the file.</p>{% endcall %}
-        {% endif %}
-        {% block page %}
-        {% if broken %}
-        {% call notice("warning", "schema.yaml cannot be read at the moment") %}<p>{{ broken }}</p><p><a class="btn btn-sm" {{ nav("/settings/yaml") }}>Correct it as text</a></p>{% endcall %}
-        {% else %}
-        <hb-settings{% if writable %} data-writable{% endif %}>
-            <div class="notice notice-warning set-effects" role="status" hidden></div>
-            {# Enabled by static/settings.js if the file can be written. #}
-            <fieldset class="set-form" data-type-names='{{ type_names | tojson }}' disabled>
-                <div data-refresh="settings">
-                    <script type="application/json" class="settings-state">{{ state }}</script>
-                    {% block forms %}{% endblock %}
-                </div>
-            </fieldset>
-        </hb-settings>
-        {% endif %}
-        {% endblock %}
-    </div>
+<div class="settings page-column" hx-history="false"{% if (writable is defined and not writable) or broken %} data-readonly{% endif %}>
+    <header class="settings-head" data-refresh="settings-head">
+        {% if request.url.path != "/settings" %}<nav class="page-crumbs" aria-label="Breadcrumb"><a {{ nav("/settings") }}>Settings</a></nav>{% endif %}
+        {% if entry[3] %}<i data-lucide="{{ entry[2] }}" class="icon icon-head bg-rb-{{ entry[3] }}" aria-hidden="true"></i>{% endif %}
+        <div>
+            <h1>{% block heading %}{{ entry[1] }}{% endblock %}</h1>
+            {% block about %}{% endblock %}
+        </div>
+        {% block actions %}{% endblock %}
+    </header>
+    {% if writable is defined and not writable %}
+    {% call notice("warning", "schema.yaml is read-only") %}<p>To edit it here, let homebase write the file (check its permissions). In Docker, remove <code>:ro</code> from the schema mount and let user 1000 write the file.</p>{% endcall %}
+    {% endif %}
+    {% block page %}
+    {% if broken %}
+    {% call notice("warning", "schema.yaml cannot be read at the moment") %}<p>{{ broken }}</p><p><a class="btn btn-sm" {{ nav("/settings/yaml") }}>Correct it as text</a></p>{% endcall %}
+    {% else %}
+    <hb-settings{% if writable %} data-writable{% endif %}>
+        <div class="notice notice-warning set-effects" role="status" hidden></div>
+        {# Enabled by static/settings.js if the file can be written. #}
+        <fieldset class="set-form" data-type-names='{{ type_names | tojson }}' disabled>
+            <div data-refresh="settings">
+                <script type="application/json" class="settings-state">{{ state }}</script>
+                {% block forms %}{% endblock %}
+            </div>
+        </fieldset>
+    </hb-settings>
+    {% endif %}
+    {% endblock %}
 </div>
 {% endblock %}

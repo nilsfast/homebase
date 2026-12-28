@@ -497,14 +497,16 @@ type Entry = tuple[str, str, str, int | None]  # address, label, icon, colour
 
 
 def _navigation(types: dict[str, EntityDef]) -> dict[str, list[Entry]]:
-    """The two levels of Settings. A group leads to its first page."""
+    """The groups of Settings: the side bar, and the list on a phone."""
     return {
         "Record types": [
-            ("/settings", "All types", "layers", None),
+            ("/settings", "Overview", "layers", None),
             *(
                 (f"/settings/type/{name}", e.plural, e.icon, e.color_id)
                 for name, e in types.items()
             ),
+        ],
+        "All types": [
             ("/settings/tags", "Tags", "tag", None),
             ("/settings/general", "General", "sliders-horizontal", None),
         ],
@@ -519,15 +521,22 @@ def _navigation(types: dict[str, EntityDef]) -> dict[str, list[Entry]]:
     }
 
 
+# The side bar is part of every page (base.html). parsed: the file's schema, on a
+# Settings page.
+templates.env.globals["settings_navigation"] = lambda parsed=None: _navigation(
+    (parsed or schema).entities
+)
+
+
 def _page(request: Request, template: str, **context):
     groups = _navigation((context.get("parsed") or schema).entities)
     path = request.scope["path"]
-    group, entry = next(
-        ((g, e) for g, entries in groups.items() for e in entries if e[0] == path),
+    entry = next(
+        (e for entries in groups.values() for e in entries if e[0] == path),
         # The file is broken, and the running schema does not know the type.
-        ("Record types", (path, context.get("name"), None, None)),
+        (path, context.get("name"), None, None),
     )
-    context |= {"groups": groups, "group": group, "entry": entry}
+    context["entry"] = entry
     return templates.TemplateResponse(
         request, template, {**_base_context(request=request), **context}
     )
@@ -594,6 +603,12 @@ def html_type(request: Request, name: str):
 @router.get("/settings/sidebar", response_class=HTMLResponse)
 def html_sidebar_inventory(request: Request):
     return _page(request, "parts/sidebar_inventory.html")
+
+
+@router.get("/settings/menu", response_class=HTMLResponse)
+def html_menu(request: Request):
+    """The side bar's Settings entries, loaded again when the schema changes."""
+    return _page(request, "parts/settings_menu.html")
 
 
 @router.get("/settings/yaml", response_class=HTMLResponse)
