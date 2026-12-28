@@ -27,7 +27,8 @@ same `docker compose` command.
   (`mkdir data && sudo chown 1000:1000 data`).
 - To run as another user (`user:` in Compose), first give it the data:
   `docker compose run --rm --user root homebase chown -R 1234:1234 /data`.
-- Command line: `docker compose exec homebase homebase schema`.
+- Command line, with a [token](#tokens-for-collectors-and-cron) in
+  `HOMEBASE_TOKEN`: `docker compose exec -e HOMEBASE_TOKEN homebase homebase schema`.
 
 ## pip
 
@@ -163,9 +164,9 @@ as coming from another website. Caddy does; in nginx add
 `proxy_set_header X-Forwarded-Proto $scheme;`. nginx also needs
 `client_max_body_size 10m;` for photos.
 
-A remaining gap without a password is *DNS rebinding*: a hostile website points
-its own domain at your homebase. `HOMEBASE_ALLOWED_HOSTS` limits the names
-homebase answers to.
+With `HOMEBASE_LOGIN=off`, or before the password is set, one gap remains: *DNS
+rebinding*, where a hostile website points its own domain at your homebase.
+`HOMEBASE_ALLOWED_HOSTS` limits the names homebase answers to.
 
 ### Other machines
 

@@ -9,7 +9,7 @@ homebase keeps track of what runs in your homelab and how to look after it. You 
 
 ## What it does
 
-- **Inventory you define.** Entity types and their fields come from a [YAML file](docs/schema.md), not from the code. The example has services and hosts; you can add domains, subscriptions or anything else.
+- **Inventory you define.** Entity types and their fields come from a [YAML file](docs/schema.md), not from the code. The example has services, hosts and capabilities; you can add domains, subscriptions or anything else.
 - **Links between things.** A service points to its host, and the host page lists its services. Lists can be searched and filtered.
 - **A dependency graph**, read from left to right. Select a record to highlight what it depends on and what requires it.
 - **Documents.** You write on the finished page: no edit mode, no Save button. Type `/` for headings, boxes, tables and live lists from your inventory, `[[` to link a record. See [Writing](docs/writing.md).

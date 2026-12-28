@@ -129,7 +129,7 @@ entities:
       ip: { type: string }
 ```
 
-Name the relation fields after the entity types they point to. The "Link" button uses that name to fill in the form.
+Name the relation fields after the entity types they point to. A record of those types has a section for the junction with a "Link" button, also before anything is linked; the button uses that name to fill in the form.
 
 ## Assessments
 
