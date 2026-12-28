@@ -1,6 +1,6 @@
 [project]
 name = "homebase-server"
-version = "0.0.2-alpha"
+version = "0.2.0"
 description = "Asset management and documentation for your homelab"
 readme = "README.md"
 license = "MIT"
