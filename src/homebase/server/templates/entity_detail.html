@@ -201,12 +201,13 @@
         {% set linking = not rel.wildcard and other.junction and entity.name in (other.junction.left, other.junction.right) %}
         {% set prefill = {rel.field: "homebase://" ~ entity.name ~ "/" ~ item.id if rel.wildcard else item.id} %}
         {% set new_label = "Link" if linking else "New " ~ other.label | lower %}
-        {% if not ritems %}
-            {% set _ = nothing.append((rel, prefill, linking)) %}
+        {% if not ritems and not linking %}
+            {% set _ = nothing.append((rel, prefill)) %}
         {% else %}
         {% set cols = (other.list_columns if other.junction else other.list_columns[:4]) | reject("equalto", rel.field) | list or [other.display_field] %}
         <section class="section">
             <h2 class="section-label">{{ rel.heading }}</h2>
+            {% if ritems %}
             <div class="table-wrap">
                 <table class="data-table">
                     <thead>
@@ -245,6 +246,7 @@
                     </tbody>
                 </table>
             </div>
+            {% endif %}
             {% if other.successor and rel.field == other.successor.name %}{{ choose(rel) }}{% else %}
             <button type="button" class="bar-chip" data-action="new" data-kind="{{ rel.entity }}" data-prefill="{{ prefill | tojson | forceescape }}">
                 <i data-lucide="{{ 'link' if linking else 'plus' }}" class="icon"></i> {{ new_label }}
@@ -256,13 +258,13 @@
         {% if nothing %}
         <div class="add-line section">
             <span>Nothing linked yet:</span>
-            {% for rel, prefill, linking in nothing %}
+            {% for rel, prefill in nothing %}
             {% set other = schema_entities[rel.entity] %}
             {% if other.successor and rel.field == other.successor.name %}{{ choose(rel) }}{% else %}
-            {% set action = "Link" if linking else "New " ~ schema_entities[rel.entity].label | lower %}
+            {% set action = "New " ~ other.label | lower %}
             <button type="button" class="bar-chip" title="{{ action }}" aria-label="{{ action }} ({{ rel.heading }})"
                 data-action="new" data-kind="{{ rel.entity }}" data-prefill="{{ prefill | tojson | forceescape }}">
-                <i data-lucide="{{ 'link' if linking else 'plus' }}" class="icon"></i> {{ rel.heading }}
+                <i data-lucide="plus" class="icon"></i> {{ rel.heading }}
             </button>
             {% endif %}
             {% endfor %}

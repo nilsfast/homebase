@@ -186,3 +186,27 @@ def test_successor_and_predecessors(base_url: str) -> None:
         entity = Schema({"entities": {"thing": own | more}}).get_entity("thing")
         assert entity.successor is None and not entity.relation_fields
         assert entity.fields["successor"].type.value == "string"
+
+
+def test_a_connection_type_without_links_has_its_section(
+    base_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import yaml
+
+    from homebase.core.config import SCHEMA_PATH, schema
+    from homebase.core.schema import Schema
+
+    raw = yaml.safe_load(SCHEMA_PATH.read_text())
+    raw["entities"]["zz_cable"] = {
+        "label": "Cable",
+        "junction": {"left": "host", "right": "service"},
+        "fields": {
+            "a": {"type": "relation", "target": "host"},
+            "b": {"type": "relation", "target": "service"},
+        },
+    }
+    host = _make(base_url, "host", name="zz-cabled")
+    monkeypatch.setattr(schema, "__dict__", Schema(raw).__dict__)
+    page = _get(f"{base_url}/inventory/host/{host}")
+    section = page[page.index('<h2 class="section-label">Cables</h2>') :]
+    assert 'data-kind="zz_cable"' in section[: section.index("</section>")]
