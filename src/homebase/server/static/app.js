@@ -513,7 +513,8 @@ async function editTags() {
         await saveValue(url, field, value, label, undo);
         // The badge that was used is gone or new: keep the keyboard next to it.
         if (document.activeElement === document.body) {
-            document.querySelector('#main-content [aria-label="Edit tags"], #main-content .record-menu')?.focus({ preventScroll: true });
+            const next = (at) => document.querySelector(`#main-content ${at}`);
+            (next('[aria-label="Edit tags"]') || next(".record-menu"))?.focus({ preventScroll: true });
         }
     };
     pick({

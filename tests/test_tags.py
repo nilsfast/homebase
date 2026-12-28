@@ -18,6 +18,10 @@ entities:
     assessment: {of: zz_box}
     sections:
       q: {fields: {answer: string}}
+  zz_flat:
+    fields:
+      name: string
+      hot: {type: boolean, label: Hot, display: chips}
 """
 
 
@@ -38,6 +42,12 @@ def test_record_page_and_settings(tmp_path: Path) -> None:
         url = f"/inventory/zz_box/{box}"
         page = call(url)[1]
         assert "record-tags" not in page and "Add Criticality" not in page
+
+        # The same for a field of a type without sections.
+        flat = call(f"{api}/zz_flat", {"name": "zz-flat", "hot": True}, "POST")[1]
+        page = call(f"/inventory/zz_flat/{flat['id']}")[1]
+        assert ">Hot</button>" in page and 'data-tags="[&#34;hot&#34;]"' in page
+        assert "<dt>Hot</dt>" not in page
 
         # Stored on an assessment from before: kept, and in nobody's way.
         old = {"subject": box, "assessed_on": "2026-01-01", "zz_crit": True}

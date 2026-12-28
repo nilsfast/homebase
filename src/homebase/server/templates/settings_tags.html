@@ -10,9 +10,9 @@
         <label class="fact"><span><code>{{ tname }}</code></span>
             <input type="text" value="{{ (data.tags[tname] or {}).get("label") or "" }}" placeholder="{{ tname.replace("_", " ").title() }}" autocomplete="off" {{ c.attrs(["tags", tname, "label"], "Label") }}>
         </label>
-        {{ c.area(["tags", tname, "options"], "Values", t.options | join("\n"), kind="lines", hint="Optional, one per line: High, Medium, Low") }}
         {{ c.order(["tags", tname], t.label, loop.first, loop.last) }}
         {{ c.button("remove", ["tags", tname], "Remove " ~ t.label, icon="trash-2") }}
+        {{ c.area(["tags", tname, "options"], "Values", t.options | join("\n"), kind="lines", hint="Optional, one per line: High, Medium, Low") }}
     </li>
     {% endfor %}
 </ul>
