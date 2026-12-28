@@ -7,7 +7,7 @@ import sys
 import time
 from pathlib import Path
 from typing import NoReturn
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlsplit
 
 from homebase.core.schema import parse_text
 from rich.console import Console
@@ -24,7 +24,16 @@ _DEFAULT_API_URL = os.environ.get(
     "HOMEBASE_API_URL", f"http://localhost:{_DEFAULT_PORT}/api"
 )
 
-_STATIC_COMMANDS = {"serve", "schema", "sync", "export", "note", "timeline"}
+_STATIC_COMMANDS = {
+    "serve",
+    "schema",
+    "sync",
+    "export",
+    "note",
+    "timeline",
+    "password",
+}
+_token = ""  # sent as a header, never printed
 # Query parameters of the list endpoint that are not field filters
 _PAGING_PARAMS = ("q", "limit", "offset")
 _OUTPUT_FORMATS = ("wide", "json", "yaml", "name")
@@ -110,6 +119,9 @@ def _error_detail(body: str) -> str:
     return str(detail)
 
 
+_HOW_TO_LOG_IN = "Set HOMEBASE_TOKEN to a token from Settings, Tokens."
+
+
 def _request(
     method: str, url: str, body: dict | None = None, timeout: float = 30
 ) -> bytes:
@@ -119,22 +131,37 @@ def _request(
 
     class Redirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, headers, newurl):
+            old, new = urlsplit(req.full_url), urlsplit(newurl)
+            if new.path.endswith(("/login", "/setup")):  # never save that page
+                _die(f"{req.full_url} asks for a login. {_HOW_TO_LOG_IN}")
             # urllib would turn a POST into a GET, drop the data and "succeed".
             if req.get_method() != "GET":
                 _die(
                     f"{req.full_url} redirects to {newurl}; nothing was sent. "
                     "Put the final address in --api."
                 )
-            return super().redirect_request(req, fp, code, msg, headers, newurl)
+            follow = super().redirect_request(req, fp, code, msg, headers, newurl)
+            # The token only goes where it was meant to go (or there by https).
+            same = new.netloc == old.netloc and new.scheme in (old.scheme, "https")
+            if follow and same and _token:
+                follow.add_unredirected_header("Authorization", f"Bearer {_token}")
+            return follow
 
     opener = urllib.request.build_opener(Redirect)
     data = json.dumps(body).encode() if body is not None else None
     headers = {"Content-Type": "application/json"} if data else {}
     try:
         req = urllib.request.Request(url, data=data, method=method, headers=headers)
+        if _token:  # "unredirected": urllib must not copy it to another host
+            req.add_unredirected_header("Authorization", f"Bearer {_token}")
         with opener.open(req, timeout=timeout) as resp:
             return resp.read()
     except urllib.error.HTTPError as e:
+        if e.code == 401:
+            refused = "the token was not accepted (wrong or revoked)"
+            _die(f"HTTP 401: {refused if _token else _HOW_TO_LOG_IN}")
+        if e.code == 403 and _token:
+            _die("HTTP 403: this token may not do that (a sync token only syncs)")
         _die(f"HTTP {e.code}: {_error_detail(e.read().decode(errors='replace'))}")
     except (OSError, ValueError, http.client.HTTPException) as e:
         _die(f"cannot reach {url}: {getattr(e, 'reason', e)}")
@@ -661,6 +688,35 @@ def _add_export_parser(sub: argparse._SubParsersAction) -> None:
     )
 
 
+def cmd_password(args: argparse.Namespace) -> None:
+    from getpass import getpass
+
+    from homebase.server.auth import Damaged, Store, password_problem, verify
+
+    db: Path = args.db
+    if not db.is_file():
+        _die(f"there is no database at {db}; give its path with --db")
+    store = Store(db.parent / "auth.json")
+    try:
+        reader = store.read()["reader"]
+        password = getpass("New owner password: ")
+        if problem := password_problem(password):
+            _die(problem)
+        if getpass("Again: ") != password:
+            _die("the two passwords are not the same")
+        if reader and verify(password, reader):
+            _die("that is the reader password; choose another one")
+        store.reset_password(password)
+        if hasattr(os, "geteuid") and os.geteuid() == 0:  # the server must read it
+            owner = db.stat()
+            os.chown(store.path, owner.st_uid, owner.st_gid)
+    except Damaged as e:
+        _die(str(e))
+    except OSError as e:
+        _die(f"cannot write {store.path}: {e.strerror}")
+    _console.print("Password changed. All owner logins have ended; tokens still work.")
+
+
 def cmd_note(args: argparse.Namespace) -> None:
     body = {"text": args.text, "record": args.record}
     result = _api_request("POST", f"{args.api.rstrip('/')}/note", body)
@@ -696,6 +752,27 @@ def _add_timeline_parsers(sub: argparse._SubParsersAction) -> None:
 
 
 # Entry point
+
+
+def _take_token() -> str:
+    """--token anywhere on the line, else HOMEBASE_TOKEN. Taken out of argv, so
+    that no message of argparse can repeat it."""
+    token = os.environ.get("HOMEBASE_TOKEN", "")
+    rest = sys.argv[1:]
+    i = 0
+    while i < len(rest) and rest[i] != "--":
+        if rest[i] == "--token" and i + 1 < len(rest):
+            token = rest[i + 1]
+            del rest[i : i + 2]
+        elif rest[i].startswith("--token="):
+            token = rest.pop(i).removeprefix("--token=")
+        else:
+            i += 1
+    sys.argv[1:] = rest
+    token = token.strip()
+    if not all("!" <= c <= "~" for c in token):
+        _die("the token is not valid (it has spaces or unusual characters)")
+    return token
 
 
 def _peek_argv() -> tuple[str, str | None]:
@@ -735,11 +812,20 @@ def main() -> None:
 
 
 def _run() -> None:
+    global _token
+    _token = _take_token()
     api_url, first_pos = _peek_argv()
 
     parser = argparse.ArgumentParser(
         prog="homebase",
         description="Homebase: homelab documentation and inventory tool.",
+        allow_abbrev=False,  # "--tok x" must not be a second way to give the token
+    )
+    parser.add_argument(
+        "--token",
+        metavar="TOKEN",
+        help="Token from Settings, Tokens. Better set HOMEBASE_TOKEN: other users "
+        "of this machine can see the command line.",
     )
     parser.add_argument(
         "--api",
@@ -756,6 +842,14 @@ def _run() -> None:
     _add_sync_parser(sub)
     _add_export_parser(sub)
     _add_timeline_parsers(sub)
+    p = sub.add_parser("password", help="Set a new owner password on this machine.")
+    p.add_argument(
+        "--db",
+        type=Path,
+        default=Path(_DEFAULT_DB),
+        metavar="FILE",
+        help="The database; auth.json is next to it (default: %(default)s).",
+    )
 
     schema_data: dict = {}
 
@@ -776,6 +870,8 @@ def _run() -> None:
         cmd_sync(args)
     elif args.command == "export":
         cmd_export(args)
+    elif args.command == "password":
+        cmd_password(args)
     elif args.command == "note":
         cmd_note(args)
     elif args.command == "timeline":

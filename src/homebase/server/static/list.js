@@ -130,7 +130,7 @@ async function afterRemoval(at) {
 const rowIndex = (el) => [...document.querySelectorAll(".deleted-row")].indexOf(el.closest(".deleted-row"));
 
 /** The one question in the app: this cannot be undone. The safe answer has the focus. */
-export function askForGood(title, text, yes) {
+export function askForGood(title, text, yes, label = "Delete for good") {
     const before = document.activeElement;
     const dialog = h("dialog", { class: "picker confirm", "aria-label": title },
         h("form", { method: "dialog" },
@@ -138,7 +138,7 @@ export function askForGood(title, text, yes) {
             h("p", {}, text),
             h("div", { class: "confirm-actions" },
                 h("button", { class: "btn", autofocus: true }, "Keep"),
-                h("button", { class: "btn btn-danger", value: "yes" }, "Delete for good"))));
+                h("button", { class: "btn btn-danger", value: "yes" }, label))));
     dialog.addEventListener("close", () => {
         dialog.remove();
         before?.isConnected && before.focus({ preventScroll: true });
@@ -185,4 +185,43 @@ Object.assign(actions, {
         askForGood(`Delete ${things} for good?`, `${lost}. This cannot be undone. Checkpoints and backups made earlier still contain them.`,
             () => purge(`/api/deleted?before=${el.dataset.before}`, 0, `${things} deleted for good`));
     },
+});
+
+/* ── Settings, "Access" ── */
+
+async function access(url, options, done) {
+    try {
+        const answer = await api(url, options);
+        if (done) toast(done);
+        await refreshPage();
+        return answer;
+    } catch (error) { toast(error.message); }
+}
+
+document.addEventListener("submit", async (e) => {
+    const form = e.target.closest("form[data-access]");
+    if (!form) return;
+    e.preventDefault();
+    const problem = form.querySelector(".form-error");
+    problem.textContent = "";
+    try {
+        const answer = await api(form.dataset.access, { method: "POST", body: Object.fromEntries(new FormData(form)) });
+        form.reset();
+        if (answer.token) {
+            const box = form.parentElement.querySelector(".token-new");
+            box.querySelector("code").textContent = answer.token;
+            box.hidden = false;
+        } else toast(form.dataset.done);
+        await refreshPage();
+    } catch (error) { problem.textContent = error.message; }
+});
+
+Object.assign(actions, {
+    "remove-reader": () => access("/api/access/reader", { method: "DELETE" }, "Reader password removed"),
+    "logout-everywhere": async () => {
+        if (await access("/api/access/logout-everywhere", { method: "POST" })) location.href = "/login";
+    },
+    "copy-token": (el) => copy(el.parentElement.querySelector("code").textContent),
+    revoke: (el) => askForGood(`Revoke ${el.dataset.name}?`, "Whatever uses this token is refused from now on. This cannot be undone.",
+        () => access(`/api/access/tokens/${el.dataset.id}`, { method: "DELETE" }, "Token revoked"), "Revoke"),
 });

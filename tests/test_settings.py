@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.conftest import log_in
 
 SCHEMA = """\
 entities:
@@ -84,7 +85,7 @@ def running(tmp_path: Path, text: str) -> Iterator[Call]:
         deadline = time.monotonic() + 10
         while True:
             try:
-                call("/api/schema")
+                log_in(f"http://127.0.0.1:{port}")
                 break
             except urllib.error.URLError:
                 assert process.poll() is None and time.monotonic() < deadline

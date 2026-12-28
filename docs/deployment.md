@@ -1,11 +1,8 @@
 # Running homebase
 
-**homebase has no login.** Whoever can reach it can read, change and delete
-everything. That includes the schema and the checkpoints: they can change your
-record types, restore an earlier state and delete checkpoints. Out of the box it
-is only reachable from the machine it runs on.
-Keep it that way, or put a login or a private network (VPN) in front of it.
-Never expose it to the internet.
+homebase has a login. Out of the box it is also only reachable from the machine
+it runs on. It is made for a home network or a private network (VPN): do not
+expose it to the internet.
 
 ## Docker Compose
 
@@ -53,6 +50,74 @@ Run `~/homebase/bin/homebase serve` in the folder that should hold your files. O
 the first start it creates `schema.yaml` from the [example](../schema.yaml). A
 schema named with `--schema` or `HOMEBASE_SCHEMA_PATH` must exist.
 
+## Login
+
+**First start:** every page leads to `/setup`, where you choose the owner
+password (at least 10 characters). Whoever opens it first chooses it, so do this
+before you make homebase reachable from other machines. To set it without the
+page, start with `HOMEBASE_PASSWORD`; it only counts while there is no password.
+
+**Updating an existing installation:** after the update you see `/setup` once.
+No data changes. Then [make tokens](#tokens-for-collectors-and-cron) for
+collectors, export jobs and your own command line: without one they get
+"HTTP 401".
+
+| Who | Gets |
+| --- | --- |
+| Owner password | Everything |
+| Reader password (optional) | The plain reader view under `/handbook`: the handbook, print, PDF and photos, and from there every document and record, also ones the handbook does not link to. Nothing can be changed. Give it to family |
+| Token `full` | What the command line needs: everything except passwords and tokens |
+| Token `sync` | `homebase sync` only |
+
+Passwords are changed under Settings, "Login", which also has "Log out
+everywhere". A login lasts 30 days after the last visit. After a few wrong
+passwords, further attempts have to wait a few minutes.
+
+Passwords, logins and tokens are in `auth.json` next to the database, as hashes
+only. It is not part of checkpoints or exports, so a restore never brings back an
+old password or a revoked token. If the file is damaged, homebase stays locked
+until you repair it, or delete it and choose a new password (tokens have to be
+made again).
+
+### Forgotten password
+
+On the machine homebase runs on, as the user it runs as:
+
+```bash
+homebase password --db data/db.json        # pip
+docker compose exec homebase homebase password  # Compose
+```
+
+This sets a new owner password and ends all owner logins. Tokens keep working;
+revoke those you do not know under Settings, "Tokens".
+
+### Tokens for collectors and cron
+
+Settings, "Tokens", "New token". The value is shown once. Give it to the command
+line as `HOMEBASE_TOKEN`, preferably from a file only the job's user can read:
+
+```bash
+# /etc/homebase-token, mode 0600
+HOMEBASE_TOKEN=hb_...
+```
+
+`--token` works too, but other users of the machine can see command lines. A
+collector needs a `sync` token, the [PDF export](#a-pdf-of-the-handbook-every-week)
+a `full` one. This also applies on the homebase machine itself and in
+`docker compose exec`.
+
+### Your own login instead
+
+If a proxy in front of homebase already checks who is there, start it with
+`HOMEBASE_LOGIN=off`. Then whoever reaches homebase itself can change everything.
+The only values are `on` (default) and `off`.
+
+### https
+
+Over plain http, passwords and the login cookie cross the network unencrypted.
+Keep to your own network or VPN, or put a [reverse proxy](#https-reverse-proxy)
+with https in front.
+
 ## Settings
 
 | Option | Environment variable | Default | In the Docker image |
@@ -63,22 +128,22 @@ schema named with `--schema` or `HOMEBASE_SCHEMA_PATH` must exist.
 | `serve --db` | `HOMEBASE_DB_PATH` | `data/db.json` | `/data/db.json` |
 | `--api` | `HOMEBASE_API_URL` | `http://localhost:8000/api` | same |
 | | `HOMEBASE_ALLOWED_HOSTS` | not set: any name | not set |
+| | `HOMEBASE_LOGIN` | `on` | `on` |
+| | `HOMEBASE_PASSWORD` | not set: [`/setup`](#login) | not set |
+| `--token` | `HOMEBASE_TOKEN` | not set | not set |
 
 `HOMEBASE_ALLOWED_HOSTS` is a comma-separated list of the names you open
 homebase under, without port, for example `homebase.home.arpa,192.168.1.10`.
 `localhost` and `127.0.0.1` always work.
 
-## A login in front: reverse proxy
+## https: reverse proxy
 
-[Caddy](https://caddyserver.com) on the same machine, with homebase left on
-`127.0.0.1`. Create the password hash with `caddy hash-password`.
+A proxy is optional. It gives you https and a name. [Caddy](https://caddyserver.com)
+on the same machine, with homebase left on `127.0.0.1`:
 
 ```caddyfile
 homebase.home.arpa {
     tls internal
-    basic_auth {
-        alex PASTE_THE_HASH_HERE
-    }
     reverse_proxy 127.0.0.1:8000
 }
 ```
@@ -86,35 +151,34 @@ homebase.home.arpa {
 `tls internal` uses Caddy's own certificate authority; your devices warn until
 you trust it.
 
-homebase refuses changes that a browser sends from another website. For that,
-the proxy must pass the original `Host` header on. Caddy does; in nginx add
-`proxy_set_header Host $http_host;`. nginx also needs
+homebase believes a proxy's `X-Forwarded-Proto` (the login cookie is then
+"Secure") and `X-Forwarded-For` (wrong passwords are counted per client) only
+from `127.0.0.1`. If the proxy connects from another address, for example to a
+Docker container, name it in `FORWARDED_ALLOW_IPS`. Never use `*` if anybody can
+reach homebase without the proxy.
+
+The proxy must pass the original `Host` header on, or homebase refuses changes
+as coming from another website. Caddy does; in nginx add
+`proxy_set_header Host $http_host;`, and
+`proxy_set_header X-Forwarded-Proto $scheme;`. nginx also needs
 `client_max_body_size 10m;` for photos.
 
-A remaining gap is *DNS rebinding*: a hostile website points its own domain at
-your homebase and then looks like the same site to your browser. A proxy that
-only answers to its own name stops this. Without a proxy, set
-`HOMEBASE_ALLOWED_HOSTS`.
+A remaining gap without a password is *DNS rebinding*: a hostile website points
+its own domain at your homebase. `HOMEBASE_ALLOWED_HOSTS` limits the names
+homebase answers to.
 
-### Other machines and the command line
+### Other machines
 
-The `homebase` command **cannot log in**: it has no option for a user name or
-password, so `sync`, `export` and the other commands do not get through
-`basic_auth`. Either:
+For the command line and [Docker hosts running the collector](collector.md),
+publish homebase on your home or private network:
 
-- run them on the homebase machine, where `http://localhost:8000/api` skips the
-  proxy, or
-- for other machines, such as [Docker hosts running the collector](collector.md),
-  publish homebase on a private network only and use that address:
+```yaml
+ports:
+  - "127.0.0.1:8000:8000"
+  - "100.64.0.1:8000:8000" # this machine's VPN address (Tailscale, WireGuard)
+```
 
-  ```yaml
-  ports:
-    - "127.0.0.1:8000:8000"
-    - "100.64.0.1:8000:8000" # this machine's VPN address (Tailscale, WireGuard)
-  ```
-
-  With pip: `homebase serve --host 100.64.0.1`. Everyone on that network then
-  has full access without a password, so keep it to your own machines.
+With pip: `homebase serve --host 100.64.0.1`.
 
 ## Changing the schema
 
@@ -196,17 +260,20 @@ docker compose start
 ## Backups
 
 Three things: the database, the folder `files/` next to it (your photos) and
-your `schema.yaml`. All can be copied while homebase is running. Checkpoints do
+your `schema.yaml`. All can be copied while homebase is running. Also copy
+`auth.json` next to the database if you want to keep passwords and tokens;
+without it you choose a new password at `/setup` after a restore. Checkpoints do
 not copy photos; they never change, so a backup only ever has to add the new
 ones. Photos that no text shows any more stay in the folder.
 
 ```bash
 # pip
-cp -r data/db.json data/files schema.yaml /path/to/backups/
+cp -r data/db.json data/files data/auth.json schema.yaml /path/to/backups/
 
 # Compose
 docker compose cp homebase:/data/db.json /path/to/backups/db.json
 docker compose cp homebase:/data/files /path/to/backups/
+docker compose cp homebase:/data/auth.json /path/to/backups/
 cp schema.yaml /path/to/backups/
 ```
 
@@ -247,6 +314,8 @@ Description=Export the homebase handbook as PDF
 [Service]
 Type=oneshot
 User=alex
+# A token with scope full, see "Tokens for collectors and cron"
+EnvironmentFile=/etc/homebase-token
 ExecStart=/home/alex/homebase/bin/homebase export /home/alex/Sync/handbook.pdf
 # After a reboot this may run before homebase is up: try again.
 Restart=on-failure
@@ -278,8 +347,10 @@ journalctl -u homebase-export.service          # see what happened
 Or with cron (`crontab -e`), Mondays at 06:00:
 
 ```cron
-0 6 * * 1 /home/alex/homebase/bin/homebase export /home/alex/Sync/handbook.pdf >/dev/null
+0 6 * * 1 . /home/alex/.homebase-token; export HOMEBASE_TOKEN; /home/alex/homebase/bin/homebase export /home/alex/Sync/handbook.pdf >/dev/null
 ```
+
+`/home/alex/.homebase-token` holds the line `HOMEBASE_TOKEN=hb_...`, mode 0600.
 
 ### With Compose
 
@@ -295,11 +366,12 @@ folder that holds `docker-compose.yaml`):
 
 ```ini
 WorkingDirectory=/opt/homelab-docs
-ExecStart=/usr/bin/docker compose exec -T homebase homebase export /export/handbook.pdf
+EnvironmentFile=/etc/homebase-token
+ExecStart=/usr/bin/docker compose exec -T -e HOMEBASE_TOKEN homebase homebase export /export/handbook.pdf
 ```
 
 The cron line becomes:
 
 ```cron
-0 6 * * 1 cd /opt/homelab-docs && docker compose exec -T homebase homebase export /export/handbook.pdf >/dev/null
+0 6 * * 1 . /home/alex/.homebase-token; export HOMEBASE_TOKEN; cd /opt/homelab-docs && docker compose exec -T -e HOMEBASE_TOKEN homebase homebase export /export/handbook.pdf >/dev/null
 ```

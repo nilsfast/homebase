@@ -24,7 +24,7 @@ homebase keeps track of what runs in your homelab and how to look after it. You 
 - **A start page** with the handbook, a report of all checks and charts of your choice.
 - **Web interface, JSON API and command line.** All use the same data.
 
-There are no user accounts. See the [roadmap](ROADMAP.md) for plans and known bugs.
+There are no user accounts, only an owner password and an optional reader password. See the [roadmap](ROADMAP.md) for plans and known bugs.
 
 ## Install and run
 
@@ -65,12 +65,14 @@ Either way, open <http://localhost:8000> on the same machine. To reach it from e
 | `serve --db` | `HOMEBASE_DB_PATH` | `data/db.json` |
 | `--api` | `HOMEBASE_API_URL` | `http://localhost:8000/api` |
 | | `HOMEBASE_ALLOWED_HOSTS` | not set: any name is accepted |
+| | `HOMEBASE_PASSWORD`, `HOMEBASE_LOGIN` | see [Login](docs/deployment.md#login) |
+| `--token` | `HOMEBASE_TOKEN` | not set |
 
 `HOMEBASE_ALLOWED_HOSTS` is a comma-separated list of the names you open homebase under, without port. `localhost` and `127.0.0.1` always work. The Docker image has its own defaults, listed in [Running homebase](docs/deployment.md#settings).
 
 ### Before you rely on it
 
-- **There is no login.** Anyone who can reach the port can read, change and delete everything. Keep it on `127.0.0.1`, or put a login or a private network in front of it. Do not expose it to the internet.
+- **Choose a password on the first start.** The first visit leads to `/setup`. Under Settings, "Login", you can add a second password that only opens the handbook. homebase is made for a home or private network: do not expose it to the internet. [More](docs/deployment.md#login).
 - **Do not store passwords in it.** Write down where the password manager is and how to get in, not the passwords.
 - **Back up the database and your `schema.yaml`.** Everything you enter is in one file, `data/db.json` (`/data/db.json` in Docker). It can be copied while homebase runs. Checkpoints are on the same disk and are no backup.
 - **Keep a copy of the handbook somewhere else.** A PDF that only exists on the server is lost with the server.
@@ -92,7 +94,7 @@ homebase export --html handbook.html
 
 ## Command line
 
-The commands talk to a running server and follow its schema, so your own entity types show up as commands. After a pip install, the command is `.venv/bin/homebase`; with Compose, put `docker compose exec homebase` in front.
+The commands talk to a running server and follow its schema, so your own entity types show up as commands. After a pip install, the command is `.venv/bin/homebase`; with Compose, put `docker compose exec -e HOMEBASE_TOKEN homebase` in front. The commands need a token from Settings, "Tokens", in the variable `HOMEBASE_TOKEN`; `homebase password` sets a forgotten owner password.
 
 ```bash
 homebase schema                                  # which entity types exist
