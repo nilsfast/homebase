@@ -13,12 +13,15 @@ collector ── JSON ───────┘                     └─ Databa
 | `core/` | Schema and validation, storage, safe Markdown, configuration |
 | `core/checkpoints.py` | Earlier states of database and schema as plain files |
 | `core/schema_edit.py` | Changes the schema text and keeps its formatting |
+| `server/api.py` | The app, its routers and the [guard](#cross-site-guard) |
 | `server/settings.py` | The Settings pages and their API |
 | `server/auth.py` | The login: passwords, sessions, tokens, who may ask for what |
 | `server/static/settings.js` | The schema forms, the YAML editor, the checkpoint buttons |
 | `server/inventory.py` | Record pages, search and JSON API |
 | `server/docs.py` | Document pages and the API the editor saves through |
 | `server/doctext.py` | Content items to Markdown with commands, and back |
+| `server/files.py` | Uploads and serves [pictures](#pictures) |
+| `server/trash.py` | The page "Recently deleted" |
 | `server/static/app.js` | Command palette, pickers, editing a record in place, new record and delete with Undo |
 | `server/static/editor.js` | The document editor, on CodeMirror 6 |
 | `server/blocks.py` | Renders document content, live tables and record fields |
@@ -281,6 +284,7 @@ FastAPI serves interactive API documentation at `/docs`. That page loads its scr
 | `GET /handbook/print` | Printable page; 404 without a handbook |
 | `GET /handbook.pdf` | PDF; 501 if WeasyPrint or Pango is missing |
 | `POST /api/export/recorded` | Note that an export was saved |
+| `POST /api/files`, `GET /files/{name}` | Upload and serve [pictures](#pictures) |
 | `GET`, `POST /login`, `/setup`, `POST /logout` | The login's forms |
 | `GET /health` | `ok` if the database can be read; for the Docker `HEALTHCHECK` |
 | `GET /settings/login`, `/settings/tokens` | Settings, "Access", HTML |

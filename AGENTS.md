@@ -6,8 +6,8 @@ setup without them. Anything the second group reads must be plain language and
 must work when the server is gone (print, PDF).
 
 FastAPI + Jinja2 + htmx + TinyDB, Python 3.14, managed with uv. There is no
-JavaScript build step: `static/app.js` and `static/editor.js` are plain ES
-modules. Only `static/codemirror.js` is built, see `vendor/codemirror/`.
+JavaScript build step: the scripts in `server/static/` are served as written.
+Only `codemirror.js` is built there, see `vendor/codemirror/`.
 
 ## Commands
 
@@ -33,10 +33,12 @@ tests, experiments or migrations against it; pass `--db` or set
   (the `schema`, `db`, `templates` singletons)
 - `src/homebase/server/`: `inventory.py`, `docs.py`, `blocks.py`,
   `handbook.py`, `export.py`, `checks.py`, `home.py`, `sync.py`, `helpers.py`,
-  `settings.py`, `assessments.py`, `auth.py` (login); `core/checkpoints.py`, `core/schema_edit.py`
+  `settings.py`, `assessments.py`, `auth.py` (login), `api.py` (the app and its
+  request guard), `doctext.py`, `files.py` (photos), `graph.py`, `graphics.py`,
+  `timeline.py`, `trash.py`; `core/checkpoints.py`, `core/schema_edit.py`
 - `src/homebase/collector.py`: reads Docker on a host
-- `src/homebase/cli/cli.py`: `serve`, `sync`, `export`, and entity commands
-  built from the server's schema
+- `src/homebase/cli/cli.py`: `serve`, `sync`, `export`, `note`, `timeline`,
+  `password`, and entity commands built from the server's schema
 
 Read `docs/architecture.md` before changing request flow or storage,
 `docs/schema.md` before touching the schema format, and `ROADMAP.md` for known

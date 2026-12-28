@@ -25,6 +25,20 @@ The first release is 0.2.0, set by a `Release-As: 0.2.0` line in the commit that
 added release-please. Its changelog starts after the tag `v0.0.2`. If the pull
 request proposes something else, see [Forcing a version](#forcing-a-version).
 
+## After the first release
+
+Once `homebase-server` 0.2.0 is on PyPI, change these:
+
+- `README.md`, "Install and run": remove the placeholder paragraph; install from
+  PyPI.
+- `docs/deployment.md`, "pip": remove "package on PyPI is only a placeholder";
+  `pip install 'homebase-server[pdf]'`, without `git`.
+- `docs/collector.md`, "Running it every 15 minutes": the same for
+  `uv tool install`.
+- `ROADMAP.md`: remove "The PyPI package does not contain the app" (and the
+  "Known bugs" heading if it is then empty).
+- This file: remove this section and the paragraph "The first release is 0.2.0".
+
 ## Commit messages
 
 | Prefix | Next version (before 1.0) | In the changelog |

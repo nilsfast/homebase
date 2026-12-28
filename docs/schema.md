@@ -80,7 +80,7 @@ Older schemas can put `fields` directly under the entity type instead. Such a ty
 
 Field names must be unique within an entity type, across all its sections. If two sections use the same name, the later one replaces the earlier one.
 
-Some names are taken, and homebase refuses the schema if you use them: fields called `id`, `q`, `limit` or `offset` or starting with `_`; entity types called `document`, starting with `_`, or containing anything but letters, digits, `-` and `_`; tags called `name` or `description`. An entity type called `serve`, `schema`, `sync`, `export`, `note` or `timeline` gets no commands of its own.
+Some names are taken, and homebase refuses the schema if you use them: fields called `id`, `q`, `limit` or `offset` or starting with `_`; entity types called `document`, starting with `_`, or containing anything but letters, digits, `-` and `_`; tags called `name` or `description`. An entity type called `serve`, `schema`, `sync`, `export`, `note`, `timeline` or `password` gets no commands of its own.
 
 ### Ready-made sections
 
@@ -129,7 +129,7 @@ entities:
       ip: { type: string }
 ```
 
-Name the relation fields after the entity types they point to. The "Link" button uses that name to fill in the form.
+Name the relation fields after the entity types they point to. A record of those types has a section for the junction with a "Link" button, also before anything is linked; the button uses that name to fill in the form.
 
 ## Assessments
 

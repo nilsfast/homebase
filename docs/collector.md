@@ -242,12 +242,12 @@ printed, and cron only tells you about them if it can send mail.
 
 A collector that stops working leaves old data that looks current.
 
-- The home page shows **last synced** for each host. An old time means the
-  collector on that host is not getting through.
+- The start page shows when each host was last synced. After two days without a
+  sync this is an urgent task on the Checks page.
 - A failed run exits with a non-zero code and says why. With systemd,
   `systemctl --failed` lists it, and you can add `OnFailure=` to the service to
   get a notification.
-- Warnings do not fail a run: the exit code is still 0. They are printed and the
-  home page lists them for that host.
+- Warnings do not fail a run: the exit code is still 0. They are printed, and the
+  Checks page lists them for that host.
 - A machine that is off cannot report anything, so check "last synced" from time
   to time.
