@@ -21,6 +21,7 @@ from homebase.server.blocks import (
     render_blocks,
     validate_block,
 )
+from homebase.server.files import embed_pictures
 from homebase.server.graphics import chart_html
 from homebase.server.handbook import count_todos, get_handbook
 
@@ -223,7 +224,7 @@ def render_print_html() -> str | None:
         records=records,
         collected=_collected(now),
     )
-    return _paper_links(page)
+    return embed_pictures(_paper_links(page))
 
 
 def _pdf(page: str) -> bytes:

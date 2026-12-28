@@ -88,7 +88,8 @@ you trust it.
 
 homebase refuses changes that a browser sends from another website. For that,
 the proxy must pass the original `Host` header on. Caddy does; in nginx add
-`proxy_set_header Host $http_host;`.
+`proxy_set_header Host $http_host;`. nginx also needs
+`client_max_body_size 10m;` for photos.
 
 A remaining gap is *DNS rebinding*: a hostile website points its own domain at
 your homebase and then looks like the same site to your browser. A proxy that
@@ -194,24 +195,29 @@ docker compose start
 
 ## Backups
 
-Two things: the database and your `schema.yaml`. The database can be copied
-while homebase is running.
+Three things: the database, the folder `files/` next to it (your photos) and
+your `schema.yaml`. All can be copied while homebase is running. Checkpoints do
+not copy photos; they never change, so a backup only ever has to add the new
+ones. Photos that no text shows any more stay in the folder.
 
 ```bash
 # pip
-cp data/db.json schema.yaml /path/to/backups/
+cp -r data/db.json data/files schema.yaml /path/to/backups/
 
 # Compose
 docker compose cp homebase:/data/db.json /path/to/backups/db.json
+docker compose cp homebase:/data/files /path/to/backups/
 cp schema.yaml /path/to/backups/
 ```
 
-To restore with pip, stop homebase, copy `db.json` back to `data/` and start it
-again. With Compose:
+`files/` appears with the first photo; before that, leave it out. To restore
+with pip, stop homebase, copy `db.json` and `files/` back to `data/` and start
+it again. With Compose:
 
 ```bash
 docker compose stop
 docker compose run --rm -T homebase sh -c 'cat > /data/db.json' < /path/to/backups/db.json
+docker compose cp /path/to/backups/files homebase:/data/
 docker compose start
 ```
 

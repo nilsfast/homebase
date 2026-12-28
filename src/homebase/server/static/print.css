@@ -22,6 +22,11 @@ h2.title { font-size: 1.6rem; margin-top: 0; padding-bottom: .2em; border-bottom
 p, li { orphans: 3; widows: 3; }
 a { color: inherit; }
 img { max-width: 100%; max-height: 220mm; }
+.photo, .photo img, .photo-caption, .photo-missing { display: block; }
+.photo { break-inside: avoid; margin: .4em 0; }
+.photo img { max-height: 120mm; }
+.photo-caption { font-size: .9em; }
+.photo-missing { border: .5pt dashed #999; padding: .6em; }
 pre, code { font-family: monospace; font-size: .92em; }
 pre { white-space: pre-wrap; background: #f3f3f3; padding: .6em; }
 .block-text { white-space: pre-wrap; }

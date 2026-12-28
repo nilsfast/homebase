@@ -114,9 +114,16 @@ function inlinePreview(view) {
                 } else if (name === "Image") {
                     const url = node.node.getChild("URL");
                     const src = url && doc.sliceString(url.from, url.to);
-                    if (src && /^(https?:\/\/|\/)/.test(src) && !touched(node.from, node.to)) {
+                    const photo = src?.startsWith("/files/");
+                    // A photo stays in sight while its caption is typed.
+                    if (src && /^(https?:\/\/|\/)/.test(src) && (photo || !touched(node.from, node.to))) {
                         const alt = text().slice(2).split("]")[0];
-                        add(Decoration.replace({ widget: new Widget(`image ${src} ${alt}`, (v) => h("img", { src, alt, onload: () => v.requestMeasure() })) }), node.from, node.to);
+                        const widget = new Widget(`image ${src} ${alt}`, (v) => {
+                            const img = h("img", { src, alt, onload: () => v.requestMeasure() });
+                            return photo ? h("span", { class: "photo" }, h("a", { href: src, target: "_blank" }, img), alt && h("span", { class: "photo-caption" }, alt)) : img;
+                        });
+                        if (touched(node.from, node.to)) add(Decoration.widget({ widget, side: 1 }), node.to);
+                        else add(Decoration.replace({ widget }), node.from, node.to);
                     }
                     return false;
                 } else if (name === "ListItem") {
@@ -303,7 +310,7 @@ class CommandWidget extends WidgetType {
         const focused = dom.contains(document.activeElement) && document.activeElement.dataset.id;
         const body = h("div", { class: "cm-block-body" });
         body.innerHTML = answer.html; // rendered and escaped by the server
-        body.querySelectorAll('a[href^="http"]').forEach((a) => { a.target = "_blank"; a.rel = "noopener"; });
+        body.querySelectorAll('a[href^="http"], a[href^="/files/"]').forEach((a) => { a.target = "_blank"; a.rel = "noopener"; });
         dom.replaceChildren(this.bar(dom, view, answer.item, { ...body.querySelector(".chart")?.dataset }), body);
         if (focused) dom.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus();
         view.requestMeasure();
@@ -658,6 +665,103 @@ const TURN = [
     ["To-do list", "list-todo", "- [ ] ", "Ctrl+Shift+9"], ["Quote", "quote", "> "],
 ];
 
+/* ── Photos ──────────────────────────────── */
+
+const PHOTO_TYPES = /^image\/(jpeg|png|webp|gif|heic|heif)$/;
+
+/** At most 2000 px and drawn anew, which drops the position and all other metadata. */
+async function scaled(file) {
+    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" })
+        .catch(() => { throw new Error("This browser cannot read the picture."); });
+    const factor = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+    const canvas = h("canvas", { width: Math.round(bitmap.width * factor) || 1, height: Math.round(bitmap.height * factor) || 1 });
+    const context = canvas.getContext("2d");
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    let transparent = false;
+    if (file.type !== "image/jpeg") {
+        const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+        for (let i = 3; i < data.length && !transparent; i += 4) transparent = data[i] < 255;
+    }
+    return new Promise((done) => canvas.toBlob(done, transparent ? "image/png" : "image/jpeg", 0.85));
+}
+
+async function upload(file) {
+    if (!PHOTO_TYPES.test(file.type)) throw new Error("Only JPEG, PNG, WebP and GIF pictures.");
+    const response = await fetch("/api/files", { method: "POST", body: await scaled(file) })
+        .catch(() => { throw new Error("No connection to the server."); });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(data?.detail || `The server answered ${response.status}.`);
+    return data.url;
+}
+
+// Where pictures on their way will go. Not part of the text, so a failed
+// upload leaves nothing behind; the position moves along with what is typed.
+const uploadStarted = StateEffect.define();
+const uploadEnded = StateEffect.define();
+const uploads = StateField.define({
+    create: () => [],
+    update(value, tr) {
+        let next = tr.docChanged ? value.map((u) => ({ ...u, pos: tr.changes.mapPos(u.pos) })) : value;
+        for (const e of tr.effects) {
+            if (e.is(uploadStarted)) next = [...next, e.value];
+            if (e.is(uploadEnded)) next = next.filter((u) => u.id !== e.value);
+        }
+        return next;
+    },
+    provide: (field) => EditorView.decorations.from(field, (value) => Decoration.set(value.map((u) =>
+        Decoration.widget({ side: 1, widget: new Widget(`upload ${u.id} ${u.label}`, () => h("span", { class: "cm-upload", role: "status" }, u.label)) }).range(u.pos)), true)),
+});
+
+let uploadId = 0;
+
+async function addPhotos(view, files, pos = view.state.selection.main.head) {
+    const id = ++uploadId;
+    view.dispatch({ effects: uploadStarted.of({ id, pos, label: files.length > 1 ? `Uploading ${files.length} photos…` : "Uploading photo…" }) });
+    const urls = [];
+    for (const file of files) {
+        try { urls.push(await upload(file)); } catch (error) { toast(`Photo not added: ${error.message}`); }
+    }
+    if (!view.dom.isConnected) {
+        if (urls.length) toast("Photo not added: the page was left.");
+        return;
+    }
+    const at = view.state.field(uploads).find((u) => u.id === id).pos;
+    view.dispatch({ effects: uploadEnded.of(id) });
+    if (urls.length) placePhotos(view, urls, at);
+    view.left(); // a field that was left during the upload saves now
+}
+
+/** On lines of their own after the block at `pos`, the cursor in the first caption. */
+function placePhotos(view, urls, pos) {
+    const { doc, selection } = view.state;
+    let here = doc.lineAt(pos);
+    // At the start of a line, also one typed during the upload, the photo goes above it.
+    const before = here.text.trim() && pos === here.from;
+    if (here.text.trim() && !before) here = doc.lineAt(blockRange(view.state, pos).to);
+    const blank = !here.text.trim();
+    const above = here.number > 1 && doc.line(here.number - 1).text.trim();
+    const next = here.number < doc.lines ? doc.line(here.number + 1) : null;
+    const from = blank || before ? here.from : here.to;
+    const lead = blank || before ? (above ? "\n" : "") : "\n\n";
+    const trail = before ? "\n\n" : !next || next.text.trim() ? "\n" : "";
+    const insert = lead + urls.map((url) => `![](${url})`).join("\n\n") + trail;
+    // Someone who went on typing elsewhere keeps their cursor.
+    const stayed = selection.main.empty && selection.main.head === pos;
+    view.dispatch({
+        changes: { from, to: before ? from : here.to, insert },
+        selection: stayed ? { anchor: from + lead.length + 2 } : undefined,
+        userEvent: "input", scrollIntoView: stayed,
+    });
+}
+
+function pickPhotos(view) {
+    const pos = view.state.selection.main.head;
+    // On a phone this offers the camera too.
+    h("input", { type: "file", accept: "image/*", multiple: true, onchange: (e) => addPhotos(view, [...e.target.files], pos) }).click();
+    view.focus();
+}
+
 /* ── The / menu and the [[ picker ────────── */
 
 const slashSource = (withBlocks) => async (context) => {
@@ -677,6 +781,7 @@ const slashSource = (withBlocks) => async (context) => {
             section: basic, detail: prefix.trim() || (key && keys(key)), words: { "To-do list": "checkbox task todo", Text: "paragraph plain" }[label] || (/Heading (\d)/.exec(label) ? `h${label.at(-1)} title` : ""),
         })),
         ...Object.entries(CALLOUTS).map(([kind, [label, symbol]]) => option(`${label} box`, symbol, (v) => insertBlock(v, `> [!${kind}]\n> `, kind.length + 8), { section: blocks, detail: `> [!${kind}]`, words: "callout" })),
+        option("Photo", "image", pickPhotos, { section: blocks, words: "picture image camera upload" }),
         option("Code", "code", (v) => insertBlock(v, "```\n\n```", 4), { section: blocks, detail: "```", words: "block commands yaml shell" }),
         option("Table", "table", insertTable, { section: blocks, words: "grid" }),
         option("Divider", "minus", (v) => insertBlock(v, "---"), { section: blocks, detail: "---", words: "line rule" }),
@@ -955,7 +1060,7 @@ const pasteAndType = EditorView.domEventHandlers({
         const text = e.clipboardData?.getData("text/plain").trim() || "";
         if (files.length && !text) {
             e.preventDefault();
-            toast("Pictures cannot be stored here yet. Link to one with ![text](https://…).");
+            addPhotos(view, files);
             return true;
         }
         return false; // CodeMirror itself turns a pasted address on selected text into a link
@@ -1011,7 +1116,7 @@ export async function createEditor({ parent, doc, label, placeholder, blocks = t
             extensions: [
                 history(), dropCursor(), search({ top: true }), EditorView.lineWrapping,
                 markdown({ base: markdownLanguage, codeLanguages: (info) => LanguageDescription.matchLanguageName(codeLanguages, info), completeHTMLTags: false }),
-                highlight, livePreview, blockField, selectionBar, blockHandle, touchKeys, pasteAndType, typing,
+                highlight, uploads, livePreview, blockField, selectionBar, blockHandle, touchKeys, pasteAndType, typing,
                 placeholderText(placeholder),
                 EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "true", autocapitalize: "sentences", autocorrect: "on" }),
                 EditorView.focusChangeEffect.of((_state, focusing) => setFocused.of(focusing)),
@@ -1042,12 +1147,27 @@ export async function createEditor({ parent, doc, label, placeholder, blocks = t
                     if (u.docChanged) onChange?.(u.state.doc.toString());
                     if (u.focusChanged && !u.view.hasFocus) {
                         // Not when the focus went to a picker, a table cell or a button of the editor.
-                        setTimeout(() => { if (!view.dom.contains(document.activeElement) && !document.querySelector("dialog[open]")) onBlur?.(); });
+                        setTimeout(() => view.left());
                     }
                 }),
             ],
         }),
     });
+    view.left = () => {
+        if (!view.dom.contains(document.activeElement) && !document.querySelector("dialog[open]") && !view.state.field(uploads).length) onBlur?.();
+    };
+    // Capture, so that a picture dropped on a table or photo is not opened by the browser.
+    const carriesFiles = (e) => e.dataTransfer.types.includes("Files");
+    view.dom.addEventListener("dragover", (e) => { if (carriesFiles(e)) e.preventDefault(); }, true);
+    view.dom.addEventListener("drop", (e) => {
+        if (!carriesFiles(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        // The cursor goes where the picture was dropped, ready for the caption.
+        view.dispatch({ selection: { anchor: view.posAtCoords({ x: e.clientX, y: e.clientY }, false) } });
+        view.focus();
+        addPhotos(view, [...e.dataTransfer.files]);
+    }, true);
     return view;
 }
 

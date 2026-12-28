@@ -92,7 +92,9 @@ bugs.
   references store `homebase://<entity>/<id>`.
 - There is no login. A `GET` must not change anything (only other methods are
   guarded against other websites). Add no endpoint that exposes secrets or
-  files.
+  files. The one exception is `server/files.py`: uploaded pictures, under names
+  that are hashes of their content. No path from outside may reach the file
+  system.
 - User text is never `| safe` unless a renderer that escapes raw HTML made it.
 - The PDF renderer may fetch `data:` URLs only.
 - `/handbook` pages use plain links and forms: no JavaScript, no htmx, no

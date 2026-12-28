@@ -91,6 +91,16 @@ The start page has the same charts, tables and values. It begins with a few sugg
 
 The kinds are `note`, `tip`, `important`, `warning` and `caution`. Boxes and to-dos also appear in the handbook and its PDF.
 
+## Photos
+
+Paste a picture, drop it on the text, or type `/` and choose **Photo** (on a phone this also opens the camera). Then type the caption. This works in documents and in Markdown fields of records, when you edit them on the record's page.
+
+The browser makes the picture at most 2000 pixels wide or high before it sends it, which also removes the place where it was taken and all other details stored in the file. JPEG, PNG, WebP and GIF; an animated GIF becomes a still picture.
+
+Photos show in the handbook, on the print page and in the PDF, also when the server is off. A click opens the full size. In the text a photo is `![Caption](/files/….jpg)`; delete that line to remove it. The file itself stays on the server.
+
+`![text](https://…)` shows a picture from the web, but not in the PDF.
+
 ## Keep a document at hand
 
 The pin at the top of a document, or in its row on the Documents page, lists it in the side bar. On a phone it is under "More". Everyone sees the same pins.
@@ -99,4 +109,3 @@ The pin at the top of a document, or in its row on the Documents page, lists it 
 
 - **No connection:** your text stays in the browser and is sent when the server is back, also after a restart of the browser.
 - **Changed in two places:** the page asks which version to keep. Nothing is overwritten silently.
-- **Pictures** cannot be stored yet. `![text](https://…)` shows one from the web, but not in the PDF.

@@ -54,6 +54,7 @@ kbd { font: 500 var(--size-12)/1 var(--font); padding: 3px 6px; border: 1px soli
 .cm-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--size-13); background: var(--hover); border-radius: var(--radius-4); padding: .12em .32em; }
 .cm-link { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
 .cm-line img { max-width: 100%; border-radius: var(--radius-6); }
+.cm-upload { display: inline-block; color: var(--text-dim); font-size: var(--size-13); }
 
 .cm-marker { display: inline-block; box-sizing: border-box; padding-right: .6em; text-align: right; text-indent: 0; color: var(--text-dim); white-space: nowrap; }
 .cm-marker input { width: 16px; height: 16px; margin: 0; vertical-align: -2px; accent-color: var(--accent); cursor: pointer; }

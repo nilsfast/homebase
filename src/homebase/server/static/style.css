@@ -1765,6 +1765,10 @@ a.home-start:hover { background: color-mix(in srgb, var(--accent) 12%, var(--bg)
 .markdown pre code { background: none; padding: 0; }
 .markdown blockquote { border-left: 3px solid var(--line); padding-left: 12px; color: var(--text-dim); }
 .markdown img { max-width: 100%; height: auto; }
+/* An uploaded picture with its caption, also in the editor. */
+.photo, .photo img, .photo-caption { display: block; }
+.photo img { max-width: 100%; height: auto; border-radius: var(--radius-6); }
+.photo-caption { color: var(--text-dim); font-size: var(--size-13); }
 .markdown th, .markdown td { vertical-align: top; overflow-wrap: anywhere; }
 /* A narrow screen scrolls a live table instead of cutting its words apart. */
 .block-table th, .block-table td { vertical-align: top; overflow-wrap: break-word; word-break: normal; }

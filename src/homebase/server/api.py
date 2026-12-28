@@ -16,6 +16,7 @@ from homebase.server.checks import router as checks_router
 from homebase.server.inventory import router as inventory_router
 from homebase.server.docs import router as document_router
 from homebase.server.export import router as export_router
+from homebase.server.files import router as files_router
 from homebase.server.graph import router as graph_router
 from homebase.server.graphics import router as graphics_router
 from homebase.server.handbook import router as handbook_router
@@ -78,6 +79,7 @@ app.mount(
 )
 app.include_router(inventory_router)
 app.include_router(document_router)
+app.include_router(files_router)
 app.include_router(home_router)
 app.include_router(checks_router)
 app.include_router(handbook_router)

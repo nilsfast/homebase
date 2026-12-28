@@ -85,9 +85,19 @@ A document:
 
 `text` items (`{"type": "text", "text": "..."}`) are plain text. At most one document has `handbook`. Documents with `pinned` are listed in the side bar.
 
+### Pictures
+
+Uploaded photos are files in `files/` next to the database, named after the SHA-256 of their content plus the extension of the detected type (`server/files.py`). The same picture twice is one file, and a file never changes. `POST /api/files` takes the picture as the request body, at most 10 MB; only JPEG, PNG, WebP and GIF, recognised by their first bytes (no SVG: it can run scripts). `GET /files/<name>` serves names of exactly that form, with a year of immutable caching. These are the only routes that take or give files; a login has to cover both.
+
+Text refers to a picture by its path, `![Caption](/files/<hash>.jpg)`, so it survives a move of the server to another address. The Markdown renderer adds the caption and a link to the full size; the print page replaces the path with a `data:` URL, or says that the photo is missing.
+
+The browser scales a picture down on a canvas before the upload, which drops EXIF data such as the GPS position. The server stores what it gets: a client of the API has to remove metadata itself.
+
+Pictures that no text mentions any more stay on disk.
+
 ### Checkpoints
 
-`core/checkpoints.py` keeps copies in `checkpoints/<id>/` next to the database: `db.json`, the schema file and `info.json`. A folder is built under a temporary name and renamed, and an id from outside is matched against a pattern before it becomes part of a path.
+Pictures are not copied: they never change and are never deleted, so a restored text finds them. `core/checkpoints.py` keeps copies in `checkpoints/<id>/` next to the database: `db.json`, the schema file and `info.json`. A folder is built under a temporary name and renamed, and an id from outside is matched against a pattern before it becomes part of a path.
 
 - **Daily:** the [guard](#cross-site-guard) calls `daily()` before any request that may change something, so there is no scheduler. If it fails, the failure is logged and the request goes on.
 - **Before risky steps:** `create("schema")` before a schema is saved, and a `restore` one before a restore. If that fails, the step is refused.

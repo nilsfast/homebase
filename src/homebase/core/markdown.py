@@ -3,12 +3,35 @@ from collections.abc import Callable
 from functools import lru_cache
 
 from markdown_it import MarkdownIt
+from markdown_it.common.utils import escapeHtml
 from markdown_it.token import Token
 from markupsafe import Markup
 
 # js-default: tables on, raw HTML escaped, javascript:/file:/data: links refused.
 # breaks: a line break stays a line break, as in the editor.
 _md = MarkdownIt("js-default", {"breaks": True})
+
+# An uploaded picture (server/files.py); the group is its file name.
+PHOTO = re.compile(r"/files/([0-9a-f]{64}\.(?:jpg|png|webp|gif))")
+
+
+def _image(renderer, tokens, i, options, env) -> str:
+    """Our pictures get their caption and a plain link to the full size."""
+    token = tokens[i]
+    src = str(token.attrs.get("src", ""))
+    if not PHOTO.fullmatch(src):
+        return renderer.image(tokens, i, options, env)
+    alt = escapeHtml(renderer.renderInlineAsText(token.children or [], options, env))
+    html = f'<img src="{src}" alt="{alt}">'
+    # No link inside a link.
+    if sum(t.nesting for t in tokens[:i] if t.type.startswith("link_")) == 0:
+        html = f'<a href="{src}">{html}</a>'
+    if alt:  # read once: as the alt text
+        html += f'<span class="photo-caption" aria-hidden="true">{alt}</span>'
+    return f'<span class="photo">{html}</span>'
+
+
+_md.add_render_rule("image", _image)
 
 _TASK = re.compile(r"\[([ xX])\] ")
 _CALLOUT = re.compile(r"\[!(\w+)\][ \t]*")
