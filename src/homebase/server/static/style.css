@@ -850,34 +850,6 @@ td > a[href^="/"]:not(.link-chip, .btn) {
 }
 
 /* ── Settings (templates/settings_*.html, static/settings.js) ── */
-.settings-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-4);
-    margin-bottom: var(--space-16);
-    border-bottom: 1px solid var(--line-soft);
-}
-
-.settings-tabs a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 32px;
-    padding: 0 var(--space-12);
-    border-bottom: 2px solid transparent;
-    color: var(--text-dim);
-    text-decoration: none;
-}
-
-.settings-tabs a:hover {
-    color: var(--text);
-}
-
-.settings-tabs a[aria-current] {
-    border-bottom-color: var(--accent);
-    color: var(--text);
-    font-weight: 600;
-}
-
 .settings-about {
     margin-bottom: var(--space-16);
     color: var(--text-dim);
@@ -992,7 +964,6 @@ hb-yaml {
 }
 
 @media (pointer: coarse) {
-    .settings-tabs a,
     .checkpoint-row summary {
         min-height: 44px;
     }
@@ -1815,116 +1786,365 @@ fieldset.form-group:disabled :is(input, select, textarea) {
 
 .form-error { color: var(--bad); font-size: var(--size-12); margin: 8px 0; }
 
-/* ── Schema forms (templates/settings_type*.html) ── */
+/* ── Settings: the side bar and the head of each page ── */
+body:not(:has(#main-content > .settings)) .sidebar .settings-only,
+body:has(#main-content > .settings) .sidebar .main-only,
+body:has(.settings[data-readonly]) [data-action="new-type"] {
+    display: none;
+}
+
+.nav-group h2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 26px;
+    margin-top: var(--space-12);
+    padding-left: var(--space-8);
+    color: var(--text-dim);
+    font-size: var(--size-12);
+    font-weight: 500;
+}
+
+.settings-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-12);
+    margin-bottom: var(--space-24);
+    overflow-wrap: anywhere;
+}
+
+.settings-head > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.settings-head h1 {
+    font-size: var(--size-22);
+    font-weight: 600;
+}
+
+.settings-head .page-crumbs {
+    display: none;
+    flex-basis: 100%;
+}
+
+:root[data-sidebar="hidden"] .settings-head .page-crumbs {
+    display: flex;
+}
+
+.settings-head p,
+.set-about,
+.set-type,
+.set-meta,
+.fact small,
+.set-group {
+    color: var(--text-dim);
+}
+
+.settings-phone {
+    display: none;
+}
+
+/* ── Schema forms (templates/settings_*.html) ── */
 .set-form {
     min-width: 0;
-    max-width: 900px;
     border: 0;
 }
 
 .set-section {
-    margin-bottom: var(--space-24);
+    margin-top: var(--space-40);
+}
+
+.settings-state + .set-section {
+    margin-top: 0;
 }
 
 .set-section h2 {
-    margin-bottom: var(--space-8);
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
     font-size: var(--size-15);
     font-weight: 600;
 }
 
-.set-about,
-.set-meta {
-    color: var(--text-dim);
-}
-
-.set-about {
-    margin-bottom: var(--space-8);
-}
-
-.set-indent {
-    margin-left: var(--space-24);
-}
-
-.set-list {
-    list-style: none;
-    margin-bottom: var(--space-8);
-}
-
-.set-row {
+/* A row: what it is on the left, its control on the right. */
+.fact {
+    display: flex;
+    align-items: center;
+    gap: var(--space-16);
+    min-height: 48px;
     padding: var(--space-8) 0;
     border-bottom: 1px solid var(--line-soft);
 }
 
-.set-group {
-    padding-bottom: var(--space-16);
+.fact > span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
-.set-group > .set-list,
-.set-group > .btn,
-.set-where {
-    margin-left: var(--space-16);
+.fact small {
+    display: block;
+    font-size: var(--size-12);
 }
 
-.set-line {
+.fact > :is(input:not([type="checkbox"]), select, textarea) {
+    width: 45%;
+    max-width: 260px;
+}
+
+.fact-value {
     display: flex;
     flex-wrap: wrap;
-    align-items: end;
-    gap: var(--space-8);
-    margin-bottom: var(--space-4);
-}
-
-.set-line > .set-control {
-    flex: 0 1 16em;
-}
-
-.set-line > .form-error,
-.set-section > .form-error {
-    flex-basis: 100%;
-}
-
-.set-title {
-    display: inline-flex;
     align-items: center;
+    justify-content: flex-end;
     gap: var(--space-8);
-    min-width: 12em;
-    min-height: 28px;
-    font-size: var(--size-15);
-    font-weight: 600;
-    color: var(--text);
-    text-decoration: none;
+    max-width: 70%;
+    min-width: 0;
 }
 
-h2 .set-name {
-    min-height: 0;
+.set-form input[role="switch"] {
+    position: relative;
+    flex: none;
+    width: 34px;
+    height: 20px;
+    padding: 0;
+    appearance: none;
+    border: 0;
+    border-radius: var(--radius-999);
+    background: var(--line);
+    cursor: pointer;
 }
 
-.set-title:hover {
-    text-decoration: underline;
+.set-form input[role="switch"]::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--on-rainbow);
 }
 
-.set-line > .set-meta,
-.set-line > h3 {
+.set-form input[role="switch"]:checked {
+    background: var(--accent);
+}
+
+.set-form input[role="switch"]:checked::after {
+    left: 16px;
+    background: var(--on-accent);
+}
+
+.set-form :disabled {
+    cursor: default;
+}
+
+.set-sub {
+    padding-left: var(--space-24);
+}
+
+.set-list {
+    list-style: none;
+}
+
+.set-row {
+    position: relative;
+    border-bottom: 1px solid var(--line-soft);
+}
+
+li.set-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0 var(--space-8);
+}
+
+li.set-row > details,
+li.set-row > .set-line,
+li.set-row > .fact {
+    flex: 1;
+    min-width: 0;
+}
+
+li.set-row > .fact {
+    border: 0;
+}
+
+li.set-row > .set-actions,
+li.set-row > .icon-button {
     align-self: center;
 }
 
-.set-line > h3 {
-    font-size: var(--size-13);
+.set-handle {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 40px;
+    color: var(--text-dim);
 }
 
-.set-name {
-    min-height: 34px;
-    align-content: center;
+.icon.set-handle {
+    width: 20px;
+    padding: 13px 3px;
+}
+
+span.set-handle {
+    cursor: grab;
+}
+
+hb-settings:not([data-writable]) span.set-handle {
+    visibility: hidden;
+}
+
+.set-drag[data-drop="before"] {
+    box-shadow: inset 0 2px var(--accent);
+}
+
+.set-drag[data-drop="after"] {
+    box-shadow: inset 0 -2px var(--accent);
+}
+
+.set-line,
+.set-row summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
+    min-height: 40px;
+}
+
+.set-row summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.set-row summary::-webkit-details-marker {
+    display: none;
+}
+
+.set-row summary > .icon,
+.set-line > .icon,
+.fact-check > .icon {
+    flex: none;
+    color: var(--text-dim);
+}
+
+.set-row details[open] > summary > .set-chevron {
+    transform: rotate(90deg);
+}
+
+.fact-name {
+    flex: 0 1 200px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.set-type {
+    flex: 0 0 80px;
+}
+
+.set-meta {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.set-locked .set-line {
+    padding-right: 28px;
+}
+
+.set-row summary > .set-chevron {
+    margin-left: auto;
+}
+
+.set-body {
+    padding: var(--space-4) 0 var(--space-12) var(--space-24);
+}
+
+.set-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    align-items: start;
+    gap: var(--space-12);
+}
+
+/* In an opened row the label is above its control. */
+.set-grid .fact {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
+    min-height: 0;
+    padding: 0;
+    border: 0;
+}
+
+.set-grid .fact > span {
+    flex: none;
     color: var(--text-dim);
     font-size: var(--size-12);
-    font-weight: 400;
+}
+
+.set-grid .fact > :is(input, select, textarea) {
+    width: 100%;
+    max-width: none;
+}
+
+.set-grid .fact-wide,
+.set-grid .set-where {
+    grid-column: 1 / -1;
+}
+
+.set-where {
+    display: flex;
+    align-items: end;
+    gap: var(--space-8);
+    border: 0;
+}
+
+.set-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-8) var(--space-16);
+    margin-top: var(--space-12);
+}
+
+/* The switch first, then what it is. */
+.set-foot .fact {
+    flex-direction: row-reverse;
+    gap: var(--space-8);
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+}
+
+.set-foot code {
+    margin-left: auto;
+    color: var(--text-dim);
+    font-size: var(--size-12);
+    overflow-wrap: anywhere;
+}
+
+.set-foot .set-remove {
+    color: var(--bad);
+}
+
+.set-foot > .set-remove:last-child {
+    margin-left: auto;
+}
+
+.set-foot code ~ .set-remove:last-child {
+    margin-left: 0;
 }
 
 .set-actions {
-    display: flex;
-    align-items: center;
+    display: inline-flex;
     gap: var(--space-4);
-    min-height: 32px;
-    margin-left: auto;
 }
 
 .set-actions .icon-button:disabled {
@@ -1932,12 +2152,101 @@ h2 .set-name {
     cursor: default;
 }
 
-.set-grid {
+.set-group {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 26px;
+    margin-top: var(--space-16);
+    font-size: var(--size-12);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.btn.set-add {
+    margin: var(--space-4) 0 0 calc(-1 * var(--space-8));
+}
+
+.set-add-section {
+    margin-top: var(--space-16);
+}
+
+.set-danger .fact {
+    border: 0;
+}
+
+/* The record types of the overview */
+.set-tiles {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
-    align-items: start;
-    gap: var(--space-8) var(--space-12);
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: var(--space-12);
+    list-style: none;
+}
+
+li.set-tile {
+    display: flex;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-12);
+}
+
+li.set-tile:hover {
+    border-color: var(--text-dim);
+}
+
+.set-tile > a,
+.set-new > button {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+    min-width: 0;
+    padding: var(--space-16);
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.set-tile .icon-head {
     margin-bottom: var(--space-8);
+}
+
+.set-tile strong {
+    font-size: var(--size-15);
+    font-weight: 600;
+}
+
+.set-tile span {
+    color: var(--text-dim);
+}
+
+.set-new > button > .icon {
+    width: 24px;
+    height: 24px;
+    margin-bottom: var(--space-8);
+    padding: var(--space-4);
+    border-radius: var(--radius-4);
+    background: var(--hover);
+}
+
+li.set-new {
+    border-style: dashed;
+}
+
+li.set-tile > .icon-button {
+    position: absolute;
+    top: var(--space-12);
+    right: var(--space-12);
+}
+
+hb-settings:not([data-writable]) :is(.set-actions, .set-new, .set-tile > .icon-button, .set-add, .set-add-section, .set-remove, .set-danger) {
+    display: none;
 }
 
 .set-control {
@@ -1952,70 +2261,53 @@ h2 .set-name {
     font-size: var(--size-12);
 }
 
-.set-control :is(input, select, textarea) {
-    width: 100%;
-    min-width: 0;
-}
-
 .set-control > .btn {
     justify-content: flex-start;
     min-height: 34px;
 }
 
-.set-wide {
-    grid-column: 1 / -1;
-}
-
 .set-check {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-8);
     min-height: 28px;
 }
 
-.set-check input {
+.set-check input,
+.set-checks input {
     width: 16px;
     height: 16px;
+    vertical-align: text-bottom;
 }
 
-.set-section > .set-control {
-    margin-bottom: var(--space-8);
+/* Too many boxes for the right side: under their label. */
+.fact:has(.set-checks) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
 }
 
-/* In a grid of labelled controls, level with the inputs. */
-.set-grid > .set-check {
-    align-self: end;
+.fact:has(.set-checks) .fact-value {
+    display: block;
+    max-width: 100%;
 }
 
 .set-checks {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 var(--space-16);
+    gap: var(--space-4) var(--space-16);
     border: 0;
 }
 
-.set-checks legend {
-    color: var(--text-dim);
-    font-size: var(--size-12);
-}
-
-.set-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-8);
-}
-
-.set-row > details > summary {
-    width: fit-content;
+.set-checks label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
     min-height: 24px;
-    align-content: center;
-    color: var(--text-dim);
-    cursor: pointer;
 }
 
-.set-row > details > .set-grid {
-    padding: var(--space-8) 0 0 var(--space-16);
+.set-pick {
+    min-height: 32px;
 }
 
 .set-swatch {
@@ -2029,6 +2321,7 @@ h2 .set-name {
 }
 
 .set-form .form-error {
+    flex-basis: 100%;
     margin: 0;
 }
 
@@ -2068,33 +2361,121 @@ h2 .set-name {
     margin-top: 0;
 }
 
+/* A phone has no side bar: a crumb leads to the overview, which lists the pages. */
+@media (max-width: 768px) {
+    .settings-head .page-crumbs {
+        display: flex;
+    }
+
+    .settings-phone {
+        display: block;
+        margin-top: var(--space-24);
+    }
+}
+
 @media (max-width: 600px) {
-    .set-line > .set-control {
+    .fact:not(.fact-check) {
+        flex-wrap: wrap;
+        gap: var(--space-8);
+    }
+
+    .fact:not(.fact-check) > span {
         flex-basis: 100%;
     }
 
-    .set-title {
-        flex-basis: 100%;
+    .fact > :is(input:not([type="checkbox"]), select, textarea) {
+        width: 100%;
+        max-width: none;
     }
 
-    /* The internal name and the buttons share a line. */
-    .set-line > :is(.set-name, .set-actions) {
-        order: 1;
+    .fact-value {
+        justify-content: flex-start;
+        max-width: 100%;
     }
 
-    .set-group > .set-list,
-    .set-group > .btn,
-    .set-where,
-    .set-row > details > .set-grid {
-        margin-left: 0;
-        padding-left: var(--space-8);
+    .set-foot .fact {
+        flex-wrap: nowrap;
+    }
+
+    .set-foot .fact > span {
+        flex-basis: auto;
+    }
+
+    .set-body {
+        padding-left: 0;
+    }
+
+    /* A field: its name, below it the type and what is special. */
+    .set-line,
+    .set-row summary {
+        display: grid;
+        grid-template-columns: 16px auto minmax(0, 1fr) auto;
+        gap: 0 var(--space-12);
+        padding-block: var(--space-4);
+    }
+
+    .set-locked .set-line {
+        padding-right: 0;
+    }
+
+    .fact-name {
+        grid-column: 2 / 4;
+    }
+
+    .set-type {
+        grid-area: 2 / 2;
+    }
+
+    .set-meta {
+        grid-area: 2 / 3;
+    }
+
+    .set-row summary > .badge {
+        grid-area: 2 / 4;
+    }
+
+    .set-row summary > .set-chevron {
+        grid-area: 1 / 4;
+        justify-self: end;
+    }
+
+    /* The tiles become a list. */
+    .set-tiles {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-8);
+    }
+
+    .set-tile > a,
+    .set-new > button {
+        display: grid;
+        grid-template-columns: 24px minmax(0, 1fr);
+        gap: 0 var(--space-12);
+        align-content: center;
+        padding: var(--space-12) var(--space-40) var(--space-12) var(--space-12);
+    }
+
+    .set-tile > * > * {
+        grid-column: 2;
+    }
+
+    .set-tile > * > .icon {
+        grid-area: 1 / 1 / span 2;
+        align-self: center;
+        margin: 0;
     }
 }
 
 @media (pointer: coarse) {
     .set-check,
-    .set-title,
-    .set-row > details > summary {
+    .set-checks label,
+    .set-row summary,
+    .set-line,
+    .settings-phone .nav-item,
+    .fact > :is(input:not([type="checkbox"]), select),
+    .set-grid input,
+    .set-grid select,
+    .set-foot .fact,
+    .set-pick {
         min-height: 44px;
     }
 }

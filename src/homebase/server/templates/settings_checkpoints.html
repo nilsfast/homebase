@@ -1,12 +1,7 @@
-{% extends base_template %}
-{% block title %}Checkpoints — homebase{% endblock %}
-{% from "components.html" import page_head, notice, empty %}
-{% block content %}
-{# Buttons are handled in static/settings.js. #}
-<script type="module" src="/static/settings.js"></script>
-<div class="page-column" hx-history="false">
-    {{ page_head("Settings") }}
-    {% include "parts/settings_tabs.html" %}
+{% extends "settings.html" %}
+{% from "components.html" import notice, empty %}
+
+{% block page %}
     <div data-refresh="restored">
     {% if restored %}
     {% call notice("tip", "Restored. The state before is kept as a checkpoint.") %}
@@ -57,5 +52,4 @@
     {{ empty("history", "No checkpoints yet. The first one is made before your next change.") }}
     {% endif %}
     </div>
-</div>
 {% endblock %}

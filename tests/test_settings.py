@@ -217,9 +217,11 @@ def test_damaged_checkpoint(server: Call, tmp_path: Path):
 def test_settings_pages(base_url: str, url: str):
     call = _caller(base_url)
     status, page = call(url)
-    assert status == 200 and "<html" in page and 'aria-label="Settings"' in page
+    assert status == 200 and "<html" in page and 'class="settings page-column"' in page
+    assert 'class="sidebar-scroll settings-only"' in page
     status, fragment = call(url, headers={"HX-Request": "true"})
     assert status == 200 and "<html" not in fragment
+    assert 'class="settings page-column"' in fragment
 
 
 def test_read_only_and_other_websites(base_url: str, monkeypatch: pytest.MonkeyPatch):

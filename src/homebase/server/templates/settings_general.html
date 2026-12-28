@@ -1,0 +1,8 @@
+{% extends "settings.html" %}
+{% import "parts/settings_controls.html" as c %}
+{% from "components.html" import nav %}
+
+{% block forms %}
+{{ c.check(["globals", "strict_fields"], "Strict fields", (data.get("globals") or {}).get("strict_fields"), hint="Reject fields the schema does not define") }}
+{% call c.row("Meta") %}<p><code>meta</code> is edited <a {{ nav("/settings/yaml") }}>as YAML</a> only.</p>{% endcall %}
+{% endblock %}

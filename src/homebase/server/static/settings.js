@@ -338,6 +338,20 @@ function typeExtras(types, type, current = {}) {
 
 const TOO_LATE = "Too late to undo: something was saved since. Checkpoints has the earlier states.";
 
+// What repeats a value of a control: the heading and the lines of closed rows.
+// (The side bar loads itself again, see schemaChanged.)
+const REPEATED = "[data-refresh=settings-head], [data-refresh^='summary:']";
+
+// "New type" is in the side bar, also on pages without forms: it goes to the overview first.
+let wantsNewType = false;
+actions["new-type"] = () => {
+    const page = document.querySelector("hb-settings[data-writable]");
+    if (page) return page.newType();
+    if (document.querySelector("hb-settings")) return toast("schema.yaml is read-only");
+    wantsNewType = true;
+    navigate("/settings");
+};
+
 customElements.define("hb-settings", class extends HTMLElement {
     connectedCallback() {
         const form = this.querySelector(".set-form");
@@ -350,11 +364,13 @@ customElements.define("hb-settings", class extends HTMLElement {
         if (!("writable" in this.dataset)) return;
         form.disabled = false;
         // The same listeners each time, so a reconnect adds none.
-        for (const type of ["change", "click", "focusout", "keydown"]) this.addEventListener(type, this);
+        for (const type of ["change", "click", "focusout", "keydown", "pointerdown", "dragstart", "dragover", "drop", "dragend"]) this.addEventListener(type, this);
+        if (wantsNewType) { wantsNewType = false; this.newType(); }
     }
 
     handleEvent(e) {
         if (e.type === "change") return this.changed(e.target);
+        if (e.type === "pointerdown" || e.type.startsWith("drag") || e.type === "drop") return this.drag(e);
         if (e.type === "keydown") {
             // In a closed list each arrow key or letter would save the next
             // choice, and passing a type drops the options of the one before.
@@ -375,6 +391,33 @@ customElements.define("hb-settings", class extends HTMLElement {
         }
         const el = e.target.closest("[data-op]");
         if (el && !el.disabled) this.ops[el.dataset.op].call(this, el, el.dataset.path && JSON.parse(el.dataset.path));
+    }
+
+    /** Native drag and drop. A row is picked up at its handle, a tile anywhere. */
+    drag(e) {
+        if (e.type === "pointerdown") {
+            const row = e.target.closest(".set-drag:not(.set-tile)");
+            if (row) row.draggable = !!e.target.closest(".set-handle") && !this.form.disabled;
+            return;
+        }
+        const target = e.target.closest?.(".set-drag");
+        if (e.type === "dragstart") {
+            if (!target?.draggable || this.form.disabled) return;
+            this.dragged = target;
+            e.dataTransfer.effectAllowed = "move";
+            return e.dataTransfer.setData("text/plain", ""); // Firefox drags nothing without
+        }
+        for (const el of this.querySelectorAll("[data-drop]")) delete el.dataset.drop;
+        const from = this.dragged;
+        if (e.type === "dragend") { this.dragged = null; return; }
+        if (!from || !target || target === from || target.parentElement !== from.parentElement) return;
+        e.preventDefault();
+        const items = [...from.parentElement.querySelectorAll(":scope > .set-drag")];
+        const by = items.indexOf(target) - items.indexOf(from);
+        if (e.type === "dragover") { target.dataset.drop = by < 0 ? "before" : "after"; return; }
+        // The file is changed one place at a time.
+        const step = { op: "move", path: JSON.parse(from.dataset.move), by: Math.sign(by) };
+        this.save(() => Array(Math.abs(by)).fill(step), "Moved");
     }
 
     read() {
@@ -451,8 +494,9 @@ customElements.define("hb-settings", class extends HTMLElement {
         if (!control) return; // a dialog shows it itself
         if (!control.isConnected) return toast(message);
         this.clear(control);
+        if (control.type === "checkbox") control.checked = !control.checked; // not saved: show what is
         const id = `set-error-${++this.errors}`;
-        control.closest(".set-control, .set-check, .set-line, section").append(h("small", { class: "form-error", role: "alert", id }, message));
+        control.closest(".fact, .set-row, section").append(h("small", { class: "form-error", role: "alert", id }, message));
         control.setAttribute("aria-invalid", "true");
         control.setAttribute("aria-describedby", id);
     }
@@ -507,7 +551,7 @@ customElements.define("hb-settings", class extends HTMLElement {
         if (target?.disabled) target = target.closest(".set-actions").querySelector("button:not(:disabled)");
         if (!target && place) {
             const list = this.querySelector(`[data-list="${CSS.escape(place.list)}"]`);
-            target = list?.children[Math.min(place.i, list.children.length - 1)]?.querySelector("input, select, a, button:not(:disabled)")
+            target = list?.children[Math.min(place.i, list.children.length - 1)]?.querySelector("summary, input, select, a, button:not(:disabled)")
                 || list?.nextElementSibling;
         }
         for (let d = target?.closest("details"); d; d = d.parentElement.closest("details")) if (!target.matches("summary")) d.open = true;
@@ -579,10 +623,11 @@ customElements.define("hb-settings", class extends HTMLElement {
                     ...(col.documentation?.some((f) => !(f in fields)) ? [remove([...base, "documentation"])] : []),
                 ];
             };
-        } else if (kind === "assesses" && value === undefined) {
+        } else if (kind === "assessment") {
             build = () => {
-                const type = path.slice(0, -2);
+                const type = path.slice(0, -1);
                 const raw = at(this.data, type);
+                if (value) return put(this.data, path, { of: "*" });
                 if (!raw.assessment) return [];
                 // Without a layout of its own the type would be left with no fields.
                 const bare = !["information", "enabled_sections", "sections", "fields"].some((k) => k in raw);
@@ -591,9 +636,9 @@ customElements.define("hb-settings", class extends HTMLElement {
         } else build = () => put(this.data, path, value);
 
         // Redraw when other controls depend on this one.
-        const redraw = ["ready", "coverage-entity", "collector-entity", "lines", "assesses"].includes(kind)
+        const redraw = ["ready", "coverage-entity", "collector-entity", "lines", "assessment"].includes(kind)
             || ["target", "many", "item_type"].includes(path.at(-1));
-        this.save(build, `${what} saved`, { control: el, redraw, then: () => { if (!redraw) this.echo(path, el); } });
+        this.save(build, `${what} saved`, { control: el, redraw, then: () => { if (!redraw) refreshPage(REPEATED); } });
     }
 
     /** The boxes that are ticked now, for a list the file does not have yet. */
@@ -601,19 +646,6 @@ customElements.define("hb-settings", class extends HTMLElement {
         return [...this.querySelectorAll("input[data-kind=documentation]")].filter((box) => box.defaultChecked)
             .map((box) => JSON.parse(box.dataset.path))
             .filter((path) => JSON.stringify(path.slice(0, -1)) === JSON.stringify(list)).map((path) => path.at(-1));
-    }
-
-    /** Headings and summaries that repeat a label, without a redraw. */
-    echo(path, el) {
-        const shown = el.value.trim() || el.placeholder;
-        if (path[0] !== "entities") return;
-        if (path.length === 3 && path[2] === "plural") {
-            const title = this.querySelector(".page-head h1");
-            title?.lastChild && (title.lastChild.textContent = shown);
-        } else if (path.at(-1) === "label" && path.length > 3) {
-            const summary = el.closest(".set-row").querySelector(":scope > details > summary span");
-            if (summary) summary.textContent = ` of ${shown}`;
-        }
     }
 
     rules(change) {
@@ -694,7 +726,22 @@ customElements.define("hb-settings", class extends HTMLElement {
                 onPick: (i) => this.save(() => put(this.data, path, i.value), "Colour saved", { control: el, focus: keyOf(el) }),
             }),
             "new-field": (el, base) => this.newField(el, base),
-            "new-type": () => this.newType(),
+            "type-menu": (el, path) => pick({
+                placeholder: `${this.types[path[1]].plural}…`,
+                items: this.moves(el, path, "Move earlier", "Move later"),
+            }),
+            "section-menu": (el, path) => pick({
+                placeholder: `${named(path)}…`,
+                items: [
+                    { name: "Rename", icon: "pencil", run: () => this.rename(el, path) },
+                    ...this.moves(el, path, "Move up", "Move down"),
+                    {
+                        name: "Remove section", icon: "trash-2", danger: true,
+                        run: () => this.save(() => [remove(path)], removed(named(path)),
+                            { control: el, focus: JSON.stringify(["new-section", path.slice(0, -1)]) }),
+                    },
+                ],
+            }),
             "new-section": (el, path) => {
                 const { label, name, rows } = naming("Section label");
                 ask("New section", rows, "New section", () => this.save(
@@ -728,6 +775,18 @@ customElements.define("hb-settings", class extends HTMLElement {
                         "Collector added", { focus: JSON.stringify(["", [...path, "entity"]]) }));
             },
         };
+    }
+
+    /** The two entries of a menu that move what `el` belongs to. */
+    moves(el, path, up, down) {
+        const move = (name, glyph, by) => ({ name, icon: glyph, run: () => this.save(() => [{ op: "move", path, by }], "Moved", { control: el, focus: keyOf(el) }) });
+        return [el.dataset.first !== "1" && move(up, "arrow-up", -1), el.dataset.last !== "1" && move(down, "arrow-down", 1)].filter(Boolean);
+    }
+
+    rename(el, path) {
+        const label = field({ value: at(this.data, path)?.label || "", required: false });
+        ask("Rename section", [row("Section label", label)], "Rename", () => this.save(
+            () => put(this.data, [...path, "label"], label.value.trim() || undefined), "Section label saved", { focus: keyOf(el) }));
     }
 
     newField(el, base) {

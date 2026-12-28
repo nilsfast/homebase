@@ -1,0 +1,19 @@
+{% extends "settings.html" %}
+{% import "parts/settings_controls.html" as c %}
+
+{% block about %}<p>Yes/no labels on every record type that has sections.</p>{% endblock %}
+
+{% block forms %}
+<ul class="set-list" data-list="tags">
+    {% for tname, t in parsed.tags.items() %}
+    <li class="set-row">
+        <label class="fact"><span><code>{{ tname }}</code></span>
+            <input type="text" value="{{ (data.tags[tname] or {}).get("label") or "" }}" placeholder="{{ tname.replace("_", " ").title() }}" autocomplete="off" {{ c.attrs(["tags", tname, "label"], "Label") }}>
+        </label>
+        {{ c.order(["tags", tname], t.label, loop.first, loop.last) }}
+        {{ c.button("remove", ["tags", tname], "Remove " ~ t.label, icon="trash-2") }}
+    </li>
+    {% endfor %}
+</ul>
+{{ c.button("new-tag", ["tags"], "New tag", icon="plus", text="New tag") }}
+{% endblock %}

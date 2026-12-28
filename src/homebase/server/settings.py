@@ -30,7 +30,6 @@ from homebase.core.schema import (
     _PREDEFINED_SECTIONS,
     _flag,
     EntityDef,
-    FieldType,
     Schema,
     SchemaError,
     ValidationError,
@@ -496,7 +495,50 @@ def _entries() -> list[dict]:
     return entries
 
 
+type Entry = tuple[str, str, str, int | None]  # address, label, icon, colour
+
+
+def _navigation(types: dict[str, EntityDef]) -> dict[str, list[Entry]]:
+    """The groups of Settings: the side bar, and the list on a phone."""
+    return {
+        "Record types": [
+            ("/settings", "Overview", "layers", None),
+            *(
+                (f"/settings/type/{name}", e.plural, e.icon, e.color_id)
+                for name, e in types.items()
+            ),
+        ],
+        "All types": [
+            ("/settings/tags", "Tags", "tag", None),
+            ("/settings/general", "General", "sliders-horizontal", None),
+        ],
+        "Automation": [
+            ("/settings/checks", "Checks", "list-checks", None),
+            ("/settings/collector", "Collector", "container", None),
+        ],
+        "Data": [
+            ("/settings/checkpoints", "Checkpoints", "history", None),
+            ("/settings/yaml", "YAML", "code-xml", None),
+        ],
+    }
+
+
+# The side bar is part of every page (base.html). parsed: the file's schema, on a
+# Settings page.
+templates.env.globals["settings_navigation"] = lambda parsed=None: _navigation(
+    (parsed or schema).entities
+)
+
+
 def _page(request: Request, template: str, **context):
+    groups = _navigation((context.get("parsed") or schema).entities)
+    path = request.scope["path"]
+    entry = next(
+        (e for entries in groups.values() for e in entries if e[0] == path),
+        # The file is broken, and the running schema does not know the type.
+        (path, context.get("name"), None, None),
+    )
+    context["entry"] = entry
     return templates.TemplateResponse(
         request, template, {**_base_context(request=request), **context}
     )
@@ -543,7 +585,6 @@ def _forms(request: Request, template: str, name: str | None = None):
         writable=schema_writable(),
         record_counts=db.counts(parsed.entities),
         type_names=TYPE_NAMES,
-        field_types=[t.value for t in FieldType],
         ready=_PREDEFINED_SECTIONS,
         info_fields=_DEFAULT_INFO_FIELDS,
         facts=FACTS,
@@ -563,6 +604,12 @@ def html_type(request: Request, name: str):
 @router.get("/settings/sidebar", response_class=HTMLResponse)
 def html_sidebar_inventory(request: Request):
     return _page(request, "parts/sidebar_inventory.html")
+
+
+@router.get("/settings/menu", response_class=HTMLResponse)
+def html_menu(request: Request):
+    """The side bar's Settings entries, loaded again when the schema changes."""
+    return _page(request, "parts/settings_menu.html")
 
 
 @router.get("/settings/yaml", response_class=HTMLResponse)
@@ -591,3 +638,10 @@ def html_checkpoints(
         schema_kept=schema_kept == "1",
         max_name=MAX_NAME,
     )
+
+
+@router.get("/settings/{page}", response_class=HTMLResponse)
+def html_forms(request: Request, page: str):
+    if page not in ("tags", "general", "checks", "collector"):
+        raise HTTPException(404, "There is no such page in Settings")
+    return _forms(request, f"settings_{page}.html")

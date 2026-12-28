@@ -37,6 +37,7 @@ const home = () => navigate("/");
 Object.assign(actions, {
     sidebar: toggleSidebar,
     theme: (el) => setTheme(el.dataset.value),
+    "leave-settings": (el) => navigate(el.getAttribute("href")),
     create: () => kinds().then((all) => pick({
         placeholder: "New…",
         items: [

@@ -7,7 +7,7 @@ import json
 import re
 from collections.abc import Iterator
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 import pytest
 import yaml
@@ -224,7 +224,6 @@ def test_assessment(server: Call):
     # Only types that can be assessed are offered: not itself
     offered = page.split('data-kind="assesses">')[1].split("</select>")[0]
     assert re.findall('value="([^"]*)"', offered) == [
-        "",
         "*",
         "host",
         "service",
@@ -261,14 +260,21 @@ def test_assessment(server: Call):
 
 
 def check_pages(call: Call):
-    for name in ["", *state(call)["types"]]:
-        url = f"/settings/type/{quote(name)}" if name else "/settings"
+    types = [f"/settings/type/{quote(name)}" for name in state(call)["types"]]
+    pages = ["", "/tags", "/general", "/checks", "/collector", "/yaml", "/checkpoints"]
+    for url in [*(f"/settings{p}" for p in pages), *types]:
         status, page = call(url)
         assert status == 200 and "<html" in page, url
-        assert 'aria-current="page">Record types' in page, url
+        # The side bar's Settings entries are there once, and only this page is marked
+        start = page.index('<div class="sidebar-scroll settings-only"')
+        nav = page[start : page.index('<div class="sidebar-scroll main-only"')]
+        assert "settings-tabs" not in page and 'aria-current="true"' not in nav
+        marked = re.findall(r'href="([^"]*)"[^<]*aria-current="page"', nav)
+        assert marked == [unquote(url)]
         status, fragment = call(url, headers={"HX-Request": "true"})
         assert status == 200 and "<html" not in fragment, url
     assert call("/settings/type/nope")[0] == 404
+    assert call("/settings/nope")[0] == 404
 
 
 @pytest.mark.parametrize(
@@ -285,9 +291,17 @@ def test_pages(tmp_path: Path, schema: str):
         check_pages(call)
 
 
+def test_menu_follows_the_schema(server: Call):
+    value = {"label": "Printer", "information": {}}
+    saved(server, change("add", "entities", "printer", value=value))
+    status, menu = server("/settings/menu")
+    assert status == 200 and "<html" not in menu
+    assert 'href="/settings/type/printer"' in menu and "Checkpoints" in menu
+
+
 def test_broken_file(server: Call, tmp_path: Path):
     (tmp_path / "schema.yaml").write_text("entities: [a\n", encoding="utf-8")
-    for url in ("/settings", "/settings/type/host"):
+    for url in ("/settings", "/settings/tags", "/settings/type/host"):
         status, page = server(url)
         assert status == 200 and "cannot be read" in page
         assert 'href="/settings/yaml"' in page
@@ -333,7 +347,8 @@ checks:
         "    sections:\n", "        y: {type: relation, target: host}\n    sections:\n"
     )
     with running(tmp_path, schema) as call:
-        for url in ("/settings", "/settings/type/host"):
+        for page_name in ["", "/type/host", "/tags", "/checks", "/collector"]:
+            url = f"/settings{page_name}"
             status, page = call(url)
             assert status == 200 and "<img src=x" not in page
         assert state(call)["data"]["entities"]["host"]["label"] == evil
@@ -375,10 +390,9 @@ def test_every_documented_option_has_a_control(tmp_path: Path):
         "collector": {"docker": {"entity": "a"}},
     }
     with running(tmp_path, yaml.safe_dump(schema, sort_keys=False)) as call:
-        pages = "".join(
-            call(url)[1]
-            for url in ["/settings", *(f"/settings/type/{n}" for n in "abc")]
-        )
+        names = ["", "/tags", "/general", "/checks", "/collector"]
+        names += [f"/type/{n}" for n in "abc"]
+        pages = "".join(call(f"/settings{n}")[1] for n in names)
     paths = [json.loads(p) for p in re.findall(r"data-path='([^']*)'", pages)]
     controls = {str(part) for path in paths for part in path}
     controls |= {".".join(map(str, path)) for path in paths}

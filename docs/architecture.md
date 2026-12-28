@@ -114,6 +114,8 @@ A type with `assessment` is an ordinary entity type. `Schema` adds the section w
 
 `load_yaml()` (`core/schema.py`) keeps the data of the last two texts it parsed, keyed by the exact text, so a request reads the file's YAML at most once. Its result is shared: never change it. It uses PyYAML's Python loader, not libyaml, so that loading and `yaml.compose()` agree.
 
+The pages share `templates/settings.html`. Their navigation is the side bar: `base.html` renders both the main one and `parts/settings_menu.html` (groups in `_navigation()`, `server/settings.py`), and `style.css` shows the second while `#main-content` holds a Settings page. It reloads itself after a schema change (`/settings/menu`). A phone has no side bar, so `/settings` lists the groups below the record types. After a change that needs no redraw, `settings.js` fetches only the parts that repeat a value: the head of the page and the lines of closed rows. Fields and types are reordered with the `move` change, by dragging or with buttons and menus.
+
 Both ways of editing end in `save()` (`server/settings.py`): check, checkpoint, write, swap. A request carries the `version` (a hash of the file) it started from; if the file is different, also by hand, the answer is 409 with the present `text` and `version`. The file is replaced in one step, or written into if it cannot be replaced, as with a single file mounted into a container.
 
 The forms send changes (`add`, `set`, `remove`, `move`, each with a path such as `["entities", "host", "label"]`). `apply_changes()` splices them into the text at the positions `yaml.compose()` reports, which leaves all other lines alone. The result must load as exactly the data the change describes; otherwise nothing is saved. A JSON schema is rewritten as a whole.
@@ -228,7 +230,9 @@ FastAPI serves interactive API documentation at `/docs`. That page loads its scr
 | `POST /api/settings/checkpoints` | Make a checkpoint, `{"name"}`; returns its `id` |
 | `POST /api/settings/checkpoints/{id}/restore` | Restore; returns `before` (the checkpoint to undo with) and `schema_restored`; 404 or 422 if it is gone or damaged |
 | `DELETE /api/settings/checkpoints/{id}` | Delete a checkpoint for good |
-| `GET /settings`, `/settings/type/{name}`, `/settings/yaml`, `/settings/checkpoints` | The Settings pages, HTML |
+| `GET /settings`, `/settings/type/{name}` | Settings: the record types, one type. HTML |
+| `GET /settings/tags`, `/settings/general`, `/settings/checks`, `/settings/collector`, `/settings/checkpoints`, `/settings/yaml` | The other Settings pages, HTML |
+| `GET /settings/menu` | The side bar's Settings entries, HTML |
 | `GET /settings/sidebar` | The side bar's record types, HTML |
 | `GET /api/inventory/{type}?q=&limit=&offset=&<field>=<value>` | List, search, filter; `limit` is 20 by default; unknown field gives 422 |
 | `POST /api/inventory/{type}` | Create, JSON body |

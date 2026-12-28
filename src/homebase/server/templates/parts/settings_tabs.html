@@ -1,7 +1,0 @@
-{# Between the settings pages. #}
-{% from "components.html" import nav, current with context %}
-<nav class="settings-tabs" aria-label="Settings">
-    {% for url, label in [("/settings", "Record types"), ("/settings/yaml", "YAML"), ("/settings/checkpoints", "Checkpoints")] %}
-    <a {{ nav(url) }}{% if request.url.path == url or (url == "/settings" and request.url.path.startswith("/settings/type/")) %} aria-current="page"{% endif %}>{{ label }}</a>
-    {% endfor %}
-</nav>
