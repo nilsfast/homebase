@@ -15,6 +15,8 @@ MAX_COLORS = 12  # for auto-assigning entity colors
 # Entity names end up in URLs, table names and homebase:// links; "_..." tables
 # and homebase://document/<id> are the app's own.
 _ENTITY_NAME = re.compile(r"(?!_)[\w-]+")
+# What a record type can be on the network graph, see server/network.py
+NETWORK_ROLES = ("host", "network")
 # Used by the list pages and the API; "_..." keys are written by the server only.
 _RESERVED_FIELDS = {"id", "q", "limit", "offset"}
 
@@ -636,6 +638,7 @@ class EntityDef:
         "display_field",
         "junction",
         "assessment",
+        "acts_as",
         "color_id",
     )
 
@@ -654,6 +657,17 @@ class EntityDef:
             raise SchemaError(f"Entity '{name}', assessment: {e}") from None
         if self.assessment:
             self._check_assessment(raw)
+        self.acts_as: str | None = raw.get("acts_as")
+        if self.acts_as is not None:
+            if self.acts_as not in NETWORK_ROLES:
+                raise SchemaError(
+                    f"Entity '{name}': acts_as must be {' or '.join(NETWORK_ROLES)}"
+                )
+            if self.junction or self.assessment:
+                raise SchemaError(
+                    f"Entity '{name}': a junction or assessment cannot use acts_as; "
+                    "set it on the types a junction connects"
+                )
         color = str(raw.get("color_id"))  # anything but 1 to 12: assigned in order
         colors = map(str, range(1, MAX_COLORS + 1))
         self.color_id = int(color) if color in colors else None
@@ -845,6 +859,7 @@ class EntityDef:
             "fields": {fname: fdef.to_dict() for fname, fdef in self.fields.items()},
             "junction": self.junction,
             "assessment": self.assessment and self.assessment.to_dict(),
+            "acts_as": self.acts_as,
             "color_id": self.color_id,
         }
         if self.sections:

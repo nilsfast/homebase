@@ -28,7 +28,9 @@ collector ── JSON ───────┘                     └─ Databa
 | `server/graphics.py` | Draws `{{chart}}` items as SVG and HTML; the start page's graphics |
 | `server/static/blockbar.js` | The settings bar of live tables, values and charts, shared by editor and start page |
 | `server/graph.py` | The graph page: which records belong in it, and where they go |
+| `server/network.py` | The network graph: hosts, networks and the links between them |
 | `server/static/graph.js` | `<hb-graph>`: zooming, and highlighting what needs what |
+| `server/static/network.js` | `<hb-network>`: the same for the network graph, and where its nodes go |
 | `server/static/graphics.js` | `<hb-graphics>`: changing the start page's graphics |
 | `server/handbook.py`, `server/export.py` | Reader view; print page and PDF |
 | `server/checks.py` | Works out all checks; the Checks page |
@@ -135,6 +137,7 @@ The document page is the editor. The server sends a readable version of the page
 - **Live tables** come rendered from `GET /api/block`, which also writes the command line when a filter is changed by mouse.
 - **Lists** keep their state in the address: `<field>=<value>`, `q`, `offset`, `_sort=field` or `-field`, `_show=field,field` and `_undocumented=1`. Unknown fields in `_sort` and `_show` are ignored. Cells are `<hb-field>`; `static/list.js` has the filter bar and the arrow keys.
 - `static/codemirror.js` is a vendored bundle; `vendor/codemirror/` rebuilds it. `app.js` and `editor.js` are served as written.
+- `static/d3-force.js` is one as well, from `vendor/d3-force/`. Only the network graph loads it.
 
 ### References
 
@@ -164,6 +167,12 @@ A `chart` item is drawn on the server with no JavaScript, so it is the same in t
 `connections()` lists all relations of one record, in both directions, by relation and type of record. It is used on record pages and for `{{connections}}` lines. The server writes everything out for the handbook and the PDF; in the app `<hb-links>` (`static/links.js`) turns it into a tree and gets further records from `/api/connections/{type}/{id}`.
 
 Links to deleted records are skipped. Records that could have dependencies but have no connection are listed below the picture. The script only adds zoom and highlighting: moving the picture is ordinary scrolling, and the same connections are listed as text.
+
+### Network
+
+`/graph/network` draws hosts and networks as nodes and every link as an edge. Which types take part is [set in the schema](schema.md#network-graph). Several links between the same two records share one edge.
+
+`<hb-network>` (`static/network.js`) places the nodes with [d3-force](https://d3js.org/d3-force): links are springs, nodes push each other away. The first picture is worked out before it is shown and is the same on every visit. Dragging a node pulls the others along; where it was dragged is not stored. Zooming and highlighting come from the class `Graph` in `graph.js`, which treats a host as needing its networks. Without JavaScript the page has the list only.
 
 ## Handbook, print and PDF
 
@@ -277,7 +286,7 @@ FastAPI serves interactive API documentation at `/docs`. That page loads its scr
 | `POST /api/handbook` | Create the handbook from the template, or return its id |
 | `POST /api/document/{id}/handbook` | Make this document the handbook |
 | `GET /document/sidebar` | The side bar's documents, HTML |
-| `GET /graph` | The graph page, HTML |
+| `GET /graph`, `/graph/network` | The graph pages, HTML |
 | `GET /checks?only=` | The Checks page, HTML; `only` is the key of one check |
 | `GET /api/connections/{type}/{id}` | A record and its connections by kind |
 | `GET /handbook`, `/handbook/document/{id}`, `/handbook/record/{type}/{id}` | Reader view |

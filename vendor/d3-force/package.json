@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild entry.js --bundle --minify --format=esm --legal-comments=none --banner:js='/*! d3-force, ISC, (c) Mike Bostock. Built from vendor/d3-force. */' --outfile=../../src/homebase/server/static/d3-force.js"
+  },
+  "dependencies": {
+    "d3-force": "3.0.1",
+    "esbuild": "0.28.2"
+  }
+}

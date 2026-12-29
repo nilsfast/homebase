@@ -8,6 +8,7 @@ entities:
     host:
         label: Computer
         icon: hard-drive
+        acts_as: host # on the network graph
         list_columns: [name, kind, ip, location, status]
         information:
             additional_fields:
@@ -28,6 +29,7 @@ entities:
     network_device:
         label: Network Device
         icon: router
+        acts_as: host
         list_columns: [name, kind, ip, location, status]
         information:
             additional_fields:
@@ -43,6 +45,38 @@ entities:
                     ip: { type: string, label: "IP Address" }
                     admin_url: { type: url, label: "Settings page" }
                     location: { type: string, label: "Where it stands" }
+
+    network:
+        label: Network
+        icon: network
+        acts_as: network
+        list_columns: [name, range, vlan]
+        sections:
+            details:
+                label: Details
+                fields:
+                    range: { type: string, label: "Address range" }
+                    vlan: { type: number, label: "VLAN", min: 1, max: 4094 }
+
+    # Which computer is on which network, and with which address
+    host_network:
+        label: Computer Address
+        plural: Computer Addresses
+        junction: { left: host, right: network }
+        fields:
+            ip: { type: string, label: "IP Address" }
+            interface: { type: string }
+            host: { type: relation, target: host, required: true }
+            network: { type: relation, target: network, required: true }
+
+    device_network:
+        label: Device Address
+        plural: Device Addresses
+        junction: { left: network_device, right: network }
+        fields:
+            ip: { type: string, label: "IP Address" }
+            network_device: { type: relation, target: network_device, required: true }
+            network: { type: relation, target: network, required: true }
 
     service:
         icon: server

@@ -1,0 +1,16 @@
+{# What the graph pages share: graph.html and network.html. #}
+{% from "components.html" import nav, page_head %}
+
+{# Title, the two views, and the zoom buttons if there is a picture. #}
+{% macro graph_head(here, drawn) %}
+{% call page_head("Graph") %}
+<nav class="graph-tabs" aria-label="Graphs">
+    {% for url, name in [("/graph", "Dependencies"), ("/graph/network", "Network")] %}<a class="bar-chip" {{ nav(url) }}{% if url == here %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
+</nav>
+{% if drawn %}
+<button type="button" class="icon-button needs-js" data-zoom="out" title="Zoom out (-)" aria-label="Zoom out"><i data-lucide="zoom-out" class="icon" aria-hidden="true"></i></button>
+<button type="button" class="icon-button needs-js" data-zoom="in" title="Zoom in (+)" aria-label="Zoom in"><i data-lucide="zoom-in" class="icon" aria-hidden="true"></i></button>
+<button type="button" class="btn btn-ghost needs-js" data-zoom="fit" title="Show everything (0)">Fit</button>
+{% endif %}
+{% endcall %}
+{% endmacro %}

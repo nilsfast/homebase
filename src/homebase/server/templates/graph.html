@@ -1,17 +1,12 @@
 {% extends base_template %}
 {% block title %}Graph — homebase{% endblock %}
-{% from "components.html" import nav, page_head, empty %}
+{% from "components.html" import nav, empty %}
+{% from "parts/graph.html" import graph_head %}
 {# Positions come from server/graph.py. static/graph.js adds zooming and highlighting. #}
 {% block content %}
 <script type="module" src="/static/graph.js"></script>
 <hb-graph class="graph">
-    {% call page_head("Graph") %}
-    {% if graph.nodes %}
-    <button type="button" class="icon-button needs-js" data-zoom="out" title="Zoom out (-)" aria-label="Zoom out"><i data-lucide="zoom-out" class="icon" aria-hidden="true"></i></button>
-    <button type="button" class="icon-button needs-js" data-zoom="in" title="Zoom in (+)" aria-label="Zoom in"><i data-lucide="zoom-in" class="icon" aria-hidden="true"></i></button>
-    <button type="button" class="btn btn-ghost needs-js" data-zoom="fit" title="Show everything (0)">Fit</button>
-    {% endif %}
-    {% endcall %}
+    {{ graph_head("/graph", graph.nodes) }}
     {% if not graph.nodes %}
     {% if fillable %}
     {{ empty("waypoints", "Nothing is connected yet. Open a record and fill in “" ~ fillable ~ "”.") }}

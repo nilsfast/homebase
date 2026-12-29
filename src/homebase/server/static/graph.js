@@ -14,7 +14,7 @@ function reach(start, steps) {
     return seen;
 }
 
-customElements.define("hb-graph", class extends HTMLElement {
+export class Graph extends HTMLElement {
     // Listeners sit on this element and what is in it, and go away with it.
     connectedCallback() {
         this.view = this.querySelector(".graph-view");
@@ -194,13 +194,16 @@ customElements.define("hb-graph", class extends HTMLElement {
         const row = (label, keys, cls) => h("p", { class: cls }, h("strong", {}, label), " ",
             keys.map((k) => h("button", { type: "button", class: "graph-jump", "data-jump": k }, this.nodes.get(k).dataset.name)));
         const { name, notes } = node.dataset;
+        const words = this.dataset; // the network graph has its own
         this.panel.replaceChildren(...[
             h("div", { class: "graph-panel-head" },
                 h("strong", {}, name, notes && h("span", { class: "graph-label" }, ` ${notes}`)),
                 h("a", { class: "btn btn-sm", href: node.getAttribute("href") }, "Open"),
                 h("button", { type: "button", class: "btn btn-sm btn-ghost", title: "Close (Esc)", onclick: () => this.select(null) }, "Close")),
-            stops.length ? row("Required by:", stops, "stops") : h("p", {}, "Not required by anything."),
-            needs.length > 0 && row("Depends on:", needs, "needed"),
+            stops.length ? row(words.by || "Required by:", stops, "stops") : !words.by && h("p", {}, "Not required by anything."),
+            needs.length > 0 && row(words.needs || "Depends on:", needs, "needed"),
         ].filter(Boolean));
     }
-});
+}
+
+customElements.define("hb-graph", Graph);

@@ -1,0 +1,60 @@
+{% extends base_template %}
+{% block title %}Network graph — homebase{% endblock %}
+{% from "components.html" import nav, empty %}
+{% from "parts/graph.html" import graph_head %}
+{# static/network.js places the nodes; without it there is the list below. #}
+{% macro net_node(node, size, needs) %}
+<a class="graph-node net-node{% if node.notes %} graph-off{% endif %}" href="{{ node.url }}" draggable="false" data-key="{{ node.id }}" data-name="{{ node.name }}" data-notes="{{ node.notes | join(', ') }}" data-needs="{{ needs | join(' ') }}" aria-label="{{ node.full }}">
+    <title>{{ node.full }}</title>
+    <circle r="{{ size }}" />
+    <svg data-lucide="{{ node.icon }}" class="graph-icon bg-rb-{{ node.color }}" x="-10" y="-10" width="20" height="20" aria-hidden="true"></svg>
+    <text y="{{ size + 17 }}">{{ node.short }}</text>
+    {% if node.notes %}<text class="graph-note" y="{{ size + 32 }}">{{ node.notes | join(", ") }}</text>{% endif %}
+</a>
+{% endmacro %}
+{% block content %}
+<script type="module" src="/static/network.js"></script>
+<hb-network class="graph graph-network" data-needs="Networks:" data-by="Hosts:">
+    {{ graph_head("/graph/network", graph.links) }}
+    {% if roles | length < 2 %}
+    {% call empty("network", "No record types are set up for this graph. In Settings, open a type and choose “Host” or “Network” under “Acts as”. You need one of each.") %}<a class="btn" {{ nav("/settings") }}>Settings</a>{% endcall %}
+    {% elif not graph.links %}
+    {{ empty("network", "No host is linked to a network yet. Open a host and link it to a network.") }}
+    {% else %}
+    <p class="graph-help">Each line joins a host to a network it is on. The larger circles are networks. <span class="needs-js">Select a record to highlight its links, or drag it.</span></p>
+    <div class="graph-frame needs-js">
+        <div class="graph-view" tabindex="0" role="region" aria-label="Network graph. Arrow keys move it, plus and minus zoom.">
+            <svg role="group" aria-label="Hosts and networks">
+                {% for link in graph.links %}
+                <line class="graph-line" data-needed="{{ link.network.id }}" data-by="{{ link.host.id }}"><title>{{ link.host.full }}: {{ link.full }}</title></line>
+                {% endfor %}
+                {% for link in graph.links if link.short %}
+                <text class="graph-line net-label" data-needed="{{ link.network.id }}" data-by="{{ link.host.id }}">{{ link.short }}<title>{{ link.host.full }}: {{ link.full }}</title></text>
+                {% endfor %}
+                {% for node in graph.networks %}{{ net_node(node, 30, []) }}{% endfor %}
+                {% for node in graph.hosts %}{{ net_node(node, 20, graph.of(node) | map(attribute="network.id")) }}{% endfor %}
+            </svg>
+        </div>
+        <div class="graph-panel" role="status" hidden></div>
+    </div>
+    {% endif %}
+</hb-network>
+{% if graph.links %}
+<details class="graph-list">
+    <summary>The same as a list</summary>
+    <ul>
+        {% for node in graph.hosts %}
+        <li><a {{ nav(node.url) }}>{{ node.full }}</a> is on {% for link in graph.of(node) %}<a {{ nav(link.network.url) }}>{{ link.full }}</a>{{ ", " if not loop.last }}{% endfor %}</li>
+        {% endfor %}
+    </ul>
+</details>
+{% endif %}
+{% if roles | length == 2 and graph.loose %}
+<details class="graph-list">
+    <summary>Not linked ({{ graph.loose | length }})</summary>
+    <ul>
+        {% for node in graph.loose %}<li><a {{ nav(node.url) }}>{{ node.full }}</a></li>{% endfor %}
+    </ul>
+</details>
+{% endif %}
+{% endblock %}

@@ -16,7 +16,7 @@
 
 .graph-node { cursor: pointer; outline: none; }
 .graph-node > rect { fill: var(--bg); stroke: var(--line); rx: var(--radius-6); }
-.graph-node:hover > rect { stroke: var(--accent); }
+.graph-node:hover > rect, .graph-hubs .graph-node:hover > rect { stroke: var(--accent); }
 .graph-node:focus-visible > rect { stroke: var(--accent); stroke-width: 3; }
 .graph-icon { fill: none; color: light-dark(var(--ink), color-mix(in srgb, var(--ink) 70%, var(--text))); }
 /* Missing or retired: a dashed edge, dim, and it says so. */
@@ -31,6 +31,28 @@
 .selecting .stops > rect { stroke: var(--bad); stroke-width: 2; }
 .selecting .graph-line.needed { stroke: var(--accent); stroke-width: 2.5; }
 .selecting .graph-line.stops { stroke: var(--bad); stroke-width: 2.5; }
+
+/* The network graph (templates/network.html). */
+.graph-tabs { display: flex; margin-right: var(--space-8); }
+.graph-tabs [aria-current] { color: var(--accent); }
+.net-node { cursor: grab; touch-action: none; }
+.net-node circle { fill: var(--surface); stroke: var(--text-dim); stroke-width: 1.5; }
+.net-node:hover circle { stroke: var(--accent); }
+.net-node:focus-visible circle { stroke: var(--accent); stroke-width: 3; }
+.net-node.graph-off circle { stroke-dasharray: 5 4; }
+.graph-view :is(.net-node text, .net-label) { stroke: var(--bg); stroke-width: 4; paint-order: stroke; text-anchor: middle; }
+.graph-view .net-label { fill: var(--text-dim); font-size: var(--size-12); }
+.graph-view .net-label:is(.needed, .stops) { fill: var(--text); stroke: var(--bg); stroke-width: 4; }
+.graph-network .graph-view > svg { overflow: visible; }
+.selecting .net-node.selected circle { stroke: var(--text); stroke-width: 3; }
+.selecting .net-node:is(.needed, .stops) circle { stroke: var(--accent); stroke-width: 2.5; }
+/* Dim, but not see-through: the lines end under the circle. */
+.selecting .net-node:not(.selected, .needed, .stops) { opacity: 1; }
+.selecting .net-node:not(.selected, .needed, .stops) > :not(circle) { opacity: 0.2; }
+.selecting .net-node:not(.selected, .needed, .stops) circle { stroke-opacity: 0.2; }
+/* Being on a network is no warning. */
+.graph-network .selecting line.stops { stroke: var(--accent); }
+.graph-network .graph-panel .stops > strong { color: var(--accent); }
 
 .graph-panel { position: absolute; left: var(--space-12); bottom: var(--space-16); max-width: min(560px, calc(100% - 2 * var(--space-12))); max-height: 45%; overflow-y: auto; padding: var(--space-12) var(--space-16); border: 1px solid var(--line); border-radius: var(--radius-12); background: var(--bg); box-shadow: 0 3px 12px color-mix(in srgb, var(--shade) 15%, transparent); }
 .graph-panel[hidden] { display: none; }

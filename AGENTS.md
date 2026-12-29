@@ -7,7 +7,7 @@ must work when the server is gone (print, PDF).
 
 FastAPI + Jinja2 + htmx + TinyDB, Python 3.14, managed with uv. There is no
 JavaScript build step: the scripts in `server/static/` are served as written.
-Only `codemirror.js` is built there, see `vendor/codemirror/`.
+Only `codemirror.js` and `d3-force.js` are built, see `vendor/`.
 
 ## Commands
 

@@ -73,6 +73,7 @@ entities:
 | `enabled_sections` | | Ready-made sections, see below |
 | `sections` | | Your own sections, each with a `label` and `fields` |
 | `junction` | | Marks a type that only connects two others, see below |
+| `acts_as` | | `host` or `network`: puts the records on the [network graph](#network-graph) |
 | `assessment` | | Marks a type whose records answer questions about another record, see [Assessments](#assessments) |
 
 Every type that uses `information`, `enabled_sections` or `sections` starts with an Information section containing `name` (required) and `description`, and has the tags unless it is an assessment.
@@ -131,6 +132,30 @@ entities:
 ```
 
 Name the relation fields after the entity types they point to. A record of those types has a section for the junction with a "Link" button, also before anything is linked; the button uses that name to fill in the form.
+
+### Network graph
+
+The graph page has a second view, "Network": hosts and networks are nodes, and a line joins each host to every network it is on. `acts_as` says which types take part. Several types can have the same role, such as computers and network devices.
+
+```yaml
+entities:
+  host:
+    acts_as: host
+    information: {}
+  network:
+    acts_as: network
+    information: {}
+  host_network:
+    junction: { left: host, right: network }
+    fields:
+      ip: { type: string, label: "IP Address" }
+      host: { type: relation, target: host, required: true }
+      network: { type: relation, target: network, required: true }
+```
+
+- The lines come from the junctions between a host type and a network type. The first filled field of the junction that is not a link, yes/no or long text stands on the line, so put the address first. Point at the line to see the others.
+- A relation field from a host type to a network type, or the other way round, counts as well. One with target `"*"`, such as "Depends On", does not.
+- Junctions and assessments cannot have `acts_as`. In Settings it is "Acts as", in the type's General section.
 
 ## Assessments
 
@@ -225,6 +250,7 @@ A schema with one of these mistakes is not saved on the Settings page, and homeb
 - An `enum` without a list of text `options`; a `min`, `max`, `min_length` or `max_length` that is not a number; a broken `pattern`; a `default` that does not fit its field.
 - A relation without a `target`, or with one that does not exist.
 - A `display_field`, `list_columns`, `junction`, `collector` or `checks` entry that is incomplete or names something that does not exist.
+- An `acts_as` other than `host` or `network`, or one in a junction or assessment.
 - An `assessment` without `of`, of a type that cannot be assessed, with another `every` than described, or in a type with something [not allowed](#assessments) there.
 
 The Settings page also refuses a file larger than 1 MB. Its forms refuse a field or tag name the type already uses, a new section with the name of a ready-made one or `assessment`, and a ready-made section that would replace a field of your own.
